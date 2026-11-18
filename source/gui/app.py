@@ -70,28 +70,36 @@ def _check_license_agreement():
         return True
     # 弹出协议窗口
     license_text = f"""GROMACS GUI {VERSION_CONFIG['version_string']} 使用协议
+（本协议与软件仓库根目录 LICENSE《GROMACS-GUI 非商业科研与个人使用许可协议 v1.0》完全一致）
 
-版权所有 © 2026 YangDewu (阳德武)
+版权所有 © 2026 YangDewu (阳德武). All rights reserved.
 
-1. 软件用途
+1. 软件用途与授权范围
    本软件为GROMACS分子动力学模拟的图形化界面工具，旨在简化
    GROMACS命令行操作，提供可视化的模拟流程管理。
+   免费授予学术研究、高校教学及个人用户在非商业用途下使用、
+   复制及为自身科研目的修改源代码的权利。
 
 2. 免责声明
-   本软件按"现状"提供，不提供任何明示或暗示的担保。作者不对
+   本软件按"现状 (AS IS)"提供，不提供任何明示或暗示的担保。作者不对
    因使用本软件而产生的任何直接或间接损失承担责任。用户应自行
-   验证模拟结果的正确性。
+   对所有模拟参数、物理合理性与模拟结果进行独立验证。
 
-3. 知识产权
-   本软件的GUI界面代码版权归YangDewu所有。
-   GROMACS本身遵循GNU Lesser General Public License (LGPL)开源协议。
-   本软件不修改GROMACS源代码，仅作为其图形化界面工具。
+3. 知识产权与第三方开源声明
+   本软件（GROMACS-GUI）源代码及界面版权归YangDewu所有，遵循
+   《GROMACS-GUI 非商业科研与个人使用许可协议 v1.0》（Non-Commercial-1.0）。
+   GROMACS本身遵循GNU Lesser General Public License (LGPL v2.1+)开源协议。
+   本软件不修改GROMACS源代码，也不在发布包中捆绑重分发GROMACS二进制程序，
+   仅作为其图形化工作台工具调用用户本地安装的GROMACS。
 
-4. 禁止行为
-   禁止未经授权将本软件用于商业销售或付费服务。
+4. 商业限制（禁止行为）
+   未经著作权人（YangDewu）事先书面授权，严禁将本软件、其修改版本
+   或衍生作品用于任何商业销售、付费服务（含付费代算/SaaS托管）或
+   商业软硬件捆绑分发。
 
 5. 协议变更
-   作者保留随时修改本协议的权利，修改后的协议自发布之日起生效。
+   作者保留对后续版本更新许可条款的权利，适用条款以对应发布版本随附的
+   LICENSE 文件及本协议为准。
 
 点击"我同意"表示您已阅读并同意以上协议内容。"""
 

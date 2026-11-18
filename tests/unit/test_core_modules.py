@@ -387,3 +387,74 @@ class TestVersionConfig:
         # 只警告不失败，因为 release 目录可能在不同位置
         if missing:
             pytest.warns(UserWarning, match=f"关键文件缺失: {missing}")
+
+
+# ============================================================
+# 12. WSL 服务层安全与参数化检查
+# ============================================================
+
+class TestWslServiceSecurity:
+    """WSL 服务层消除硬编码路径与 shlex 安全转义测试"""
+
+    def test_wsl_modules_have_no_author_hardcoded_paths(self, source_dir):
+        """源码和默认配置中不得存在个人机器路径 (YDW/WSL_Gromacs)"""
+        from core.wsl_gromacs_service import WslGromacsService
+        from core.wsl_update_manager import WslUpdateManager
+
+        for rel in ("core/wsl_gromacs_service.py", "core/wsl_update_manager.py"):
+            content = (source_dir / rel).read_text(encoding="utf-8")
+            assert "YDW" not in content, f"{rel} 仍包含硬编码用户名路径 YDW"
+            assert "WSL_Gromacs" not in content, f"{rel} 仍包含硬编码目录 WSL_Gromacs"
+
+        assert "YDW" not in WslGromacsService.WSL_GROMACS_ROOT
+        assert "YDW" not in WslUpdateManager.GROMACS_ROOT
+
+    def test_convert_windows_path_supports_arbitrary_drives_and_spaces(self):
+        """支持 C/D/F 等任意盘符、空格及中文路径转换，并拒绝空字节/换行"""
+        from core.wsl_gromacs_service import WslGromacsService
+
+        svc = WslGromacsService()
+        assert svc._convert_windows_path(r"C:\Users\Alice\sim dir") == "/mnt/c/Users/Alice/sim dir"
+        assert svc._convert_windows_path(r"D:\科研项目\work dir\npt.gro") == "/mnt/d/科研项目/work dir/npt.gro"
+        assert svc._convert_windows_path(r"f:\data\md.xtc") == "/mnt/f/data/md.xtc"
+        assert svc._convert_windows_path("/mnt/e/linux_path") == "/mnt/e/linux_path"
+
+        with pytest.raises(ValueError):
+            svc._convert_windows_path("D:\\bad\x00path")
+        with pytest.raises(ValueError):
+            svc._convert_windows_path("D:\\bad\npath")
+
+    def test_build_wsl_command_uses_shlex_quoting_and_blocks_string_injection(self):
+        """参数列表使用 shlex.quote 安全包裹恶意字符；含元字符的裸命令串直接拒绝"""
+        import shlex
+        from unittest import mock
+        from core.wsl_gromacs_service import CommandType, WslGromacsService
+
+        svc = WslGromacsService()
+        svc.configure(distro="Ubuntu-22.04", gromacs_root="/opt/gmx 2026", env_script="/opt/gmx 2026/GMXRC.bash")
+
+        malicious_arg = "input.gro; rm -rf /"
+        cmd_list = svc._build_wsl_command(
+            ["gmx", "grompp", "-f", "em.mdp", "-c", malicious_arg],
+            work_dir=r"F:\科研 测试\run 1",
+        )
+        assert cmd_list[:5] == ["wsl", "-d", "Ubuntu-22.04", "--", "bash"]
+        assert cmd_list[5] == "-c"
+        bash_script = cmd_list[6]
+        assert shlex.quote(malicious_arg) in bash_script
+        assert shlex.quote("/opt/gmx 2026/GMXRC.bash") in bash_script
+        assert shlex.quote("/mnt/f/科研 测试/run 1") in bash_script
+
+        # 裸字符串含注入符号时必须拒绝
+        with pytest.raises(ValueError):
+            svc._build_wsl_command("gmx --version; id")
+        with pytest.raises(ValueError):
+            svc._build_wsl_command("gmx --version && whoami")
+
+        # 验证 run_command 直接传入列表且完整经过 shlex 转义
+        with mock.patch.object(svc, "_run_wsl_command", return_value=(0, "ok", "")) as m_run:
+            rc, out, _ = svc.run_command(CommandType.GROMPP, ["-c", malicious_arg], work_dir=r"E:\sim dir")
+            assert rc == 0 and out == "ok"
+            passed_cmd = m_run.call_args[0][0]
+            assert isinstance(passed_cmd, list)
+            assert passed_cmd == ["gmx", "grompp", "-c", malicious_arg]

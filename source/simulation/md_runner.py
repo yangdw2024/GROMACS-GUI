@@ -11,13 +11,13 @@ import shutil
 from typing import List, Optional, Tuple
 
 # ---------------------------------------------------------------------------
-# grompp 告警安全边界策略 (治理 Issue #2)
-# - DEFAULT_MAXWARN = 2: 标准 EM / NVT / NPT / MD 编译告警上限
-# - SA_SAFE_MAXWARN = 5: 蒸发/退火场景允许的已知非致命警告上限（如电荷舍入/Barostat提示），
+# grompp 告警安全边界策略 (治理 Issue #2 + 科研安全默认零放行)
+# - DEFAULT_MAXWARN = 0: 默认不跳过任何 grompp 警告；物理或拓扑警告必须显式审视并记录理由
+# - SA_SAFE_MAXWARN = 5: 蒸发/退火场景允许用户显式确认放行的参考上限（如电荷舍入/Barostat提示），
 #   严禁使用 -maxwarn 200 等盲目放行高阈值，防止掩盖真实拓扑或参数错误。
 # - MAXWARN_HARD_CAP = 10: 代码层面允许传入的最高安全上限
 # ---------------------------------------------------------------------------
-DEFAULT_MAXWARN = 2
+DEFAULT_MAXWARN = 0
 SA_SAFE_MAXWARN = 5
 MAXWARN_HARD_CAP = 10
 
@@ -80,12 +80,13 @@ def build_mdrun_command(
 
 def build_grompp_command(
     gmx: str, mdp: str, ingro: str, tpr: str, top: str,
-    with_r: bool = False
+    with_r: bool = False, maxwarn: Optional[int] = None
 ) -> List[str]:
+    mw = validate_maxwarn(maxwarn, default=DEFAULT_MAXWARN)
     cmd = [gmx, "grompp", "-f", mdp, "-c", ingro]
     if with_r:
         cmd += ["-r", ingro]
-    cmd += ["-p", top, "-o", tpr, "-maxwarn", "2"]
+    cmd += ["-p", top, "-o", tpr, "-maxwarn", str(mw)]
     return cmd
 
 
@@ -176,6 +177,7 @@ def build_md_step_command(step_key: str, gmx: str, state: dict):
     se_gro = state["se_gro"]
     se_top = state["se_top"]
     wd = state["wd"]
+    maxwarn = state.get("maxwarn")
 
     if step_key == "Step 1":
         if use_existing:
@@ -209,8 +211,9 @@ def build_md_step_command(step_key: str, gmx: str, state: dict):
         top = get_val(2) or "topol.top"
         mdp = get_val(3) or "ions.mdp"
         tpr = "ions.tpr"
+        mw = validate_maxwarn(maxwarn, default=DEFAULT_MAXWARN)
         cmd1 = [gmx, "grompp", "-f", mdp, "-c", ingro, "-p", top,
-                "-o", tpr, "-maxwarn", "2"]
+                "-o", tpr, "-maxwarn", str(mw)]
         cmd2 = [gmx, "genion", "-s", tpr, "-o", outgro, "-p", top,
                 "-pname", "NA", "-nname", "CL", "-neutral",
                 "-conc", str(ion_conc), "-quiet"]
@@ -222,7 +225,7 @@ def build_md_step_command(step_key: str, gmx: str, state: dict):
         ingro = get_val(1) or default_gro
         tpr = get_val(2) or "em.tpr"
         top = se_top if use_existing else "topol.top"
-        cmd = build_grompp_command(gmx, mdp, ingro, tpr, top, with_r=False)
+        cmd = build_grompp_command(gmx, mdp, ingro, tpr, top, with_r=False, maxwarn=maxwarn)
         return ("single", cmd, "grompp (EM)")
 
     elif step_key == "Step 6":
@@ -239,7 +242,7 @@ def build_md_step_command(step_key: str, gmx: str, state: dict):
         ingro = get_val(1) or default_gro
         tpr = get_val(2) or "nvt.tpr"
         top = se_top if use_existing else "topol.top"
-        cmd = build_grompp_command(gmx, mdp, ingro, tpr, top, with_r=True)
+        cmd = build_grompp_command(gmx, mdp, ingro, tpr, top, with_r=True, maxwarn=maxwarn)
         return ("single", cmd, "grompp (NVT)")
 
     elif step_key == "Step 8":
@@ -255,7 +258,7 @@ def build_md_step_command(step_key: str, gmx: str, state: dict):
         ingro = get_val(1) or "nvt.gro"
         tpr = get_val(2) or "npt.tpr"
         top = se_top if use_existing else "topol.top"
-        cmd = build_grompp_command(gmx, mdp, ingro, tpr, top, with_r=True)
+        cmd = build_grompp_command(gmx, mdp, ingro, tpr, top, with_r=True, maxwarn=maxwarn)
         return ("single", cmd, "grompp (NPT)")
 
     elif step_key == "Step 10":
@@ -271,7 +274,7 @@ def build_md_step_command(step_key: str, gmx: str, state: dict):
         ingro = get_val(1) or "npt.gro"
         tpr = get_val(2) or "md.tpr"
         top = se_top if use_existing else "topol.top"
-        cmd = build_grompp_command(gmx, mdp, ingro, tpr, top, with_r=True)
+        cmd = build_grompp_command(gmx, mdp, ingro, tpr, top, with_r=True, maxwarn=maxwarn)
         return ("single", cmd, "grompp (MD)")
 
     elif step_key == "Step 12":
@@ -299,7 +302,7 @@ def build_annealing_commands(
 
     返回 (grompp_cmd, mdrun_cmd)
     """
-    mw = validate_maxwarn(maxwarn, default=SA_SAFE_MAXWARN)
+    mw = validate_maxwarn(maxwarn, default=DEFAULT_MAXWARN)
     tpr_file = os.path.join(wd, f"{prefix}.tpr")
     grompp_cmd = [
         gmx, "grompp",
@@ -546,7 +549,7 @@ def build_evap_loop_commands(
     else:
         # 路径 1 / 2（连续新一轮计算 / 从已完成上一轮继续新一轮）：
         # grompp 使用 pending_top，待 mdrun 成功后再将 pending_top 提交至 work_top，确保中断时 pending_top 留存供同轮恢复校验
-        mw = validate_maxwarn(maxwarn, default=SA_SAFE_MAXWARN)
+        mw = validate_maxwarn(maxwarn, default=DEFAULT_MAXWARN)
         commands.extend([
             del_cmd,
             _move_cmd(new_gro, work_gro),
@@ -603,24 +606,27 @@ def build_full_md_pipeline(gmx: str, state: dict) -> List[List[str]]:
         current_gro = "protein_solv.gro"
 
     if not state["skip_genion"]:
+        mw = str(validate_maxwarn(state.get("maxwarn"), default=DEFAULT_MAXWARN))
         commands.append([gmx, "grompp", "-f", "ions.mdp", "-c", current_gro,
-                         "-p", top, "-o", "ions.tpr", "-maxwarn", "2"])
+                         "-p", top, "-o", "ions.tpr", "-maxwarn", mw])
         commands.append([gmx, "genion", "-s", "ions.tpr", "-o", "protein_ions.gro",
                          "-p", top, "-pname", "NA", "-nname", "CL", "-neutral",
                          "-conc", f"{ion_conc:.3f}", "-quiet"])
         current_gro = "protein_ions.gro"
+    else:
+        mw = str(validate_maxwarn(state.get("maxwarn"), default=DEFAULT_MAXWARN))
 
     commands.append([gmx, "grompp", "-f", "em.mdp", "-c", current_gro,
-                     "-p", top, "-o", "em.tpr", "-maxwarn", "2"])
+                     "-p", top, "-o", "em.tpr", "-maxwarn", mw])
     commands.append([gmx, "mdrun", "-v", "-deffnm", "em"] + state["extra_em"])
     commands.append([gmx, "grompp", "-f", "nvt.mdp", "-c", "em.gro", "-r", "em.gro",
-                     "-p", top, "-o", "nvt.tpr", "-maxwarn", "2"])
+                     "-p", top, "-o", "nvt.tpr", "-maxwarn", mw])
     commands.append([gmx, "mdrun", "-deffnm", "nvt"] + state["extra_mdrun"])
     commands.append([gmx, "grompp", "-f", "npt.mdp", "-c", "nvt.gro", "-r", "nvt.gro",
-                     "-p", top, "-o", "npt.tpr", "-maxwarn", "2"])
+                     "-p", top, "-o", "npt.tpr", "-maxwarn", mw])
     commands.append([gmx, "mdrun", "-deffnm", "npt"] + state["extra_mdrun"])
     commands.append([gmx, "grompp", "-f", "md.mdp", "-c", "npt.gro", "-r", "npt.gro",
-                     "-p", top, "-o", "md.tpr", "-maxwarn", "2"])
+                     "-p", top, "-o", "md.tpr", "-maxwarn", mw])
     commands.append([gmx, "mdrun", "-deffnm", "md"] + state["extra_mdrun"])
 
     return commands

@@ -6,7 +6,7 @@
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-green)
 ![PyQt5](https://img.shields.io/badge/PyQt5-5.15+-orange)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)
-![License](https://img.shields.io/badge/license-MIT%20(Pending%20Review)-yellow)
+![License](https://img.shields.io/badge/license-Non--Commercial%201.0-blue)
 
 [中文文档](README.md) | [Changelog](CHANGELOG.md) | [Engineering Report](docs/engineering/FINAL_ENGINEERING_REPORT.md)
 
@@ -23,7 +23,7 @@
 - **Modular 7-Tab Architecture**: Clean separation between the Application Shell (`source/gui/main_window.py`), 7 standalone tab components (`source/gui/tabs/`), and pure scientific command builders (`source/simulation/`).
 - **Scientific Safety Guarantees**:
   - Round-by-round NPT coordinate/velocity inheritance during solvent evaporation (SA), strict cross-round checkpoint (`.cpt`) isolation, and GRO/TOP molecule count conservation checks;
-  - Controlled `grompp -maxwarn` upper limits (`DEFAULT_MAXWARN = 2`, `SA_SAFE_MAXWARN = 5`, rejecting unguarded thresholds like `200`);
+  - Strict zero-skip `grompp -maxwarn` policy by default (`DEFAULT_MAXWARN = 0`, `MAXWARN_HARD_CAP = 10`, rejecting unguarded thresholds like `200`; overrides require displaying original warnings, explicit user justification, and recording to `simulation_manifest.json`);
   - Spatial Z-coordinate sorting modes (`z_top` / `z_bottom`) alongside legacy GRO record-order compatibility (`bottom` / `top`);
   - Post-run structural & log sanity validation (`NaN`/`Inf`, LINCS/SETTLE explosions, without false-flagging normal condensed-phase NPT pressure oscillations).
 
@@ -64,7 +64,7 @@ Produces a clean portable archive under `release/` (`GROMACS-GUI-v<version>-win6
 ## Scientific Scope & Licensing Notice
 
 1. **MMPBSA Module (Experimental Scope)**: Converts physical simulation time (ps) into 1-based frames via explicit trajectory frame spacing (`traj_dt_ps`), parses real `.ndx` group headers (replacing hardcoded `-cg 1 13`), generates `mmpbsa.in`, and checks `gmx_MMPBSA` availability before execution. Using MM/PBSA on non-standard complex systems remains an experimental utility and requires user validation of force-field & dielectric settings.
-2. **Licensing Discrepancy Notice**: Root [`LICENSE`](LICENSE) specifies the MIT License, whereas the in-app EULA (`source/gui/app.py`) includes a non-commercial restriction. Formal stable release tagging awaits explicit copyright owner resolution between Option A (pure MIT) and Option B (non-commercial license).
+2. **Non-Commercial Licensing Notice**: Both root [`LICENSE`](LICENSE) and the in-app EULA (`source/gui/app.py`) are unified under the **GROMACS-GUI Non-Commercial Academic & Research License v1.0** (`Non-Commercial-1.0`). The software is free for academic, educational, and personal non-commercial research; commercial sales, paid services, or commercial bundling are prohibited without prior written permission from YangDewu.
 
 ---
 

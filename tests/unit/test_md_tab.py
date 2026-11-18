@@ -236,3 +236,48 @@ def test_main_window_md_tab_integration(qapp, tmp_path):
                 win.worker.wait(1000)
             win.close()
             qapp.processEvents()
+
+
+def test_md_tab_maxwarn_override_confirmation_and_manifest(md_tab, tmp_path):
+    """测试 8: 验证 grompp -maxwarn 默认为 0、放行需确认理由并持久化至 simulation_manifest.json"""
+    import json
+
+    assert md_tab.md_maxwarn.value() == 0
+
+    cmds = []
+    logs = []
+    md_tab.run_requested.connect(lambda c, w, s: cmds.append((c, w, s)))
+    md_tab.log_requested.connect(lambda m, lvl: logs.append((m, lvl)))
+
+    # 1. 默认 -maxwarn 0 直接运行 Step 5，不弹窗且命令携带 -maxwarn 0
+    md_tab.run_md_step("Step 5")
+    assert len(cmds) == 1
+    cmd_default = cmds[0][0][0]
+    assert "-maxwarn" in cmd_default
+    assert cmd_default[cmd_default.index("-maxwarn") + 1] == "0"
+
+    # 2. 设置 maxwarn=2 但未提供有效理由 -> 拦截，不派发命令
+    cmds.clear()
+    logs.clear()
+    md_tab.md_maxwarn.setValue(2)
+    md_tab._maxwarn_override_reason = ""
+    md_tab.run_md_step("Step 5")
+    assert len(cmds) == 0
+    assert any("科研安全拦截" in m for m, _ in logs)
+    assert not (tmp_path / "simulation_manifest.json").exists()
+
+    # 3. 提供有效确认理由 -> 放行并记录至 simulation_manifest.json
+    logs.clear()
+    md_tab._maxwarn_override_reason = "已知非整数电荷微小舍入"
+    md_tab.run_md_step("Step 5")
+    assert len(cmds) == 1
+    cmd_override = cmds[0][0][0]
+    assert cmd_override[cmd_override.index("-maxwarn") + 1] == "2"
+
+    manifest_file = tmp_path / "simulation_manifest.json"
+    assert manifest_file.is_file()
+    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    assert len(manifest["maxwarn_overrides"]) == 1
+    assert manifest["maxwarn_overrides"][0]["step_name"] == "Step 5"
+    assert manifest["maxwarn_overrides"][0]["maxwarn"] == 2
+    assert manifest["maxwarn_overrides"][0]["reason"] == "已知非整数电荷微小舍入"

@@ -20,7 +20,12 @@
 ### 1. 主窗口单体解耦前后对比
 - **重构前**：`source/gui/main_window.py` 7,445 行，承担全部 7 个页面构建、400 余个控件状态、2000 行分析/绘图、SA 蒸发循环及底层命令行组装。
 - **重构后**：
-  - `source/gui/main_window.py` 收敛至 **3,336 行**（较最初精简 **55.2%**），聚焦外壳装配、顶部双层栏、左导航、主题、语言及统一任务调度接入；
+  - `source/gui/main_window.py` 经两轮解耦收敛至 **1,109 行**（较最初 7,445 行精简 **85.1%**），仅保留外壳装配、顶栏/日志框构建、主题/语言切换与代理转发；
+  - 主窗口非视图壳层职责已进一步抽离至 `source/gui/services/` 独立服务层：
+    1. `navigation_service.py` (`NavigationService`, 180 行): 左侧导航、双布局切换、响应式顶栏与终端折叠；
+    2. `task_coordinator.py` (`TaskCoordinator`, 280 行): 全局前置预检、`GromacsWorker` 调度、编译警告高亮、后置物理自检与错误诊断；
+    3. `config_state_service.py` (`ConfigStateService`, 310 行): 持久化配置、工作区 JSON 快照导入导出、MDP 编辑器与实时监控弹窗；
+    4. `system_maintenance_service.py` (`SystemMaintenanceService`, 921 行): GROMACS 版本管理、更新包、GPU 诊断、缓存/日志清理与崩溃交互；
   - 七大独立页面组件全部抽离到 `source/gui/tabs/`：
     1. `md_tab.py` (Part 1: MD 模拟与 SA/退火，1,685 行)
     2. `structure_tab.py` (Part 2: 结构准备与校验，343 行)
@@ -48,8 +53,9 @@
 ## D. 科研计算可靠性成果
 
 1. **SA 溶剂蒸发安全闭环**：逐轮 NPT 结构/速度继承、严格跨轮 CPT 隔离、未完成轮次 `pending_top` 检验恢复；新增基于分子几何中心 Z 坐标排序的物理空间删除 (`z_top`/`z_bottom`)，同时保留 `bottom`/`top` 旧版 GRO 顺序行为零变化。
-2. **grompp `-maxwarn` 治理与后置物理自检 (`source/simulation/validation.py`)**：全面废除盲目的 `-maxwarn 200`，实施 `SA_SAFE_MAXWARN = 5` 与 `0~10` 硬限制；提供 `validate_gro_structure()` 与 `validate_md_log()`，准确拦截 `NaN/Inf`、盒子塌陷、LINCS/SETTLE 爆炸，同时**显式豁免 NPT 凝聚相正常压力自然波动**。
-3. **MMPBSA 全功能增强 (Issue #5 已关闭)**：时间 (ps) 按 `traj_dt_ps` 严格换算为 1-based 帧索引，支持扫描 `.ndx` 动态指定 `-cg` 组别，自动生成 `mmpbsa.in`、MPI 并行与 `gmx_MMPBSA` 环境前置检测；并明确标识非标准复合物体系为实验性用途。
+2. **grompp `-maxwarn` 治理与后置物理自检 (`source/simulation/validation.py`)**：全面废除盲目的 `-maxwarn 200`，进一步收紧为默认 **`DEFAULT_MAXWARN = 0`**（默认不跳过任何警告；允许用户显式设置 `0~10` 上限，但放行 `> 0` 时必须展示警告原文、确认理由并持久化记录至 `simulation_manifest.json`）；提供 `validate_gro_structure()`、`validate_md_log()`、`extract_grompp_warnings()` 与 `record_maxwarn_override_manifest()`，准确拦截 `NaN/Inf`、盒子塌陷、LINCS/SETTLE 爆炸，同时**显式豁免 NPT 凝聚相正常压力自然波动**。
+3. **WSL 服务层安全与参数化治理 (`source/core/wsl_gromacs_service.py`, `wsl_update_manager.py`)**：全面移除个人机器硬编码路径，改为通用默认值 + 环境变量/配置注入；支持任意盘符路径转换，并使用 `shlex.quote` 对所有命令参数与路径进行安全转义。
+4. **MMPBSA 全功能增强 (Issue #5 已关闭)**：时间 (ps) 按 `traj_dt_ps` 严格换算为 1-based 帧索引，支持扫描 `.ndx` 动态指定 `-cg` 组别，自动生成 `mmpbsa.in`、MPI 并行与 `gmx_MMPBSA` 环境前置检测；并明确标识非标准复合物体系为实验性用途。
 
 ---
 
@@ -88,9 +94,9 @@
 
 ## G. 未完成项与阻断原因（客观披露）
 
-1. **正式稳定版合并 `master` 与 `v4.4.0` 正式 Release（门禁阻断 P18）**：
-   - **阻断原因**：仓库根目录 `LICENSE` 为标准 **MIT 协议**（允许商业销售与衍生），而软件内许可弹窗 `source/gui/app.py:73` 明确规定「禁止未经授权将本软件用于商业销售或付费服务」。根据第 10 章 P18「不得未经授权替用户重新决定软件授权方式」与第 11 章 P21「门禁不满足时不强行发布正式稳定版」准则，**拒绝未经授权改动协议或强行合并 `master`**。
-   - **继续方法**：请版权人（YangDewu）决定采用「纯 MIT 协议」或「替换为非商业协议」，提交对应单行修改后即可将 `dev` 正式 PR 合入 `master` 并发布稳定版。
+1. **许可证冲突解决（Gate 8 已解除阻断，PASS）**：
+   - **决策结果**：按著作权人（YangDewu）最终决策，将仓库根目录 `LICENSE`、`version.config`、`pyproject.toml`、`README.md`、`README_EN.md` 与软件内许可弹窗 `source/gui/app.py` 全部统一为 **GROMACS-GUI 非商业科研与个人使用许可协议 v1.0 (`Non-Commercial-1.0`)**，消除 MIT 与软件内非商业限制条款的冲突。
+   - **合并准备**：`master` 分支仍保持待命，完成本轮科研安全、WSL 参数化与架构拆分整改验收后即可合入 `master`。
 2. **Inno Setup 安装向导 `.exe` 编译（环境条件缺失）**：
    - **阻断原因**：当前宿主机未安装 Inno Setup 编译器 (`iscc.exe`)。已更新 `build_scripts/installer_v43.iss` 为可移植相对路径，在安装 Inno Setup 的 Windows 机器上运行 `iscc build_scripts\installer_v43.iss` 即可生成。本次以独立免安装便携版 `.zip`（经干净目录解压启动验证）作为预发布载体。
 3. **外部 `gmx_MMPBSA` 真实分子轨迹实跑验收 & 脚本 SSOT 完全合并**：

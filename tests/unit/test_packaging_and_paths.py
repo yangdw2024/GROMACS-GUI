@@ -76,7 +76,11 @@ def test_pyinstaller_spec_completeness_and_no_gmx_bundle():
     from build_windows_portable import build_spec_text
 
     spec_text = build_spec_text("GROMACS_GUI_v4.3.0", repo_root / "resources" / "app_icon.ico", repo_root)
-    for req_mod in ["'core'", "'gui'", "'simulation'", "'utils'", "'resources'", "'gui.tabs.md_tab'", "'simulation.validation'"]:
+    for req_mod in [
+        "'core'", "'gui'", "'simulation'", "'utils'", "'resources'",
+        "'gui.tabs.md_tab'", "'gui.services'", "'gui.services.task_coordinator'",
+        "'simulation.validation'",
+    ]:
         assert req_mod in spec_text, f"Spec missing required package/module: {req_mod}"
     assert "gromacs-2026" not in spec_text.lower()
 

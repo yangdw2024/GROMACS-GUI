@@ -13,11 +13,13 @@ GROMACS 科研运行后置物理一致性与异常检测模块 (治理 Issue #2)
   此模块绝不因瞬时压力负值或大波动误报计算失败。
 """
 
+from datetime import datetime
+import json
 import math
 import os
 import re
 from dataclasses import dataclass, field
-from typing import List
+from typing import List, Optional
 
 
 @dataclass
@@ -208,3 +210,67 @@ def validate_md_log(log_path: str) -> ValidationResult:
     if res.issues:
         res.summary = f"校验结果: {res.status} (发现 {len(res.issues)} 项提示/问题)"
     return res
+
+
+def extract_grompp_warnings(output_text: str) -> List[str]:
+    """从 GROMACS grompp 输出日志中提取完整的 WARNING 原文块（支持单行与多行警告）"""
+    if not output_text:
+        return []
+    pattern = re.compile(
+        r"^(WARNING(?:\s+\d+)?(?:\s*\[[^\]]+\])?:.*?)"
+        r"(?=\r?\n\s*\r?\n|\r?\nWARNING(?:\s+\d+)?(?:\s*\[[^\]]+\])?:|\r?\nNOTE\b|\r?\nThere (?:was|were)\b|\r?\nFatal error|\Z)",
+        re.DOTALL | re.MULTILINE,
+    )
+    warnings_found: List[str] = []
+    seen = set()
+    for match in pattern.finditer(output_text):
+        block = match.group(1).strip()
+        if block and block not in seen:
+            seen.add(block)
+            warnings_found.append(block)
+    return warnings_found
+
+
+def record_maxwarn_override_manifest(
+    work_dir: str,
+    step_name: str,
+    maxwarn: int,
+    reason: str,
+    warnings_list: Optional[List[str]] = None,
+    command: Optional[str] = None,
+) -> str:
+    """将用户显式确认放行 grompp -maxwarn 的理由与警告原文记录至工作目录 simulation_manifest.json"""
+    mw = int(maxwarn)
+    clean_reason = (reason or "").strip()
+    if mw > 0 and not clean_reason:
+        raise ValueError("放行 grompp 警告 (-maxwarn > 0) 必须提供明确的确认理由")
+
+    os.makedirs(work_dir, exist_ok=True)
+    manifest_path = os.path.join(work_dir, "simulation_manifest.json")
+
+    manifest = {"schema_version": "1.0", "maxwarn_overrides": []}
+    if os.path.isfile(manifest_path):
+        try:
+            with open(manifest_path, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                manifest.update(loaded)
+                if not isinstance(manifest.get("maxwarn_overrides"), list):
+                    manifest["maxwarn_overrides"] = []
+        except Exception:
+            manifest = {"schema_version": "1.0", "maxwarn_overrides": []}
+
+    entry = {
+        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "step_name": step_name,
+        "maxwarn": mw,
+        "reason": clean_reason,
+        "warnings": list(warnings_list or []),
+        "command": command or "",
+    }
+    manifest["maxwarn_overrides"].append(entry)
+
+    with open(manifest_path, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=2)
+
+    return os.path.abspath(manifest_path)

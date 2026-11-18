@@ -14,10 +14,10 @@
 | **Gate 5** | 视觉体验与 DPI (L5) | **PASS** | 880×620 ~ 1920×1080、深浅主题、现代/经典布局实拍与零重叠测试通过 |
 | **Gate 6** | 文档与国际化 (L6) | **PASS** | 中英文界面切换、旧 JSON 兼容加载、`README.md`/`README_EN.md`/`CHANGELOG.md` 齐全 |
 | **Gate 7** | 生产包构建与干净启动 (L7) | **PASS (便携包)** | `GROMACS-GUI-v4.4.0-rc.1-win64-portable.zip` 构建完成，干净解压执行 `--smoke-test` 通过 |
-| **Gate 8** | 安全、隐私与许可证 (L8) | **BLOCKED (许可证冲突)** | 不含任何科研轨迹/密钥/GROMACS 第三方二进制；但存在 **`LICENSE` (MIT) vs `app.py` (非商用)** 冲突 |
+| **Gate 8** | 安全、隐私与许可证 (L8) | **PASS** | 不含任何科研轨迹/密钥/GROMACS 第三方二进制；**已按著作权人决策统一为非商业授权协议 Non-Commercial 1.0**（`LICENSE`、`version.config`、`pyproject.toml` 与 `source/gui/app.py` 完全一致） |
 
 ---
 
 ## 二、门禁决策结论
 
-依据总指令第 11 章 **P21** 条款：因 **Gate 8 许可证文本不一致**（且本机缺少 `iscc.exe` 编译 Inno 安装向导及真实外部 `gmx_MMPBSA` 包在线验证），**本次不强行合并 `master` 发布正式稳定版**，而是以明确标识的 **预发布候选版 (`v4.4.0-rc.1`)** 交付全套经过验证的源码、便携数据包与 SHA256 校验，并将阻断详情交版权人最终拍板。
+Gate 1 ~ Gate 8 已全部通过（Gate 8 许可证冲突已统一为 **GROMACS-GUI 非商业科研与个人使用许可协议 v1.0**）。因本机缺少 `iscc.exe` 编译 Inno 安装向导及真实外部 `gmx_MMPBSA` 包在线验证，当前继续以独立免安装便携版 `.zip` 作为交付载体；完成真实模拟验收后即可从 `dev` 合入 `master` 发布 `v4.4.0` 正式稳定版。

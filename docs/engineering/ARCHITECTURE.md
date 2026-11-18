@@ -12,11 +12,12 @@ GROMACS-GUI 遵循“**界面层薄化、计算逻辑收敛、基础设施隔离
 ```text
 ┌────────────────────────────────────────────────────────────────────────┐
 │                   Layer 1: Application Shell (应用外壳)                 │
-│  - 主窗口装配 (GromacsGUI)                                             │
+│  - 主窗口装配 (GromacsGUI, source/gui/main_window.py)                    │
 │  - 顶部状态栏 (TopHeaderBar) + 胶囊徽标 (GmxBadge / GpuBadge)           │
 │  - 左侧垂直导航工作台 (LeftNavRail) + 经典双栏布局回退开关              │
 │  - 底部可折叠日志终端 (BottomConsoleDrawer)                            │
 │  - 主题引擎 (source/gui/themes/) + 国际化多语言 (source/gui/i18n/)      │
+│  - 主窗口服务层 (source/gui/services/: Navigation, Task, Config, Maint)  │
 └───────────────────────────────────┬────────────────────────────────────┘
                                     │ (组合 / 信号调度)
                                     ▼

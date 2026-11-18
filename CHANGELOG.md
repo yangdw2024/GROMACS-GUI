@@ -4,6 +4,23 @@
 
 ---
 
+## [v4.4.0-pyqt5-archive] - 2026-11-18 (PyQt5 架构收尾与归档里程碑)
+
+> 本里程碑标志着 PyQt5 桌面端实现阶段正式归档，为下一代全新底层语言与现代化 UI/UX 重构提供经过全面验证的功能基线与迁移规范。
+
+### 许可证与治理 (Licensing & Governance)
+- **统一非商业科研授权协议 (`Non-Commercial-1.0`)**：将 [LICENSE](LICENSE)、[version.config](version.config)、[pyproject.toml](pyproject.toml)、[source/gui/app.py](source/gui/app.py)、[README.md](README.md) 与 [README_EN.md](README_EN.md) 统一为《GROMACS-GUI 非商业科研与个人使用许可协议 v1.0》，解除 Gate 8 发布门禁阻断。
+
+### 科研计算安全与 WSL 治理 (Scientific Safety & WSL Hardening)
+- **`grompp -maxwarn` 默认零放行策略**：将 [source/simulation/md_runner.py](source/simulation/md_runner.py) 的 `DEFAULT_MAXWARN` 收紧为 `0`；在 [source/simulation/validation.py](source/simulation/validation.py) 新增 `extract_grompp_warnings()` 与 `record_maxwarn_override_manifest()`，在 [source/gui/tabs/md_tab.py](source/gui/tabs/md_tab.py) 接入 `md_maxwarn`（默认 `0`）与确认弹窗，放行 `> 0` 时展示警告原文、强制要求填写理由并留痕至工作目录 `simulation_manifest.json`。
+- **WSL 服务层去硬编码与安全转义**：重构 [source/core/wsl_gromacs_service.py](source/core/wsl_gromacs_service.py) 与 [source/core/wsl_update_manager.py](source/core/wsl_update_manager.py)，移除个人机器路径硬编码，支持环境变量与 `configure()` 参数化配置、全盘符路径转换与 `shlex.quote` 参数转义。
+
+### 架构服务化拆分与归档文档 (Service Extraction & Rewrite Blueprint)
+- **主窗口服务化精简**：新增 `source/gui/services/`（`NavigationService`、`TaskCoordinator`、`ConfigStateService`、`SystemMaintenanceService`），将 [source/gui/main_window.py](source/gui/main_window.py) 从 3,336 行进一步精简至 **1,109 行**（较最初 7,445 行累计精简 **85.1%**）。
+- **新增归档与下一代重构蓝图**：新增 [docs/archive/PYQT5_V4_FEATURE_INVENTORY.md](docs/archive/PYQT5_V4_FEATURE_INVENTORY.md) 与 [docs/archive/NEXTGEN_REWRITE_BLUEPRINT.md](docs/archive/NEXTGEN_REWRITE_BLUEPRINT.md)。
+
+---
+
 ## [v4.4.0-rc.1] - 2026-11-12 (Release Candidate)
 
 ### 架构与模块化 (Architecture)

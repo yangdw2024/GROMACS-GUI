@@ -1,21 +1,70 @@
-MIT License
+GROMACS-GUI 非商业科研与个人使用许可协议 v1.0
+GROMACS-GUI Non-Commercial Academic & Research License v1.0
 
-Copyright (c) 2026 YangDewu. All rights reserved.
+Copyright (c) 2026 YangDewu (阳德武). All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+【中文版本】
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. 授权范围 (Permitted Use)
+   本协议免费授予学术研究机构、科研人员、高校教学演示及个人用户在非商业用途下使用、
+   运行、复制本软件（GROMACS-GUI）源代码及二进制分发版，以及为自身非商业科研目的
+   修改本软件源代码的权利。保留本版权声明及许可协议文本是行使上述权利的前提。
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. 商业限制 (Commercial Restriction)
+   未经著作权人（YangDewu）事先书面授权，任何个人、企业或组织严禁将本软件、其修改版本
+   或基于本软件产生的衍生作品用于以下用途：
+   (a) 任何形式的商业销售、付费授权或收费软件分发；
+   (b) 提供基于本软件的商业化付费服务（包括但不限于付费代算、商业化 SaaS 平台托管、
+       收费技术支持或付费培训打包服务）；
+   (c) 与商业硬件、商业软件或商业解决方案进行捆绑销售或商业预装分发。
+   如需商业授权，请联系著作权人另行签署书面商业许可协议。
+
+3. 第三方开源声明 (Third-Party Software Notice)
+   GROMACS 分子动力学引擎本身遵循 GNU Lesser General Public License (LGPL v2.1+)
+   开源协议。本软件不修改 GROMACS 源代码，也不在发布包中捆绑重分发第三方 GROMACS
+   二进制程序，仅作为独立的图形化工作台工具调用用户本地合规安装的 GROMACS。
+
+4. 免责声明 (Disclaimer of Warranty & Limitation of Liability)
+   本软件按“现状 (AS IS)”提供，不提供任何明示或暗示的担保，包括但不限于适销性、
+   特定用途适用性（含科研计算结果准确性）或不侵权的保证。在任何情况下，著作权人均不对
+   因使用或无法使用本软件而产生的任何直接、间接、偶然、特殊或后果性损失（包括但不限于
+   科研数据丢失、计算结果偏差或设备停机）承担责任。用户应自行对所有模拟参数、物理合理性
+   及科研结果进行独立验证。
+
+--------------------------------------------------------------------------------
+
+[English Version]
+
+1. Permitted Use
+   Permission is hereby granted, free of charge, to academic institutions,
+   researchers, educators, and individuals to use, execute, copy, and modify the
+   source code of this Software (GROMACS-GUI) solely for non-commercial academic,
+   educational, and personal research purposes, provided that this copyright
+   notice and license text are retained in all copies or substantial portions
+   of the Software.
+
+2. Commercial Restriction
+   Without prior written permission from the copyright holder (YangDewu), no
+   person, company, or organization may use this Software, its modified
+   versions, or derivative works for:
+   (a) any commercial sale, paid licensing, or paid redistribution;
+   (b) any commercial or fee-based service (including paid simulation-as-a-service,
+       hosted SaaS platforms, paid consulting packages, or commercial bundling);
+   (c) bundling or pre-installation with commercial hardware or software products.
+   For commercial licensing inquiries, please contact the copyright holder.
+
+3. Third-Party Software Notice
+   The GROMACS molecular dynamics engine itself is licensed under the GNU Lesser
+   General Public License (LGPL v2.1+). This Software does not modify GROMACS
+   source code and does not bundle or redistribute third-party GROMACS binaries;
+   it acts solely as an independent graphical workbench invoking a user-installed
+   GROMACS binary.
+
+4. Disclaimer of Warranty & Limitation of Liability
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL THE
+   COPYRIGHT HOLDER BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, OR
+   CONSEQUENTIAL DAMAGES ARISING OUT OF THE USE OR INABILITY TO USE THE SOFTWARE.
+   USERS ARE SOLELY RESPONSIBLE FOR INDEPENDENTLY VALIDATING SIMULATION INPUTS,
+   PHYSICAL CONSISTENCY, AND SCIENTIFIC RESULTS.

@@ -11,7 +11,12 @@ import os
 import sys
 import pytest
 
-from simulation.validation import validate_gro_structure, validate_md_log
+from simulation.validation import (
+    extract_grompp_warnings,
+    record_maxwarn_override_manifest,
+    validate_gro_structure,
+    validate_md_log,
+)
 
 
 def test_validate_gro_valid(tmp_path):
@@ -205,3 +210,57 @@ def test_worker_lifecycle_distinguishes_stopped_failed_success(tmp_path):
     w_stop.run()
     assert results_stop == [False]
     assert w_stop.outcome_status == "stopped"
+
+
+def test_extract_grompp_warnings_parses_multiline_warnings():
+    """验证 grompp 警告提取能准确解析多行警告块并去重"""
+    sample_output = (
+        "Setting the LD random seed to 123456\n"
+        "WARNING 1 [file topol.top, line 42]:\n"
+        "  System has non-zero total charge: -0.000120\n"
+        "  Should be close to an integer.\n\n"
+        "WARNING 2 [file em.mdp]:\n"
+        "  The Berendsen barostat does not generate the correct ensemble.\n\n"
+        "WARNING 1 [file topol.top, line 42]:\n"
+        "  System has non-zero total charge: -0.000120\n"
+        "  Should be close to an integer.\n\n"
+        "There were 2 warnings\n"
+    )
+    warnings_list = extract_grompp_warnings(sample_output)
+    assert len(warnings_list) == 2
+    assert "WARNING 1 [file topol.top, line 42]:" in warnings_list[0]
+    assert "non-zero total charge" in warnings_list[0]
+    assert "WARNING 2 [file em.mdp]:" in warnings_list[1]
+
+
+def test_record_maxwarn_override_manifest_requires_reason_and_persists(tmp_path):
+    """验证放行 grompp -maxwarn > 0 时强制要求理由并持久化到 simulation_manifest.json"""
+    import json
+
+    with pytest.raises(ValueError, match="必须提供明确的确认理由"):
+        record_maxwarn_override_manifest(str(tmp_path), "Step 5", 2, "   ")
+
+    manifest_path = record_maxwarn_override_manifest(
+        work_dir=str(tmp_path),
+        step_name="Step 5",
+        maxwarn=2,
+        reason="力场电荷舍入误差 -0.00012 已人工核对",
+        warnings_list=["WARNING 1 [file topol.top]: non-zero total charge"],
+        command="gmx grompp -f em.mdp -maxwarn 2",
+    )
+    assert os.path.isfile(manifest_path)
+    assert os.path.basename(manifest_path) == "simulation_manifest.json"
+
+    data = json.loads(open(manifest_path, "r", encoding="utf-8").read())
+    assert len(data["maxwarn_overrides"]) == 1
+    entry = data["maxwarn_overrides"][0]
+    assert entry["step_name"] == "Step 5"
+    assert entry["maxwarn"] == 2
+    assert "电荷舍入误差" in entry["reason"]
+    assert len(entry["warnings"]) == 1
+
+    # 二次记录应追加保留历史清单
+    record_maxwarn_override_manifest(str(tmp_path), "退火模拟", 3, "Berendsen 预平衡已知提示")
+    data2 = json.loads(open(manifest_path, "r", encoding="utf-8").read())
+    assert len(data2["maxwarn_overrides"]) == 2
+    assert data2["maxwarn_overrides"][1]["step_name"] == "退火模拟"

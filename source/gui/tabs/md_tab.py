@@ -19,18 +19,21 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
     QPushButton, QComboBox, QSpinBox, QDoubleSpinBox, QGroupBox, QScrollArea,
-    QCheckBox, QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog
+    QCheckBox, QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog,
+    QInputDialog
 )
 
 from simulation.mdp_builder import (
     build_simple_mdp, build_full_mdp, build_annealing_mdp
 )
 from simulation.md_runner import (
+    MAXWARN_HARD_CAP,
     build_md_step_command, build_annealing_commands,
     build_evap_loop_commands, build_full_md_pipeline,
     detect_existing_loops, check_evap_permissions, resolve_path,
     write_delete_script, setup_evap_work_files
 )
+from simulation.validation import extract_grompp_warnings, record_maxwarn_override_manifest
 from gui.embedded_scripts import DELETE_SOLVENT_SCRIPT, DELETE_ADDITIVE_SCRIPT
 from gui.i18n import tr
 
@@ -53,6 +56,7 @@ class MdTab(QWidget):
         get_sys_cpu_cores: Optional[Callable[[], int]] = None,
         get_sys_gpu_info: Optional[Callable[[], dict]] = None,
         open_mdp_editor: Optional[Callable[[str], None]] = None,
+        get_last_grompp_warnings: Optional[Callable[[], List[str]]] = None,
         parent: Optional[QWidget] = None
     ):
         super().__init__(parent)
@@ -62,6 +66,8 @@ class MdTab(QWidget):
         self._get_sys_cpu_cores = get_sys_cpu_cores or (lambda: 4)
         self._get_sys_gpu_info = get_sys_gpu_info or (lambda: {"available": False})
         self._open_mdp_editor = open_mdp_editor or (lambda t: None)
+        self._get_last_grompp_warnings = get_last_grompp_warnings or (lambda: [])
+        self._maxwarn_override_reason: Optional[str] = None
         self.md_step_btns = {}
 
         self._init_ui()
@@ -345,6 +351,16 @@ class MdTab(QWidget):
         ggrid.addWidget(QLabel("输入PDB:"), 5, 2)
         self.lbl_pdb = ggrid.itemAtPosition(5, 2).widget()
         ggrid.addLayout(md_pdb_layout, 5, 3)
+
+        self.md_maxwarn = QSpinBox()
+        self.md_maxwarn.setRange(0, MAXWARN_HARD_CAP)
+        self.md_maxwarn.setValue(0)
+        self.md_maxwarn.setToolTip(
+            "默认 0（不跳过任何 grompp 警告）；确有必要放行时需确认警告原文并记录理由至 simulation_manifest.json"
+        )
+        self.lbl_maxwarn = QLabel(tr("md_maxwarn"))
+        ggrid.addWidget(self.lbl_maxwarn, 15, 0)
+        ggrid.addWidget(self.md_maxwarn, 15, 1)
 
         vbox.addWidget(self.common_group)
 
@@ -1196,6 +1212,78 @@ class MdTab(QWidget):
         if "Step 4" in self.md_step_btns:
             self.md_step_btns["Step 4"]["group"].setVisible(not self.skip_genion.isChecked())
 
+    def _collect_recent_grompp_warnings(self, wd: str) -> List[str]:
+        warnings_list: List[str] = []
+        try:
+            from_worker = self._get_last_grompp_warnings() or []
+            warnings_list.extend(from_worker)
+        except Exception:
+            pass
+        if not warnings_list and wd and os.path.isdir(wd):
+            try:
+                import glob
+                logs = sorted(glob.glob(os.path.join(wd, "*.log")), key=os.path.getmtime, reverse=True)
+                for lp in logs[:3]:
+                    with open(lp, "r", encoding="utf-8", errors="replace") as f:
+                        extracted = extract_grompp_warnings(f.read())
+                    if extracted:
+                        warnings_list.extend(extracted)
+                        break
+            except Exception:
+                pass
+        return warnings_list
+
+    def _confirm_maxwarn_override(self, wd: str, step_name: str, command_hint: str = "") -> Optional[int]:
+        mw = self.md_maxwarn.value()
+        if mw <= 0:
+            return 0
+
+        warnings_list = self._collect_recent_grompp_warnings(wd)
+        preset_reason = getattr(self, "_maxwarn_override_reason", None)
+        is_headless = (os.environ.get("QT_QPA_PLATFORM") == "offscreen") or self.testAttribute(Qt.WA_DontShowOnScreen)
+
+        if is_headless and preset_reason is not None:
+            reason = str(preset_reason).strip()
+            ok = bool(reason)
+        else:
+            if warnings_list:
+                warn_preview = "\n\n".join(warnings_list[:5])
+                if len(warnings_list) > 5:
+                    warn_preview += f"\n\n... (共检测到 {len(warnings_list)} 条警告)"
+            else:
+                warn_preview = (
+                    "尚未捕获到上一次 grompp 警告原文（将允许最多 "
+                    f"{mw} 条非致命编译警告）。建议先以 -maxwarn 0 运行排查警告原因。"
+                )
+            prompt_msg = (
+                f"步骤 [{step_name}] 请求放行 grompp 警告 (-maxwarn {mw})。\n\n"
+                f"警告原文：\n{warn_preview}\n\n"
+                "请输入放行理由（将写入工作目录 simulation_manifest.json 模拟清单）："
+            )
+            reason, ok = QInputDialog.getText(self, "科研安全确认：grompp 告警放行", prompt_msg)
+            reason = (reason or "").strip()
+
+        if not ok or not reason:
+            self.log_requested.emit(
+                f"[科研安全拦截] 未提供有效的 -maxwarn={mw} 放行理由，已取消执行 {step_name}。",
+                "error",
+            )
+            return None
+
+        manifest_path = record_maxwarn_override_manifest(
+            work_dir=wd,
+            step_name=step_name,
+            maxwarn=mw,
+            reason=reason,
+            warnings_list=warnings_list,
+            command=command_hint,
+        )
+        self.log_requested.emit(
+            f"[科研安全审计] 已确认放行 -maxwarn={mw}，理由已记录至 {os.path.basename(manifest_path)}",
+            "warning",
+        )
+        return mw
+
     def run_md_step(self, step_key: str):
         try:
             wd = self._get_work_dir()
@@ -1211,6 +1299,12 @@ class MdTab(QWidget):
             if step_key not in self.md_step_btns:
                 self.log_requested.emit(f"错误: 步骤不存在 - {step_key}", "error")
                 return
+
+            mw = 0
+            if step_key in ("Step 4", "Step 5", "Step 7", "Step 9", "Step 11"):
+                mw = self._confirm_maxwarn_override(wd, step_key)
+                if mw is None:
+                    return
 
             info = self.md_step_btns[step_key]
             edits = info["edits"]
@@ -1255,6 +1349,7 @@ class MdTab(QWidget):
                 "mdrun_widgets": mdrun_widgets,
                 "mdrun_extra": self._get_mdrun_extra(is_em=(step_key == "Step 6")),
                 "wd": wd,
+                "maxwarn": mw,
             }
 
             result = build_md_step_command(step_key, gmx, state)
@@ -1366,6 +1461,10 @@ class MdTab(QWidget):
                     self.log_requested.emit(f"错误: {label}文件不存在 - {p}", "error")
                     return
 
+            mw = self._confirm_maxwarn_override(wd, "溶剂/添加剂蒸发")
+            if mw is None:
+                return
+
             delete_script = write_delete_script(wd, mode_idx, DELETE_SOLVENT_SCRIPT, DELETE_ADDITIVE_SCRIPT)
             self.log_requested.emit(f"已写出脚本: {os.path.join(wd, delete_script)}", "info")
 
@@ -1414,7 +1513,8 @@ class MdTab(QWidget):
                         current_gro=current_gro, current_top=current_top,
                         mdrun_extra=self._get_mdrun_extra(False), wd=wd,
                         restart_check=restart_check, start_loop=start_loop,
-                        mode="solvent"
+                        mode="solvent",
+                        maxwarn=mw
                     )
                     if restart_cpt:
                         self.log_requested.emit(f"第{i}轮将从检查点文件续跑: {restart_cpt}", "info")
@@ -1432,7 +1532,8 @@ class MdTab(QWidget):
                     current_gro=current_gro, current_top=current_top,
                     mdrun_extra=self._get_mdrun_extra(False), wd=wd,
                     restart_check=False, start_loop=0,
-                    mode="additive"
+                    mode="additive",
+                    maxwarn=mw
                 )
                 all_cmds.extend(loop_cmds)
                 self.log_requested.emit(f"一次性删除模式命令列表 ({len(all_cmds)} 个):", "info")
@@ -1551,9 +1652,14 @@ class MdTab(QWidget):
             self.log_requested.emit(f"温度点: {temp_str}", "info")
             self.log_requested.emit(f"模拟时长: {total_time_ps}ps ({nsteps} steps)", "info")
 
+            mw = self._confirm_maxwarn_override(wd, "退火模拟")
+            if mw is None:
+                return
+
             grompp_cmd, mdrun_cmd = build_annealing_commands(
                 gmx, prefix, gro_path, top_path, mdp_file,
-                self._get_mdrun_extra(False), wd
+                self._get_mdrun_extra(False), wd,
+                maxwarn=mw
             )
 
             self.run_requested.emit([grompp_cmd, mdrun_cmd], wd, "退火模拟")
@@ -1587,6 +1693,10 @@ class MdTab(QWidget):
                     return
                 self.log_requested.emit(f"使用已有拓扑: STRUCT={first_struct}, TOP={top}", "info")
 
+            mw = self._confirm_maxwarn_override(wd, "完整MD流程")
+            if mw is None:
+                return
+
             state = {
                 "ff": self.md_ff.currentText(),
                 "water": self.md_water.currentText(),
@@ -1601,6 +1711,7 @@ class MdTab(QWidget):
                 "box_params": self._get_box_params(),
                 "extra_mdrun": self._get_mdrun_extra(False),
                 "extra_em": self._get_mdrun_extra(True),
+                "maxwarn": mw,
             }
             commands = build_full_md_pipeline(gmx, state)
             self.run_requested.emit(commands, wd, "完整MD流程")
@@ -1665,6 +1776,7 @@ class MdTab(QWidget):
         self.lbl_nsteps.setText(tr("md_nsteps", lang=lang))
         self.lbl_engine.setText(tr("md_engine", lang=lang))
         self.lbl_nt.setText(tr("md_nt", lang=lang))
+        self.lbl_maxwarn.setText(tr("md_maxwarn", lang=lang))
         self.lbl_pdb.setText(tr("md_pdb", lang=lang))
         self.lbl_box_size.setText(tr("md_box_dist", lang=lang))
 

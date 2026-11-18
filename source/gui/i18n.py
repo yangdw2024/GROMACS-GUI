@@ -117,6 +117,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "md_nsteps": {"zh": "模拟步数:", "en": "Steps:"},
     "md_engine": {"zh": "计算引擎:", "en": "Compute Engine:"},
     "md_nt": {"zh": "线程数:", "en": "Threads:"},
+    "md_maxwarn": {"zh": "告警放行(-maxwarn):", "en": "Max Warnings (-maxwarn):"},
     "md_pdb": {"zh": "输入PDB:", "en": "Input PDB:"},
     "md_box_dist": {"zh": "盒子边距:", "en": "Box Margin:"},
     "md_princ": {"zh": "主惯性轴对齐 (-princ)", "en": "Align Principal Axes (-princ)"},

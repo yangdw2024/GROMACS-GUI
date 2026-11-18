@@ -6,7 +6,7 @@
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-green)
 ![PyQt5](https://img.shields.io/badge/PyQt5-5.15+-orange)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)
-![License](https://img.shields.io/badge/license-MIT%20(Pending%20Review)-yellow)
+![License](https://img.shields.io/badge/license-Non--Commercial%201.0-blue)
 
 [English Documentation](README_EN.md) | [更新日志 (CHANGELOG)](CHANGELOG.md) | [工程验收文档](docs/engineering/FINAL_ENGINEERING_REPORT.md)
 
@@ -22,7 +22,7 @@
 - **组件化七大功能页**：MD 全流程与 SA 溶剂蒸发、结构处理、增强采样（伞形采样/WHAM/PLUMED）、轨迹预处理与工具、结果分析与自动科研绘图、MMPBSA 自由能计算、自定义脚本批处理；
 - **科研计算安全机制**：
   - SA 溶剂分批蒸发逐轮 NPT 结构与速度继承、严格跨轮 CPT 隔离校验、同轮中断安全续跑；
-  - `grompp -maxwarn` 安全上限门禁（拒绝盲目 `-maxwarn 200`）；
+  - `grompp -maxwarn` 严格默认零跳过策略（`DEFAULT_MAXWARN = 0`，拒绝 `-maxwarn 200` 等盲目高阈值；确有必要放行时需展示警告原文、确认理由并记录至 `simulation_manifest.json`）；
   - 溶剂删除支持旧版 GRO 记录顺序兼容 (`bottom`/`top`) 与物理空间 Z 坐标排序 (`z_top`/`z_bottom`)；
   - 任务后置物理自检 (`NaN/Inf`、LINCS 爆炸拦截，且对正常 NPT 压力自然波动零误报)。
 
@@ -99,7 +99,7 @@ python build_scripts/build_windows_portable.py --smoke-test
 
 1. **SA 溶剂蒸发模块**：`bottom` / `top` 选项兼容历史 GRO 文件顺序；若需按物理盒子空间 Z 轴方向优先移除分子，请显式选用 **`按空间 Z 坐标从顶部/底部蒸发 (Z-Top / Z-Bottom)`**。
 2. **MMPBSA 模块（实验性提示）**：支持通过 `轨迹帧间隔` 将 ps 精确换算为 `gmx_MMPBSA` 1-based 帧索引，支持解析 `.ndx` 动态指定 `-cg` 受体/配体组别并自动生成 `mmpbsa.in`。**请注意**：针对非标准复合物体系的隐式溶剂结合自由能计算仍属实验性辅助用途，需用户自行验证力场拓扑与介电参数适用性。
-3. **开源许可待确认声明**：仓库根目录 [`LICENSE`](LICENSE) 声明为 MIT 协议，但软件内弹窗（`source/gui/app.py`）保留了非商业销售限制条款。在版权人确认统一方案前，请勿擅自用于商业分发。
+3. **非商业授权说明**：本软件采用《GROMACS-GUI 非商业科研与个人使用许可协议 v1.0》（[`LICENSE`](LICENSE)），免费供学术科研与个人非商业使用；未经著作权人书面授权，禁止用于商业销售或付费服务。
 
 ---
 

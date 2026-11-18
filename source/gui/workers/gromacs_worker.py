@@ -35,6 +35,8 @@ class GromacsWorker(QThread):
         self.stopped_by_user = False
         self.outcome_status = "unknown"
         self.current_cmd_index = 0
+        self.last_cmd = ""
+        self.output_lines = []
         self._job_handle = None
 
     def run(self):
@@ -161,6 +163,7 @@ class GromacsWorker(QThread):
             cmd_str = cmd
             cmd = cmd.split()
 
+        self.last_cmd = cmd_str
         self.log_signal.emit(f"[CMD] {cmd_str}", "info")
 
         if self._job_handle is None and self.mem_limit_gb is not None and sys.platform.startswith("win"):
@@ -263,6 +266,9 @@ class GromacsWorker(QThread):
         line = line.rstrip("\n\r")
         if not line:
             return
+        if len(self.output_lines) >= 2000:
+            self.output_lines.pop(0)
+        self.output_lines.append(line)
         low = line.lower()
         if any(x in low for x in ["error", "fatal", "failed", "cannot", "unable", "segmentation"]):
             level = "error"

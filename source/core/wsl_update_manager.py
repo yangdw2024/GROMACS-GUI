@@ -7,22 +7,26 @@ WSL GROMACS 更新与状态管理器
   2. 启动脚本/环境脚本更新记录
   3. 环境健康检查
   4. 生成状态报告
+所有路径均支持环境变量或 configure() 参数化配置，并在拼装 WSL 命令时使用 shlex.quote 安全转义。
 """
 
-import os
-import sys
-import json
-import time
 import hashlib
+import json
+import os
+import re
+import shlex
 import subprocess
-from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Any
-from dataclasses import dataclass, asdict
+import sys
+import threading
+import time
+from dataclasses import asdict, dataclass
 from enum import Enum
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
-from .error_handler import ErrorHandler, GromacsError, ErrorCategory, ErrorSeverity
-from .logger import AppLogger
 from .audit_mechanism import AuditMechanism
+from .error_handler import ErrorHandler
+from .logger import AppLogger
 
 
 class WslHealthStatus(Enum):
@@ -76,17 +80,15 @@ class WslHealthReport:
 
 class WslUpdateManager:
     _instance = None
-    _lock = None
+    _lock = threading.Lock()
 
     WSL_DISTRO = "Ubuntu"
-    GROMACS_ROOT = "/mnt/d/YDW/WSL_Gromacs/install/gromacs-2026.3-AVX512-CUDA"
-    ENV_SCRIPT = "/mnt/d/YDW/WSL_Gromacs/setup_gromacs_env.sh"
-    LAUNCH_SCRIPT = "/mnt/d/YDW/WSL_Gromacs/launch_gromacs_wsl.sh"
-    BAT_FILE = "D:\\YDW\\WSL_Gromacs\\启动WSL_GROMACS.bat"
+    GROMACS_ROOT = "/usr/local/gromacs"
+    ENV_SCRIPT = ""
+    LAUNCH_SCRIPT = ""
+    BAT_FILE = ""
 
-    def __new__(cls):
-        if cls._lock is None:
-            cls._lock = __import__('threading').Lock()
+    def __new__(cls, *args, **kwargs):
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
@@ -94,20 +96,67 @@ class WslUpdateManager:
                     cls._instance._initialized = False
         return cls._instance
 
-    def __init__(self):
-        if self._initialized:
-            return
+    def __init__(
+        self,
+        distro: Optional[str] = None,
+        gromacs_root: Optional[str] = None,
+        env_script: Optional[str] = None,
+        launch_script: Optional[str] = None,
+        bat_file: Optional[str] = None,
+    ):
+        if not self._initialized:
+            self._logger = AppLogger()
+            self._error_handler = ErrorHandler()
+            self._audit = AuditMechanism()
+            self._version_status: Optional[WslVersionStatus] = None
+            self._health_report: Optional[WslHealthReport] = None
 
-        self._logger = AppLogger()
-        self._error_handler = ErrorHandler()
-        self._audit = AuditMechanism()
-        self._version_status: Optional[WslVersionStatus] = None
-        self._health_report: Optional[WslHealthReport] = None
+            self.wsl_distro = os.environ.get("GMX_WSL_DISTRO", self.WSL_DISTRO)
+            self.gromacs_root = os.environ.get("GMX_WSL_ROOT", self.GROMACS_ROOT)
+            self.env_script = os.environ.get("GMX_WSL_ENV_SCRIPT", self.ENV_SCRIPT)
+            self.launch_script = os.environ.get("GMX_WSL_LAUNCH_SCRIPT", self.LAUNCH_SCRIPT)
+            self.bat_file = os.environ.get("GMX_WSL_BAT_FILE", self.BAT_FILE)
+            self._initialized = True
 
-        self._initialized = True
+        if any(x is not None for x in (distro, gromacs_root, env_script, launch_script, bat_file)):
+            self.configure(
+                distro=distro,
+                gromacs_root=gromacs_root,
+                env_script=env_script,
+                launch_script=launch_script,
+                bat_file=bat_file,
+            )
+
+    def configure(
+        self,
+        distro: Optional[str] = None,
+        gromacs_root: Optional[str] = None,
+        env_script: Optional[str] = None,
+        launch_script: Optional[str] = None,
+        bat_file: Optional[str] = None,
+    ) -> None:
+        """配置 WSL 发行版及 GROMACS 路径参数"""
+        if distro is not None:
+            self.wsl_distro = str(distro).strip() or self.WSL_DISTRO
+        if gromacs_root is not None:
+            self.gromacs_root = str(gromacs_root).strip() or self.GROMACS_ROOT
+        if env_script is not None:
+            self.env_script = str(env_script).strip()
+        if launch_script is not None:
+            self.launch_script = str(launch_script).strip()
+        if bat_file is not None:
+            self.bat_file = str(bat_file).strip()
+
+    def _build_env_prefix(self) -> str:
+        if self.env_script:
+            return f"source {shlex.quote(self.env_script)} && "
+        if self.gromacs_root:
+            bin_dir = f"{self.gromacs_root.rstrip('/')}/bin"
+            return f"export PATH={shlex.quote(bin_dir)}:$PATH && "
+        return ""
 
     def _run_wsl(self, cmd: str, timeout: int = 30) -> Tuple[int, str, str]:
-        full_cmd = ["wsl", "-d", self.WSL_DISTRO, "-e", "bash", "-c", cmd]
+        full_cmd = ["wsl", "-d", self.wsl_distro, "--", "bash", "-c", cmd]
         try:
             startupinfo = None
             if sys.platform.startswith("win"):
@@ -116,26 +165,32 @@ class WslUpdateManager:
 
             result = subprocess.run(
                 full_cmd,
-                capture_output=True, text=True, timeout=timeout,
-                startupinfo=startupinfo
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                startupinfo=startupinfo,
             )
             return result.returncode, result.stdout, result.stderr
         except Exception as e:
             return -1, "", str(e)
 
     def check_wsl_available(self) -> bool:
-        """检测WSL及Ubuntu发行版是否可用（通过实际执行命令验证）"""
+        """检测WSL及目标发行版是否可用（通过实际执行命令验证）"""
         try:
             result = subprocess.run(
-                ["wsl", "-d", self.WSL_DISTRO, "-e", "bash", "-c", "echo WSL_OK"],
-                capture_output=True, text=True, timeout=10
+                ["wsl", "-d", self.wsl_distro, "--", "bash", "-c", "echo WSL_OK"],
+                capture_output=True,
+                text=True,
+                timeout=10,
             )
             return result.returncode == 0 and "wsl_ok" in result.stdout.lower()
         except Exception:
             return False
 
     def check_gromacs_installed(self) -> bool:
-        rc, _, _ = self._run_wsl("test -x /mnt/d/YDW/WSL_Gromacs/install/gromacs-2026.3-AVX512-CUDA/bin/gmx", timeout=10)
+        gmx_bin = f"{self.gromacs_root.rstrip('/')}/bin/gmx"
+        cmd = f"test -x {shlex.quote(gmx_bin)} || command -v gmx >/dev/null 2>&1"
+        rc, _, _ = self._run_wsl(cmd, timeout=10)
         return rc == 0
 
     def check_cuda_available(self) -> bool:
@@ -143,12 +198,13 @@ class WslUpdateManager:
         return rc == 0
 
     def check_gpu_available(self) -> bool:
-        rc, out, _ = self._run_wsl(
-            "source /mnt/d/YDW/WSL_Gromacs/setup_gromacs_env.sh && gmx --version | grep -i 'gpu support'",
-            timeout=15
-        )
-        if rc == 0 and "cuda" in out.lower():
-            return True
+        cmd = f"{self._build_env_prefix()}gmx --version"
+        rc, out, _ = self._run_wsl(cmd, timeout=15)
+        if rc == 0:
+            for line in out.splitlines():
+                low = line.lower()
+                if "gpu support" in low and ("cuda" in low or "opencl" in low or "yes" in low):
+                    return True
         return False
 
     def check_path_fixed(self) -> bool:
@@ -166,10 +222,7 @@ class WslUpdateManager:
             self._version_status = status
             return status
 
-        rc, out, _ = self._run_wsl(
-            "source /mnt/d/YDW/WSL_Gromacs/setup_gromacs_env.sh && gmx --version",
-            timeout=15
-        )
+        rc, out, _ = self._run_wsl(f"{self._build_env_prefix()}gmx --version", timeout=15)
         if rc != 0:
             self._version_status = status
             return status
@@ -183,14 +236,14 @@ class WslUpdateManager:
             elif "gpu support:" in line_lower:
                 status.gpu = line.split(":", 1)[1].strip()
             elif "plumed support:" in line_lower:
-                status.plumed = "enabled" in line.lower() or "yes" in line.lower()
+                status.plumed = "enabled" in line_lower or "yes" in line_lower
             elif "cuda runtime:" in line_lower:
                 status.cuda_version = line.split(":", 1)[1].strip()
             elif "cuda targets:" in line_lower:
                 arch_str = line.split(":", 1)[1].strip()
                 status.supported_arch = [a.strip() for a in arch_str.split(";") if a.strip()]
 
-        status.install_path = self.GROMACS_ROOT
+        status.install_path = self.gromacs_root
         self._version_status = status
         return status
 
@@ -204,7 +257,7 @@ class WslUpdateManager:
         report.wsl_available = self.check_wsl_available()
         if not report.wsl_available:
             report.status = WslHealthStatus.ERROR.value
-            report.errors.append("WSL环境不可用或未安装Ubuntu发行版")
+            report.errors.append(f"WSL环境不可用或未安装 {self.wsl_distro} 发行版")
             self._health_report = report
             self._audit.log_wsl_env_check("error", report.to_dict())
             return report
@@ -248,19 +301,27 @@ class WslUpdateManager:
         except Exception:
             return ""
 
+    def _wsl_mnt_to_win(self, path: str) -> str:
+        if sys.platform.startswith("win"):
+            m = re.match(r"^/mnt/([a-zA-Z])(?:/(.*))?$", path)
+            if m:
+                drive = m.group(1).upper()
+                rest = (m.group(2) or "").replace("/", "\\")
+                return f"{drive}:\\{rest}" if rest else f"{drive}:\\"
+        return path
+
     def get_script_hashes(self) -> Dict[str, str]:
-        """获取关键脚本文件的当前哈希值，用于更新检测"""
+        """获取已配置的启动/环境脚本当前哈希值，用于更新检测"""
         scripts = {
-            "launch_gromacs_wsl.sh": self.LAUNCH_SCRIPT,
-            "setup_gromacs_env.sh": self.ENV_SCRIPT,
-            "启动WSL_GROMACS.bat": self.BAT_FILE,
+            "launch_script": self.launch_script,
+            "env_script": self.env_script,
+            "bat_file": self.bat_file,
         }
         result = {}
         for name, path in scripts.items():
-            if sys.platform.startswith("win") and path.startswith("/mnt/"):
-                win_path = path.replace("/mnt/d", "D:").replace("/", "\\")
-            else:
-                win_path = path
+            if not path:
+                continue
+            win_path = self._wsl_mnt_to_win(path)
             result[name] = self._calc_file_hash(win_path)
         return result
 
@@ -268,27 +329,39 @@ class WslUpdateManager:
         self._audit.log_wsl_gromacs_update(
             old_version=old_hash[:16] if old_hash else "unknown",
             new_version=new_hash[:16] if new_hash else "unknown",
-            details={"script": script_name, "action": "updated"}
+            details={"script": script_name, "action": "updated"},
         )
 
-    def run_command_with_audit(self, cmd: str, timeout: int = 30,
-                               description: str = "") -> Tuple[int, str, str]:
+    def run_command_with_audit(
+        self,
+        cmd: str,
+        timeout: int = 30,
+        description: str = "",
+    ) -> Tuple[int, str, str]:
         """执行WSL命令并记录审计日志"""
         rc, stdout, stderr = self._run_wsl(cmd, timeout=timeout)
         self._audit.log_wsl_command(
             command=description or cmd,
             return_code=rc,
-            details={"stdout": stdout[:500], "stderr": stderr[:500]}
+            details={"stdout": stdout[:500], "stderr": stderr[:500]},
         )
         return rc, stdout, stderr
 
-    def run_full_workflow_test(self, timeout: int = 120) -> Dict[str, Any]:
+    def run_full_workflow_test(
+        self,
+        test_script: Optional[str] = None,
+        timeout: int = 120,
+    ) -> Dict[str, Any]:
         """运行完整工作流测试并返回结果"""
-        test_script = "/mnt/d/YDW/WSL_Gromacs/test_full_workflow.sh"
+        script_path = (
+            test_script
+            or os.environ.get("GMX_WSL_TEST_SCRIPT", "")
+            or f"{self.gromacs_root.rstrip('/')}/share/gromacs/test_full_workflow.sh"
+        )
         rc, stdout, stderr = self.run_command_with_audit(
-            f"bash {test_script}",
+            f"bash {shlex.quote(script_path)}",
             timeout=timeout,
-            description="运行WSL GROMACS完整工作流测试"
+            description="运行WSL GROMACS完整工作流测试",
         )
         result = {
             "success": rc == 0,
@@ -326,31 +399,24 @@ class WslUpdateManager:
             "version": version.to_dict(),
             "script_hashes": script_hashes,
             "paths": {
-                "windows_install": "D:\\YDW\\WSL_Gromacs\\install\\gromacs-2026.3-AVX512-CUDA",
-                "wsl_install": self.GROMACS_ROOT,
-                "env_script": self.ENV_SCRIPT,
-                "launch_script": self.LAUNCH_SCRIPT,
-                "bat_file": self.BAT_FILE,
-            }
+                "wsl_distro": self.wsl_distro,
+                "wsl_install": self.gromacs_root,
+                "env_script": self.env_script,
+                "launch_script": self.launch_script,
+                "bat_file": self.bat_file,
+            },
         }
 
         if run_test and health.status == WslHealthStatus.HEALTHY.value:
             report["workflow_test"] = self.run_full_workflow_test()
 
-        # 保存报告到 WSL_Gromacs 目录和 Trae_Gromacs logs 目录
         try:
-            report_dirs = [
-                Path("D:/YDW/WSL_Gromacs"),
-                Path(__file__).parent.parent / "logs" / "wsl_reports",
-            ]
-            saved_paths = []
-            for report_dir in report_dirs:
-                report_dir.mkdir(parents=True, exist_ok=True)
-                report_file = report_dir / f"wsl_status_report_{time.strftime('%Y%m%d_%H%M%S')}.json"
-                with open(report_file, "w", encoding="utf-8") as f:
-                    json.dump(report, f, indent=2, ensure_ascii=False)
-                saved_paths.append(str(report_file))
-            report["saved_to"] = saved_paths
+            report_dir = Path(__file__).resolve().parent.parent / "logs" / "wsl_reports"
+            report_dir.mkdir(parents=True, exist_ok=True)
+            report_file = report_dir / f"wsl_status_report_{time.strftime('%Y%m%d_%H%M%S')}.json"
+            with open(report_file, "w", encoding="utf-8") as f:
+                json.dump(report, f, indent=2, ensure_ascii=False)
+            report["saved_to"] = [str(report_file)]
         except Exception as e:
             self._logger.warning(f"保存状态报告失败: {e}")
 
@@ -363,7 +429,7 @@ class WslUpdateManager:
             "current_version": version.current_version,
             "expected_version": "2026.3",
             "update_available": version.current_version != "2026.3" or not version.current_version,
-            "message": ""
+            "message": "",
         }
         if result["update_available"]:
             result["message"] = "建议重新编译或更新GROMACS到2026.3版本"
