@@ -74,3 +74,6 @@ resources/**/*.pdf
 
 # --- 临时测试脚本（不纳入git，正式测试放tests/） ---
 /scratch_*.py
+
+# Temporary scratch scripts
+scratch/
