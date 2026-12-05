@@ -9,7 +9,7 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor, QPalette
 
 DESIGN_SYSTEM_META = {
-    "font_ui": '"Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif',
+    "font_ui": '"Arial", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif',
     "font_mono": '"Consolas", "Cascadia Mono", "Courier New", monospace',
     "radius_sm": 4,
     "radius_md": 6,
@@ -22,6 +22,9 @@ DESIGN_SYSTEM_META = {
 
 DARK_TOKENS = {
     "name": "dark",
+    "is_dark": True,
+    "label_zh": "深海石板 (Slate Dark)",
+    "label_en": "Slate Dark",
     "bg_app": "#0F172A",          # Slate 900 主背景
     "bg_surface": "#1E293B",      # Slate 800 面板/导航栏/顶栏背景
     "bg_elevated": "#263349",     # 悬浮/输入框/次级容器背景
@@ -62,6 +65,9 @@ DARK_TOKENS = {
 
 LIGHT_TOKENS = {
     "name": "light",
+    "is_dark": False,
+    "label_zh": "科学晨光 (Scientific Light)",
+    "label_en": "Scientific Light",
     "bg_app": "#F1F5F9",          # Slate 100 主背景
     "bg_surface": "#FFFFFF",      # 纯白面板/导航栏/顶栏背景
     "bg_elevated": "#F8FAFC",     # 表单输入框/次级容器背景
@@ -100,40 +106,169 @@ LIGHT_TOKENS = {
     "scrollbar_handle": "#94A3B8",
 }
 
+NORD_TOKENS = {
+    "name": "nord",
+    "is_dark": True,
+    "label_zh": "北欧极夜 (Nord Frost)",
+    "label_en": "Nord Frost",
+    "bg_app": "#2E3440",
+    "bg_surface": "#3B4252",
+    "bg_elevated": "#434C5E",
+    "bg_card": "#353C4A",
+    "bg_console": "#242933",
+    "bg_hover": "#4C566A",
+    "bg_active_nav": "#5E81AC",
+    "border": "#4C566A",
+    "border_subtle": "#3B4252",
+    "border_focus": "#88C0D0",
+    "border_phase": "#81A1C1",
+    "text_primary": "#ECEFF4",
+    "text_secondary": "#D8DEE9",
+    "text_muted": "#9AA5B8",
+    "group_title": "#88C0D0",
+    "primary": "#5E81AC",
+    "primary_hover": "#81A1C1",
+    "primary_pressed": "#4C6A92",
+    "success": "#A3BE8C",
+    "success_hover": "#8FA876",
+    "danger": "#BF616A",
+    "danger_hover": "#A54E57",
+    "warning": "#EBCB8B",
+    "warning_bg": "rgba(235, 203, 139, 0.14)",
+    "warning_text": "#F2D9A6",
+    "accent": "#88C0D0",
+    "accent_hover": "#8FBCBB",
+    "browse_bg": "#4C566A",
+    "browse_hover": "#5E6B84",
+    "badge_bg": "#434C5E",
+    "badge_text": "#88C0D0",
+    "badge_gpu_bg": "#2F4538",
+    "badge_gpu_text": "#A3BE8C",
+    "table_header_bg": "#3B4252",
+    "scrollbar_bg": "#2E3440",
+    "scrollbar_handle": "#5E6B84",
+}
+
+MIDNIGHT_TOKENS = {
+    "name": "midnight",
+    "is_dark": True,
+    "label_zh": "午夜炭蓝 (Midnight Carbon)",
+    "label_en": "Midnight Carbon",
+    "bg_app": "#090D16",
+    "bg_surface": "#111827",
+    "bg_elevated": "#1B2436",
+    "bg_card": "#141C2B",
+    "bg_console": "#05070C",
+    "bg_hover": "#253047",
+    "bg_active_nav": "#0284C7",
+    "border": "#243045",
+    "border_subtle": "#192234",
+    "border_focus": "#38BDF8",
+    "border_phase": "#0EA5E9",
+    "text_primary": "#F1F5F9",
+    "text_secondary": "#CBD5E1",
+    "text_muted": "#8B9BB4",
+    "group_title": "#38BDF8",
+    "primary": "#0EA5E9",
+    "primary_hover": "#38BDF8",
+    "primary_pressed": "#0284C7",
+    "success": "#10B981",
+    "success_hover": "#059669",
+    "danger": "#F43F5E",
+    "danger_hover": "#E11D48",
+    "warning": "#F59E0B",
+    "warning_bg": "rgba(245, 158, 11, 0.15)",
+    "warning_text": "#FCD34D",
+    "accent": "#6366F1",
+    "accent_hover": "#818CF8",
+    "browse_bg": "#1F2937",
+    "browse_hover": "#374151",
+    "badge_bg": "#0C4A6E",
+    "badge_text": "#7DD3FC",
+    "badge_gpu_bg": "#064E3B",
+    "badge_gpu_text": "#6EE7B7",
+    "table_header_bg": "#111827",
+    "scrollbar_bg": "#090D16",
+    "scrollbar_handle": "#334155",
+}
+
+IVORY_TOKENS = {
+    "name": "ivory",
+    "is_dark": False,
+    "label_zh": "象牙论文纸 (Ivory Paper)",
+    "label_en": "Ivory Paper",
+    "bg_app": "#FAF7F2",
+    "bg_surface": "#FFFEFB",
+    "bg_elevated": "#F3EFE6",
+    "bg_card": "#FBF9F4",
+    "bg_console": "#17202A",
+    "bg_hover": "#E9E2D4",
+    "bg_active_nav": "#EBF3F4",
+    "border": "#D6CEC0",
+    "border_subtle": "#E8E2D5",
+    "border_focus": "#1F6F78",
+    "border_phase": "#1F6F78",
+    "text_primary": "#1C1917",
+    "text_secondary": "#57534E",
+    "text_muted": "#78716C",
+    "group_title": "#17304C",
+    "primary": "#1F6F78",
+    "primary_hover": "#16545B",
+    "primary_pressed": "#113E44",
+    "success": "#2E7D5B",
+    "success_hover": "#236247",
+    "danger": "#B91C1C",
+    "danger_hover": "#991B1B",
+    "warning": "#B45309",
+    "warning_bg": "rgba(180, 83, 9, 0.10)",
+    "warning_text": "#92400E",
+    "accent": "#C85A32",
+    "accent_hover": "#A84825",
+    "browse_bg": "#57534E",
+    "browse_hover": "#44403C",
+    "badge_bg": "#E1F0F2",
+    "badge_text": "#17304C",
+    "badge_gpu_bg": "#DCFCE7",
+    "badge_gpu_text": "#166534",
+    "table_header_bg": "#F3EFE6",
+    "scrollbar_bg": "#FAF7F2",
+    "scrollbar_handle": "#A8A29E",
+}
+
+THEME_REGISTRY = {
+    "dark": DARK_TOKENS,
+    "light": LIGHT_TOKENS,
+    "nord": NORD_TOKENS,
+    "midnight": MIDNIGHT_TOKENS,
+    "ivory": IVORY_TOKENS,
+}
+
+
+def list_themes() -> list:
+    """Return ordered list of `(name, tokens)` for all registered UI themes."""
+    return [(name, THEME_REGISTRY[name]) for name in ("dark", "light", "nord", "midnight", "ivory")]
+
 
 def get_theme_tokens(theme_name: str) -> dict:
-    return DARK_TOKENS if str(theme_name).lower() == "dark" else LIGHT_TOKENS
+    key = str(theme_name or "dark").strip().lower()
+    return THEME_REGISTRY.get(key, DARK_TOKENS)
 
 
 def build_palette(tokens: dict) -> QPalette:
     """构建与当前主题对应的 QPalette"""
     palette = QPalette()
-    if tokens["name"] == "dark":
-        palette.setColor(QPalette.Window, QColor(15, 23, 42))
-        palette.setColor(QPalette.WindowText, QColor(248, 250, 252))
-        palette.setColor(QPalette.Base, QColor(30, 41, 59))
-        palette.setColor(QPalette.AlternateBase, QColor(38, 51, 73))
-        palette.setColor(QPalette.ToolTipBase, QColor(30, 41, 59))
-        palette.setColor(QPalette.ToolTipText, QColor(248, 250, 252))
-        palette.setColor(QPalette.Text, QColor(248, 250, 252))
-        palette.setColor(QPalette.Button, QColor(30, 41, 59))
-        palette.setColor(QPalette.ButtonText, QColor(248, 250, 252))
-        palette.setColor(QPalette.BrightText, Qt.red)
-        palette.setColor(QPalette.Highlight, QColor(37, 99, 235))
-        palette.setColor(QPalette.HighlightedText, Qt.white)
-    else:
-        palette.setColor(QPalette.Window, QColor(241, 245, 249))
-        palette.setColor(QPalette.WindowText, QColor(15, 23, 42))
-        palette.setColor(QPalette.Base, QColor(255, 255, 255))
-        palette.setColor(QPalette.AlternateBase, QColor(248, 250, 252))
-        palette.setColor(QPalette.ToolTipBase, QColor(255, 255, 255))
-        palette.setColor(QPalette.ToolTipText, QColor(15, 23, 42))
-        palette.setColor(QPalette.Text, QColor(15, 23, 42))
-        palette.setColor(QPalette.Button, QColor(248, 250, 252))
-        palette.setColor(QPalette.ButtonText, QColor(15, 23, 42))
-        palette.setColor(QPalette.BrightText, Qt.red)
-        palette.setColor(QPalette.Highlight, QColor(37, 99, 235))
-        palette.setColor(QPalette.HighlightedText, Qt.white)
+    palette.setColor(QPalette.Window, QColor(tokens["bg_app"]))
+    palette.setColor(QPalette.WindowText, QColor(tokens["text_primary"]))
+    palette.setColor(QPalette.Base, QColor(tokens["bg_surface"]))
+    palette.setColor(QPalette.AlternateBase, QColor(tokens["bg_elevated"]))
+    palette.setColor(QPalette.ToolTipBase, QColor(tokens["bg_surface"]))
+    palette.setColor(QPalette.ToolTipText, QColor(tokens["text_primary"]))
+    palette.setColor(QPalette.Text, QColor(tokens["text_primary"]))
+    palette.setColor(QPalette.Button, QColor(tokens["bg_elevated"]))
+    palette.setColor(QPalette.ButtonText, QColor(tokens["text_primary"]))
+    palette.setColor(QPalette.BrightText, Qt.red)
+    palette.setColor(QPalette.Highlight, QColor(tokens["primary"]))
+    palette.setColor(QPalette.HighlightedText, QColor("#FFFFFF"))
     return palette
 
 
@@ -146,8 +281,9 @@ def build_shell_stylesheet(tokens: dict, scale: float = 1.0) -> str:
         return f"{max(7, int(round(val * scale)))}pt"
 
     t = tokens
-    nav_active_fg = "#FFFFFF" if t["name"] == "dark" else "#1D4ED8"
-    nav_active_border = "#60A5FA" if t["name"] == "dark" else "#2563EB"
+    is_dark = bool(t.get("is_dark", t.get("name") != "light"))
+    nav_active_fg = "#FFFFFF" if is_dark else t["primary_pressed"]
+    nav_active_border = t["border_focus"]
     font_ui = DESIGN_SYSTEM_META["font_ui"]
     font_mono = DESIGN_SYSTEM_META["font_mono"]
 

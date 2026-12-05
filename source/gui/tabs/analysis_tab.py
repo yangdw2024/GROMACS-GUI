@@ -29,10 +29,15 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
     QPushButton, QComboBox, QSpinBox, QDoubleSpinBox, QGroupBox, QScrollArea,
-    QTableWidget, QTableWidgetItem, QFileDialog, QMessageBox
+    QTableWidget, QTableWidgetItem, QFileDialog, QMessageBox, QCheckBox
 )
 
 from simulation.analysis import build_analysis_command
+from simulation.scientific_plotting import (
+    list_scientific_palettes,
+    list_journal_presets,
+    render_publication_xvg_figure,
+)
 from gui.i18n import tr
 
 class AnalysisTab(QWidget):
@@ -601,27 +606,29 @@ class AnalysisTab(QWidget):
 
         vbox.addWidget(self.advanced_group)
 
-        # 8. 结果自动绘图
+        # 8. 结果自动绘图 (科研出版级)
         self.plot_group = QGroupBox(tr("ana_plot_group"))
         self.plot_group.setProperty("role", "phaseGroup")
         plot_layout = QVBoxLayout(self.plot_group)
         plot_layout.setSpacing(8)
 
-        plot_desc = QLabel("自动读取xvg文件并生成符合期刊标准的科研图表")
-        plot_desc.setWordWrap(True)
-        plot_desc.setProperty("role", "desc")
-        plot_layout.addWidget(plot_desc)
+        self.plot_desc = QLabel(tr("ana_plot_desc"))
+        self.plot_desc.setWordWrap(True)
+        self.plot_desc.setProperty("role", "desc")
+        plot_layout.addWidget(self.plot_desc)
 
         plot_grid = QGridLayout()
         plot_grid.setSpacing(6)
 
-        plot_grid.addWidget(QLabel("输入文件:"), 0, 0)
+        self.plot_lbl_input = QLabel("输入文件:")
+        plot_grid.addWidget(self.plot_lbl_input, 0, 0)
         self.plot_input, plot_input_layout = self._create_file_input(
             "*.xvg", "", "xvg文件 (*.xvg);;所有文件 (*.*)", "选择xvg文件"
         )
         plot_grid.addLayout(plot_input_layout, 0, 1, 1, 3)
 
-        plot_grid.addWidget(QLabel("图表类型:"), 1, 0)
+        self.plot_lbl_type = QLabel("图表类型:")
+        plot_grid.addWidget(self.plot_lbl_type, 1, 0)
         self.plot_type = QComboBox()
         self.plot_type.addItem("折线图 (Line)", "line")
         self.plot_type.addItem("柱状图 (Bar)", "bar")
@@ -629,31 +636,60 @@ class AnalysisTab(QWidget):
         self.plot_type.addItem("多曲线对比", "multi")
         plot_grid.addWidget(self.plot_type, 1, 1)
 
-        plot_grid.addWidget(QLabel("X轴标签:"), 1, 2)
+        self.plot_lbl_xlabel = QLabel("X轴标签:")
+        plot_grid.addWidget(self.plot_lbl_xlabel, 1, 2)
         self.plot_xlabel = QLineEdit("Time (ns)")
         plot_grid.addWidget(self.plot_xlabel, 1, 3)
 
-        plot_grid.addWidget(QLabel("Y轴标签:"), 2, 0)
+        self.plot_lbl_ylabel = QLabel("Y轴标签:")
+        plot_grid.addWidget(self.plot_lbl_ylabel, 2, 0)
         self.plot_ylabel = QLineEdit("Value")
         plot_grid.addWidget(self.plot_ylabel, 2, 1)
 
-        plot_grid.addWidget(QLabel("图表标题:"), 2, 2)
+        self.plot_lbl_title = QLabel("图表标题:")
+        plot_grid.addWidget(self.plot_lbl_title, 2, 2)
         self.plot_title = QLineEdit("")
         plot_grid.addWidget(self.plot_title, 2, 3)
 
-        plot_grid.addWidget(QLabel("输出图片:"), 3, 0)
+        self.plot_lbl_palette = QLabel("期刊配色:")
+        plot_grid.addWidget(self.plot_lbl_palette, 3, 0)
+        self.plot_palette = QComboBox()
+        for key, lbl_zh, _lbl_en, _colors in list_scientific_palettes():
+            self.plot_palette.addItem(lbl_zh, key)
+        plot_grid.addWidget(self.plot_palette, 3, 1)
+
+        self.plot_lbl_journal = QLabel("排版规范:")
+        plot_grid.addWidget(self.plot_lbl_journal, 3, 2)
+        self.plot_journal = QComboBox()
+        for key, lbl_zh, _lbl_en in list_journal_presets():
+            self.plot_journal.addItem(lbl_zh, key)
+        plot_grid.addWidget(self.plot_journal, 3, 3)
+
+        self.plot_lbl_output = QLabel("输出图片:")
+        plot_grid.addWidget(self.plot_lbl_output, 4, 0)
         self.plot_output = QLineEdit("plot.png")
-        plot_grid.addWidget(self.plot_output, 3, 1, 1, 2)
+        plot_grid.addWidget(self.plot_output, 4, 1, 1, 2)
 
         self.plot_dpi = QSpinBox()
-        self.plot_dpi.setRange(100, 600)
-        self.plot_dpi.setValue(300)
+        self.plot_dpi.setRange(150, 1200)
+        self.plot_dpi.setValue(600)
         self.plot_dpi.setSuffix(" dpi")
-        plot_grid.addWidget(self.plot_dpi, 3, 3)
+        plot_grid.addWidget(self.plot_dpi, 4, 3)
+
+        plot_opts_row = QHBoxLayout()
+        plot_opts_row.setSpacing(12)
+        self.plot_grid_cb = QCheckBox(tr("ana_plot_grid"))
+        self.plot_grid_cb.setChecked(False)
+        self.plot_vector_cb = QCheckBox(tr("ana_plot_vector"))
+        self.plot_vector_cb.setChecked(True)
+        plot_opts_row.addWidget(self.plot_grid_cb)
+        plot_opts_row.addWidget(self.plot_vector_cb)
+        plot_opts_row.addStretch()
+        plot_grid.addLayout(plot_opts_row, 5, 0, 1, 4)
 
         plot_layout.addLayout(plot_grid)
 
-        self.plot_run_btn = QPushButton("生成图表")
+        self.plot_run_btn = QPushButton(tr("ana_plot_btn"))
         self.plot_run_btn.setProperty("role", "actionBtn")
         self.plot_run_btn.clicked.connect(self.generate_plot)
         plot_layout.addWidget(self.plot_run_btn)
@@ -1186,7 +1222,6 @@ class AnalysisTab(QWidget):
         try:
             import matplotlib
             matplotlib.use('Agg')
-            import matplotlib.pyplot as plt
         except ImportError:
             QMessageBox.warning(self, "警告", "未安装matplotlib！请运行: pip install matplotlib")
             return
@@ -1206,57 +1241,33 @@ class AnalysisTab(QWidget):
         title = self.plot_title.text().strip()
         output = self.plot_output.text().strip() or "plot.png"
         dpi = self.plot_dpi.value()
+        palette_key = self.plot_palette.currentData() or "opv_binary"
+        preset_key = self.plot_journal.currentData() or "origin_box"
+        show_grid = self.plot_grid_cb.isChecked()
+        export_vector = self.plot_vector_cb.isChecked()
 
         try:
-            data = []
-            legends = []
-            with open(os.path.join(wd, xvg_file), 'r', encoding='utf-8', errors='ignore') as f:
-                for line in f:
-                    line = line.strip()
-                    if line.startswith('@') and 'legend' in line:
-                        legend = line.split('legend')[-1].strip().strip('"')
-                        legends.append(legend)
-                    elif line and not line.startswith(('#', '@')):
-                        parts = line.split()
-                        if len(parts) >= 2:
-                            try:
-                                data.append([float(p) for p in parts])
-                            except Exception:
-                                pass
-
-            if not data:
-                QMessageBox.warning(self, "警告", "xvg文件中没有有效数据！")
-                return
-
-            data = list(zip(*data))
-            x = data[0]
-
-            fig, ax = plt.subplots(figsize=(8, 5), dpi=dpi)
-
-            if plot_type == "multi" or "多曲线对比" in str(plot_type):
-                for i, y in enumerate(data[1:], 1):
-                    label = legends[i-1] if i-1 < len(legends) else f"Series {i}"
-                    ax.plot(x, y, label=label, linewidth=1.5)
-                ax.legend()
-            elif plot_type == "bar" or "柱状图" in str(plot_type):
-                ax.bar(x, data[1], color='#C2185B', alpha=0.8)
-            elif plot_type == "scatter" or "散点图" in str(plot_type):
-                ax.scatter(x, data[1], color='#C2185B', alpha=0.6, s=20)
-            else:
-                ax.plot(x, data[1], color='#C2185B', linewidth=1.5)
-
-            ax.set_xlabel(xlabel, fontsize=12)
-            ax.set_ylabel(ylabel, fontsize=12)
-            if title:
-                ax.set_title(title, fontsize=14, fontweight='bold')
-            ax.grid(True, linestyle='--', alpha=0.5)
-
-            plt.tight_layout()
+            xvg_abs = os.path.join(wd, xvg_file)
             output_path = os.path.join(wd, output)
-            plt.savefig(output_path, dpi=dpi, bbox_inches='tight')
-            plt.close()
-
-            self.log_requested.emit(f"图表生成成功: {output} ({dpi}dpi)", "success")
+            saved_paths = render_publication_xvg_figure(
+                xvg_path=xvg_abs,
+                output_path=output_path,
+                plot_type=str(plot_type),
+                xlabel=xlabel,
+                ylabel=ylabel,
+                title=title,
+                palette_key=str(palette_key),
+                preset_key=str(preset_key),
+                dpi=dpi,
+                show_grid=show_grid,
+                export_vector=export_vector,
+            )
+            files_summary = ", ".join(os.path.basename(p) for p in saved_paths)
+            self.log_requested.emit(
+                f"图表生成成功: {files_summary} ({dpi}dpi)", "success"
+            )
+        except ValueError:
+            QMessageBox.warning(self, "警告", "xvg文件中没有有效数据！")
         except Exception as e:
             self.log_requested.emit(f"绘图失败: {str(e)}", "error")
 
@@ -1288,6 +1299,10 @@ class AnalysisTab(QWidget):
             "plot_title": self.plot_title.text().strip(),
             "plot_output": self.plot_output.text().strip(),
             "plot_dpi": self.plot_dpi.value(),
+            "plot_palette": self.plot_palette.currentData(),
+            "plot_journal": self.plot_journal.currentData(),
+            "plot_grid": self.plot_grid_cb.isChecked(),
+            "plot_vector": self.plot_vector_cb.isChecked(),
             "ed_terms": self.ed_terms.text().strip(),
             "ed_output": self.ed_output.text().strip(),
             "ed_range": self.ed_range.text().strip(),
@@ -1334,6 +1349,18 @@ class AnalysisTab(QWidget):
             self.plot_output.setText(str(data["plot_output"]))
         if "plot_dpi" in data:
             self.plot_dpi.setValue(int(data["plot_dpi"]))
+        if "plot_palette" in data:
+            idx = self.plot_palette.findData(str(data["plot_palette"]))
+            if idx >= 0:
+                self.plot_palette.setCurrentIndex(idx)
+        if "plot_journal" in data:
+            idx = self.plot_journal.findData(str(data["plot_journal"]))
+            if idx >= 0:
+                self.plot_journal.setCurrentIndex(idx)
+        if "plot_grid" in data:
+            self.plot_grid_cb.setChecked(bool(data["plot_grid"]))
+        if "plot_vector" in data:
+            self.plot_vector_cb.setChecked(bool(data["plot_vector"]))
         if "ed_terms" in data:
             self.ed_terms.setText(str(data["ed_terms"]))
         if "ed_output" in data:
@@ -1362,9 +1389,29 @@ class AnalysisTab(QWidget):
         self.plot_group.setTitle(tr("ana_plot_group", lang=lang))
         self.energy_decomp_group.setTitle(tr("ana_ed_group", lang=lang))
         self.batch_group.setTitle(tr("ana_batch_group", lang=lang))
+        self.plot_desc.setText(tr("ana_plot_desc", lang=lang))
+        self.plot_grid_cb.setText(tr("ana_plot_grid", lang=lang))
+        self.plot_vector_cb.setText(tr("ana_plot_vector", lang=lang))
+        self.plot_run_btn.setText(tr("ana_plot_btn", lang=lang))
+        palettes = list_scientific_palettes()
+        for i, (_key, lbl_zh, lbl_en, _colors) in enumerate(palettes):
+            if i < self.plot_palette.count():
+                self.plot_palette.setItemText(i, lbl_en if lang == "en" else lbl_zh)
+        presets = list_journal_presets()
+        for i, (_key, lbl_zh, lbl_en) in enumerate(presets):
+            if i < self.plot_journal.count():
+                self.plot_journal.setItemText(i, lbl_en if lang == "en" else lbl_zh)
         for w in self.analysis_widgets.values():
             w["run_btn"].setText(tr("run_tool", lang=lang))
         if lang == "en":
+            self.plot_lbl_input.setText("Input File:")
+            self.plot_lbl_type.setText("Chart Type:")
+            self.plot_lbl_xlabel.setText("X Label:")
+            self.plot_lbl_ylabel.setText("Y Label:")
+            self.plot_lbl_title.setText("Title:")
+            self.plot_lbl_palette.setText("Palette:")
+            self.plot_lbl_journal.setText("Style Preset:")
+            self.plot_lbl_output.setText("Output File:")
             self.plot_type.setItemText(0, "Line Chart")
             self.plot_type.setItemText(1, "Bar Chart")
             self.plot_type.setItemText(2, "Scatter Plot")
@@ -1375,6 +1422,14 @@ class AnalysisTab(QWidget):
             self.batch_flow.setItemText(3, "Diffusion (MSD + Density)")
             self.batch_flow.setItemText(4, "Full Suite (All)")
         else:
+            self.plot_lbl_input.setText("输入文件:")
+            self.plot_lbl_type.setText("图表类型:")
+            self.plot_lbl_xlabel.setText("X轴标签:")
+            self.plot_lbl_ylabel.setText("Y轴标签:")
+            self.plot_lbl_title.setText("图表标题:")
+            self.plot_lbl_palette.setText("期刊配色:")
+            self.plot_lbl_journal.setText("排版规范:")
+            self.plot_lbl_output.setText("输出图片:")
             self.plot_type.setItemText(0, "折线图 (Line)")
             self.plot_type.setItemText(1, "柱状图 (Bar)")
             self.plot_type.setItemText(2, "散点图 (Scatter)")

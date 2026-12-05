@@ -16,6 +16,10 @@
 - **可复现模拟方案清单 (`simulation_manifest.json`)**：新增 `build_simulation_protocol_manifest()` 与 `write_simulation_protocol_manifest()`，记录 `.mdp`/`.top`/`.gro` SHA-256 摘要、GROMACS 版本/SIMD/GPU 元数据、工作流参数及既有 `maxwarn_overrides`。
 - **跨平台 GROMACS 自动探测与诊断 (`source/core/env_diagnostics.py`)**：统一支持 Windows、原生 Linux 标准路径与 WSL2 自动扫描、版本打分推荐与可读诊断报告生成。
 
+### 科研级绘图、字体标准化与多主题视觉系统 (Publication Plotting & 5-Theme UI)
+- **期刊级科研绘图引擎 (`source/simulation/scientific_plotting.py`)**：内置 **OPV 二元体系**、**OPV 三元体系**、**Nature (NPG)**、**Adv. Mater.**、**JACS / ACS**、**Science (AAAS)** 六套出版配色与 **Origin 四轴内刻度 (`origin_box`)** / **Nature 开放轴 (`nature_open`)** 排版规范，默认去除干扰虚线网格与图例边框，采用 **Arial + 微软雅黑** 字体栈，支持最高 1200 DPI PNG 与矢量 **PDF / SVG** 同步导出。
+- **UI 字体与 5 套完整配色方案 (`source/gui/themes/theme_tokens.py`)**：全界面采用 **Arial + Microsoft YaHei UI** 中英文混排，内置 `dark`（深海石板）、`light`（科学晨光）、`nord`（北欧极夜）、`midnight`（午夜炭蓝）、`ivory`（象牙论文纸）5 套完整 QSS 主题，并在「更多 ▾ → 🎨 界面配色方案」提供菜单快速切换，保留顶栏明/暗主开关极性记忆。
+
 ### 文档国际化与真实视觉资产 (Documentation & Real Assets)
 - 主 [`README.md`](README.md) 升级为面向国际用户的英文科研文档，保留完整中文文档 [`README_ZH.md`](README_ZH.md)，并在 `docs/images/` 补充实测 PyQt5 界面与 GROMACS 真实分析图表。
 

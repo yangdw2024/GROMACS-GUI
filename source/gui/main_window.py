@@ -18,7 +18,7 @@ import sys
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor, QFont, QIcon, QTextCharFormat, QTextCursor
 from PyQt5.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
+    QActionGroup, QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
     QFrame, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu,
     QProgressBar, QPushButton, QSpinBox, QSplitter, QTabWidget, QTextEdit,
     QToolButton, QVBoxLayout, QWidget
@@ -44,7 +44,7 @@ from gui.tabs.mmpbsa_tab import MmpbsaTab
 from gui.tabs.script_tab import ScriptTab
 from gui.tabs.structure_tab import StructureTab
 from gui.tabs.trajectory_tab import TrajectoryTab
-from gui.themes import build_palette, build_shell_stylesheet, get_theme_tokens
+from gui.themes import build_palette, build_shell_stylesheet, get_theme_tokens, list_themes
 
 
 # =============================================================================
@@ -425,6 +425,18 @@ class GromacsGUI(QMainWindow):
         self.more_tools_menu = QMenu(self)
         self.more_tools_menu.addAction("⚙ 高级 MDP 参数编辑器", self.open_mdp_editor)
         self.more_tools_menu.addAction("📈 实时曲线监控面板", self.open_monitor)
+        self.more_tools_menu.addSeparator()
+        self.theme_menu = self.more_tools_menu.addMenu(tr("theme_menu_title"))
+        self.theme_action_group = QActionGroup(self)
+        self.theme_action_group.setExclusive(True)
+        self.theme_actions = {}
+        for t_key, t_tokens in list_themes():
+            act = self.theme_menu.addAction(t_tokens["label_zh"])
+            act.setCheckable(True)
+            act.setChecked(t_key == getattr(self, "current_theme", "dark"))
+            act.triggered.connect(lambda _checked=False, name=t_key: self.apply_theme(name))
+            self.theme_action_group.addAction(act)
+            self.theme_actions[t_key] = act
         self.more_tools_menu.addSeparator()
         self.more_tools_menu.addAction("💾 保存当前配置到 JSON", self.save_config)
         self.more_tools_menu.addAction("📂 从 JSON 加载配置", self.load_config)
@@ -855,10 +867,17 @@ class GromacsGUI(QMainWindow):
         self.save_config_btn.setText(tr("save", lang=lang))
         self.load_config_btn.setText(tr("load", lang=lang))
         self.more_tools_btn.setText(tr("more", lang=lang))
-        if getattr(self, "current_theme", "dark") == "dark":
+        active_tokens = get_theme_tokens(getattr(self, "current_theme", "dark"))
+        if active_tokens.get("is_dark", True):
             self.theme_btn.setText(tr("theme_to_light", lang=lang))
         else:
             self.theme_btn.setText(tr("theme_to_dark", lang=lang))
+        if hasattr(self, "theme_menu"):
+            self.theme_menu.setTitle(tr("theme_menu_title", lang=lang))
+            for t_key, t_tokens in list_themes():
+                act = getattr(self, "theme_actions", {}).get(t_key)
+                if act:
+                    act.setText(t_tokens["label_en"] if lang == "en" else t_tokens["label_zh"])
         if getattr(self, "ui_layout_mode", "modern") == "modern":
             self.layout_mode_btn.setText(tr("layout_to_classic", lang=lang))
         else:
@@ -915,29 +934,35 @@ class GromacsGUI(QMainWindow):
 
         self._adapt_responsive_topbar(self.width())
 
-    def toggle_theme(self):
-        if self.current_theme == "dark":
-            self._apply_light_theme()
+    def apply_theme(self, theme_name: str):
+        tokens = get_theme_tokens(theme_name)
+        resolved = tokens["name"]
+        self.current_theme = resolved
+        if tokens.get("is_dark", True):
+            self._last_dark_theme = resolved
+            self.theme_btn.setText(tr("theme_to_light"))
         else:
-            self._apply_dark_theme()
+            self._last_light_theme = resolved
+            self.theme_btn.setText(tr("theme_to_dark"))
+        app = QApplication.instance()
+        app.setPalette(build_palette(tokens))
+        app.setStyleSheet(build_shell_stylesheet(tokens))
+        for t_key, act in getattr(self, "theme_actions", {}).items():
+            act.setChecked(t_key == resolved)
+        self._repolish_all()
+
+    def toggle_theme(self):
+        current_tokens = get_theme_tokens(getattr(self, "current_theme", "dark"))
+        if current_tokens.get("is_dark", True):
+            self.apply_theme(getattr(self, "_last_light_theme", "light"))
+        else:
+            self.apply_theme(getattr(self, "_last_dark_theme", "dark"))
 
     def _apply_dark_theme(self):
-        self.current_theme = "dark"
-        self.theme_btn.setText(tr("theme_to_light"))
-        tokens = get_theme_tokens("dark")
-        app = QApplication.instance()
-        app.setPalette(build_palette(tokens))
-        app.setStyleSheet(build_shell_stylesheet(tokens))
-        self._update_groupbox_styles_dark()
+        self.apply_theme("dark")
 
     def _apply_light_theme(self):
-        self.current_theme = "light"
-        self.theme_btn.setText(tr("theme_to_dark"))
-        tokens = get_theme_tokens("light")
-        app = QApplication.instance()
-        app.setPalette(build_palette(tokens))
-        app.setStyleSheet(build_shell_stylesheet(tokens))
-        self._update_groupbox_styles_light()
+        self.apply_theme("light")
 
     def _update_groupbox_styles_dark(self):
         self._repolish_all()

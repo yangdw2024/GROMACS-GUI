@@ -164,13 +164,18 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
 
     # ==================== 10. Part 5: 结果分析 ====================
     "ana_common_group": {"zh": "通用分析参数", "en": "General Analysis Parameters"},
-    "ana_file_group": {"zh": "📁 文件管理与校验", "en": "📁 File Check & Status"},
-    "ana_energy_group": {"zh": "🌡️ 能量与热力学分析", "en": "🌡️ Energy & Thermodynamics"},
+    "ana_file_group": {"zh": "📁 文件管理与校验", "en": "📁 File Check && Status"},
+    "ana_energy_group": {"zh": "🌡️ 能量与热力学分析", "en": "🌡️ Energy && Thermodynamics"},
     "ana_struct_group": {"zh": "📐 结构稳定性分析", "en": "📐 Structural Stability"},
     "ana_interact_group": {"zh": "🔗 相互作用分析", "en": "🔗 Molecular Interactions"},
     "ana_fragment_group": {"zh": "🧩 片段分析", "en": "🧩 Fragment Analysis"},
     "ana_adv_group": {"zh": "📊 高级分析方法", "en": "📊 Advanced Analysis (PCA / Cluster)"},
-    "ana_plot_group": {"zh": "📈 结果自动绘图", "en": "📈 Automated XVG Plotting"},
+    "ana_plot_group": {"zh": "📈 科研级自动绘图 (OPV / Journal)", "en": "📈 Publication XVG Plotting"},
+    "ana_plot_desc": {"zh": "采用 Arial + 微软雅黑混排、四轴内刻度与期刊级配色，自动导出高分辨率 PNG 与矢量 PDF/SVG", "en": "Arial + Microsoft YaHei typography, 4-spine inward ticks, OPV/journal palettes, 600 DPI PNG + vector PDF/SVG"},
+    "ana_plot_grid": {"zh": "显示辅助网格线", "en": "Show Major Grid"},
+    "ana_plot_vector": {"zh": "同时导出矢量 PDF + SVG", "en": "Export Vector PDF + SVG"},
+    "ana_plot_btn": {"zh": "生成科研级图表", "en": "Render Publication Figure"},
+    "theme_menu_title": {"zh": "🎨 界面配色方案 (5 套)", "en": "🎨 UI Color Themes (5 Presets)"},
     "ana_ed_group": {"zh": "⚡ 能量分解分析", "en": "⚡ Energy Decomposition"},
     "ana_batch_group": {"zh": "📦 批量处理系统", "en": "📦 Batch Multi-System Analysis"},
 

@@ -24,12 +24,13 @@
 ### Workbench & Reproducible Analysis Preview
 
 <div align="center">
-  <img src="docs/images/ui_workbench_en.png" alt="GROMACS-GUI v4.4.0 Modern Dark Workbench (English)" width="49%" />
-  <img src="docs/images/ui_analysis_light.png" alt="GROMACS-GUI v4.4.0 Analysis Workbench (Light Theme)" width="49%" />
+  <img src="docs/images/ui_workbench_en.png" alt="GROMACS-GUI v4.4.0 Modern Dark Workbench (English)" width="32%" />
+  <img src="docs/images/ui_analysis_light.png" alt="GROMACS-GUI v4.4.0 Analysis Workbench (Light Theme)" width="32%" />
+  <img src="docs/images/ui_theme_ivory.png" alt="GROMACS-GUI v4.4.0 Ivory Paper Theme (Arial + Microsoft YaHei)" width="32%" />
 </div>
 
 <div align="center">
-  <img src="docs/images/workflow_analysis_real.png" alt="Real GROMACS EM Potential Energy & Production MD Backbone RMSD Output" width="96%" />
+  <img src="docs/images/workflow_analysis_real.png" alt="Publication-Grade Multi-Panel Output (OPV Binary Palette, 4-Spine Inward Ticks, Arial Typography)" width="96%" />
 </div>
 
 ---
@@ -44,7 +45,7 @@
 2. **Part 2 · Structure Prep & Index Tools (`structure_tab.py`)**: `pdb2gmx`, `editconf`, `solvate`, `genion`, `insert-molecules`, `genconf`, `genrestr`, `make_ndx`, and GRO integrity validation.
 3. **Part 3 · Enhanced Sampling (`advanced_tab.py`)**: Umbrella sampling window batch generation, `gmx wham`, PLUMED Metadynamics (`metad`), and ABF templates.
 4. **Part 4 · Trajectory Preprocessing (`trajectory_tab.py`)**: Multi-stage PBC unwrapping (`-pbc whole` / `nojump` / `mol`), centering, fitting (`rot+trans`), trajectory concatenation (`trjcat`), and frame extraction.
-5. **Part 5 · Trajectory Analysis & Plotting (`analysis_tab.py`)**: Energy (`edr`), RMSD, RMSF, radius of gyration (`gyrate`), hydrogen bonds, SASA, PCA (`covar`/`anaeig`), clustering, density profiles, diffusion (`msd`), **donor–acceptor fragment RDF**, and publication-ready XVG/Matplotlib plotting.
+5. **Part 5 · Trajectory Analysis & Publication Plotting (`analysis_tab.py` + `scientific_plotting.py`)**: Energy (`edr`), RMSD, RMSF, radius of gyration (`gyrate`), hydrogen bonds, SASA, PCA (`covar`/`anaeig`), clustering, density profiles, diffusion (`msd`), **donor–acceptor fragment RDF**, and **publication-grade XVG/Matplotlib plotting** with 6 literature palettes (OPV Binary, OPV Ternary, Nature/NPG, Adv. Mater., JACS/ACS, Science/AAAS), Origin 4-spine inward-tick framing, Arial + Microsoft YaHei typography, and 600 DPI PNG + vector PDF/SVG export.
 6. **Part 6 · MM/PBSA Binding Free Energy (`mmpbsa_tab.py`)**: Experimental interface for `gmx_MMPBSA` with rigorous physical-time (ps) to 1-based frame index conversion, dynamic `.ndx` group parsing (eliminating hardcoded index groups), `mmpbsa.in` generation, and pre-run binary detection.
 7. **Part 7 · Custom Scripts & Batch Automation (`script_tab.py`)**: Execute custom PowerShell, Windows Batch, or POSIX Shell workflows inside any simulation working directory.
 
@@ -78,10 +79,11 @@ GROMACS-GUI/
 │   ├── simulation/
 │   │   ├── md_runner.py                 # Pure command builders, SA inheritance state machine & CPT checks
 │   │   ├── mdp_builder.py               # EM / NVT / NPT / MD / SA / Annealing / Umbrella / PLUMED templates
-│   │   ├── analysis.py                  # Trajectory, fragment RDF, MMPBSA & XVG plotting builders
+│   │   ├── analysis.py                  # Trajectory, fragment RDF, MMPBSA command builders
+│   │   ├── scientific_plotting.py       # Publication OPV/journal palettes, 4-spine framing & vector export
 │   │   └── validation.py                # Pre-run MDP/SA validation, post-run checks & protocol manifest
 │   └── gui/
-│       ├── main_window.py               # Lean application shell (dual themes, dual layouts, live EN/ZH i18n)
+│       ├── main_window.py               # Lean application shell (5 UI themes, dual layouts, live EN/ZH i18n)
 │       ├── services/                    # Navigation, TaskCoordinator, ConfigState, SystemMaintenance
 │       └── tabs/                        # Seven independent functional tabs (Part 1–7)
 ├── build_scripts/

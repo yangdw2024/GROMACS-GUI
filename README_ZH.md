@@ -22,25 +22,26 @@
 > **科研严谨性声明**：图形界面用于降低命令行操作摩擦并强制执行参数防错与审计留痕，**并非“零门槛盲跑”**。研究者仍需根据具体分子体系自行核查力场参数、系综选择、截断策略与平衡判据，确保模拟物理结论严谨可靠。
 
 <div align="center">
-  <img src="docs/images/ui_workbench_en.png" alt="GROMACS-GUI v4.4.0 现代化深色工作台" width="49%" />
-  <img src="docs/images/ui_analysis_light.png" alt="GROMACS-GUI v4.4.0 结果分析界面 (浅色主题)" width="49%" />
+  <img src="docs/images/ui_workbench_en.png" alt="GROMACS-GUI v4.4.0 现代化深色工作台" width="32%" />
+  <img src="docs/images/ui_analysis_light.png" alt="GROMACS-GUI v4.4.0 结果分析界面 (浅色主题)" width="32%" />
+  <img src="docs/images/ui_theme_ivory.png" alt="GROMACS-GUI v4.4.0 象牙论文纸主题 (Arial + 微软雅黑)" width="32%" />
 </div>
 
 <div align="center">
-  <img src="docs/images/workflow_analysis_real.png" alt="实测 GROMACS 能量最小化收敛与生产轨迹 RMSD 输出" width="96%" />
+  <img src="docs/images/workflow_analysis_real.png" alt="出版级双面板科研图输出 (OPV 二元配色 · Origin 四轴内刻度 · Arial 字体)" width="96%" />
 </div>
 
 ---
 
 ## 二、核心科研工作流与安全机制
 
-- **双布局、双主题、中英文实时切换**：支持「左侧垂直导航工作台」与「经典双栏标签视图」、Slate 深/浅色科研配色及 **中文 / English 无重启切换**（命令生成与界面语言完全解耦）。
+- **双布局、5 套科研配色主题、Arial + 微软雅黑混排与中英文实时切换**：支持「左侧垂直导航工作台」与「经典双栏标签视图」，提供 Slate Dark、Scientific Light、Nord Frost、Midnight Carbon、Ivory Paper **5 套完整配色方案**，以及 **中文 / English 无重启切换**（命令生成与界面语言完全解耦）。
 - **七大独立模块 (`source/gui/tabs/`)**：
   1. `md_tab.py`：12 步经典 MD 流程、已有拓扑复用（适用于 OPV 共混与小分子体系）、SA 溶剂分批蒸发（支持空间 `z_top`/`z_bottom` 排序与旧版 GRO 顺序兼容、严格跨轮 `.cpt` 隔离与拓扑分子数守恒校验）及自定义分段退火曲线；
   2. `structure_tab.py`：结构处理、盒子构建、溶剂化、加离子、`make_ndx` 与 GRO 校验；
   3. `advanced_tab.py`：伞形采样窗口批量构建、`wham`、PLUMED 元动力学与 ABF；
   4. `trajectory_tab.py`：PBC 修复流水线与轨迹剪裁拼接；
-  5. `analysis_tab.py`：热力学能量、RMSD/RMSF/Rg/MSD、片段级 RDF 与科研绘图；
+  5. `analysis_tab.py` + `scientific_plotting.py`：热力学能量、RMSD/RMSF/Rg/MSD、片段级 RDF 与**出版级科研自动绘图**（内置 OPV 二元/三元、Nature/NPG、Adv. Mater.、JACS/ACS、Science/AAAS 6 套配色，Origin 经典四轴内刻度与 Nature 开放轴预设，默认 600 DPI PNG + 矢量 PDF/SVG 导出）；
   6. `mmpbsa_tab.py`：支持时间(ps)→1-based 帧索引换算与 `.ndx` 动态选组的 MMPBSA 自由能界面；
   7. `script_tab.py`：PowerShell / Batch / POSIX Shell 批处理自动化。
 - **事前物理参数校验 + 事后一致性检查 (`source/simulation/validation.py`)**：
