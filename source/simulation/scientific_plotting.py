@@ -60,8 +60,8 @@ JOURNAL_PRESETS: Dict[str, Dict[str, Any]] = {
         "tick_direction": "in",
         "top_right_ticks": True,
         "minor_ticks": True,
-        "spine_width": 1.15,
-        "line_width": 1.85,
+        "spine_width": 1.65,
+        "line_width": 2.1,
         "figsize": (6.4, 4.4),
     },
     "nature_open": {
@@ -71,8 +71,8 @@ JOURNAL_PRESETS: Dict[str, Dict[str, Any]] = {
         "tick_direction": "out",
         "top_right_ticks": False,
         "minor_ticks": True,
-        "spine_width": 1.0,
-        "line_width": 1.75,
+        "spine_width": 1.5,
+        "line_width": 2.0,
         "figsize": (6.4, 4.4),
     },
 }
@@ -107,12 +107,15 @@ def apply_publication_rcparams(base_fontsize: int = 11) -> None:
     """Apply standardized Arial + Microsoft YaHei rcParams for clean figures."""
     matplotlib.rcParams["font.family"] = "sans-serif"
     matplotlib.rcParams["font.sans-serif"] = list(PUBLICATION_FONT_SANS)
+    matplotlib.rcParams["font.weight"] = "bold"
     matplotlib.rcParams["axes.unicode_minus"] = False
     matplotlib.rcParams["font.size"] = base_fontsize
     matplotlib.rcParams["axes.labelsize"] = base_fontsize + 1
+    matplotlib.rcParams["axes.labelweight"] = "bold"
     matplotlib.rcParams["axes.titlesize"] = base_fontsize + 2
-    matplotlib.rcParams["xtick.labelsize"] = base_fontsize - 1
-    matplotlib.rcParams["ytick.labelsize"] = base_fontsize - 1
+    matplotlib.rcParams["axes.titleweight"] = "bold"
+    matplotlib.rcParams["xtick.labelsize"] = base_fontsize - 0.5
+    matplotlib.rcParams["ytick.labelsize"] = base_fontsize - 0.5
     matplotlib.rcParams["legend.fontsize"] = base_fontsize - 1
     matplotlib.rcParams["figure.facecolor"] = "#FFFFFF"
     matplotlib.rcParams["axes.facecolor"] = "#FFFFFF"
@@ -139,15 +142,15 @@ def style_publication_axes(
         visible = True if closed_box or side in ("bottom", "left") else False
         spine.set_visible(visible)
         if visible:
-            spine.set_color("#1E293B")
+            spine.set_color("#0F172A")
             spine.set_linewidth(spine_width)
 
     ax.tick_params(
         which="major",
         direction=tick_dir,
-        length=5.0,
+        length=5.5,
         width=spine_width,
-        color="#1E293B",
+        color="#0F172A",
         labelcolor="#0F172A",
         top=top_right,
         right=top_right,
@@ -160,12 +163,15 @@ def style_publication_axes(
         ax.tick_params(
             which="minor",
             direction=tick_dir,
-            length=2.8,
-            width=max(0.8, spine_width * 0.78),
-            color="#475569",
+            length=3.2,
+            width=max(1.1, spine_width * 0.72),
+            color="#1E293B",
             top=top_right,
             right=top_right,
         )
+
+    for tick_lbl in ax.get_xticklabels() + ax.get_yticklabels():
+        tick_lbl.set_fontweight("bold")
 
     if show_grid:
         ax.grid(True, which="major", linestyle=":", linewidth=0.7, color="#CBD5E1", alpha=0.85)
@@ -302,7 +308,7 @@ def render_publication_xvg_figure(
             color = colors[idx % len(colors)]
             label = legends[idx] if idx < len(legends) else f"Series {idx + 1}"
             ax.plot(x, y, color=color, linewidth=line_width, label=label)
-        ax.legend(frameon=False, loc="best", handlelength=2.0)
+        ax.legend(frameon=False, loc="best", handlelength=2.0, prop={"weight": "bold"})
     elif norm_type == "bar":
         width = (x[1] - x[0]) * 0.72 if len(x) > 1 and (x[1] - x[0]) > 0 else 0.7
         ax.bar(
@@ -339,8 +345,8 @@ def render_publication_xvg_figure(
     eff_ylabel = ylabel.strip() or parsed["ylabel"] or "Value"
     eff_title = title.strip()
 
-    ax.set_xlabel(eff_xlabel, fontweight="semibold", color="#0F172A")
-    ax.set_ylabel(eff_ylabel, fontweight="semibold", color="#0F172A")
+    ax.set_xlabel(eff_xlabel, fontweight="bold", color="#0F172A")
+    ax.set_ylabel(eff_ylabel, fontweight="bold", color="#0F172A")
     if eff_title:
         ax.set_title(eff_title, fontweight="bold", pad=10, color="#0F172A")
 
@@ -390,10 +396,10 @@ def render_publication_multipanel(
             ax.plot(x, y_vals, color=color, linewidth=line_width, label=label)
 
         if len(series_list) > 1 or any(lbl for lbl, _ in series_list):
-            ax.legend(frameon=False, loc="best", handlelength=1.8)
+            ax.legend(frameon=False, loc="best", handlelength=1.8, prop={"weight": "bold"})
 
-        ax.set_xlabel(spec.get("xlabel", ""), fontweight="semibold", color="#0F172A")
-        ax.set_ylabel(spec.get("ylabel", ""), fontweight="semibold", color="#0F172A")
+        ax.set_xlabel(spec.get("xlabel", ""), fontweight="bold", color="#0F172A")
+        ax.set_ylabel(spec.get("ylabel", ""), fontweight="bold", color="#0F172A")
         panel_title = spec.get("title", "")
         if panel_title:
             ax.set_title(panel_title, fontweight="bold", pad=8, color="#0F172A")

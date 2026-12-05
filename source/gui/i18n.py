@@ -182,7 +182,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     # ==================== 11. Part 6: MMPBSA ====================
     "mmpbsa_info": {"zh": "MMPBSA (Molecular Mechanics Poisson-Boltzmann Surface Area) 结合自由能计算。\n请确保已安装 gmx_MMPBSA 或相关脚本。", "en": "MMPBSA (Molecular Mechanics Poisson-Boltzmann Surface Area) binding free energy calculation.\nEnsure gmx_MMPBSA is installed in the target environment."},
     "mmpbsa_inp_group": {"zh": "输入文件参数", "en": "Input Files"},
-    "mmpbsa_sam_group": {"zh": "采样与计算参数", "en": "Sampling & Parallel Settings"},
+    "mmpbsa_sam_group": {"zh": "采样与计算参数", "en": "Sampling && Parallel Settings"},
     "mmpbsa_img_group": {"zh": "结果图片输出设置", "en": "Plot Export Settings"},
     "mmpbsa_run_btn": {"zh": "▶ 运行 MMPBSA 计算", "en": "▶ Run MMPBSA Calculation"},
 

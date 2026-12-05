@@ -62,6 +62,8 @@ def test_scientific_palettes_and_rcparams():
     font_list = matplotlib.rcParams["font.sans-serif"]
     assert "Arial" in font_list
     assert "Microsoft YaHei" in font_list
+    assert matplotlib.rcParams["font.weight"] == "bold"
+    assert matplotlib.rcParams["axes.labelweight"] == "bold"
     assert matplotlib.rcParams["axes.unicode_minus"] is False
 
 
@@ -72,6 +74,7 @@ def test_style_publication_axes_presets():
 
     assert ax_box.spines["top"].get_visible() is True
     assert ax_box.spines["right"].get_visible() is True
+    assert ax_box.spines["bottom"].get_linewidth() >= 1.5
     assert ax_open.spines["top"].get_visible() is False
     assert ax_open.spines["right"].get_visible() is False
     plt.close(fig)
