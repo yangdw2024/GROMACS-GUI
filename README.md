@@ -1,109 +1,161 @@
-# GROMACS-GUI · 分子动力学模拟与分析集成桌面平台
+# GROMACS-GUI · Reproducible Workbench for GROMACS & Organic Semiconductor MD
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-v4.4.0--rc.1-blue)
+![Version](https://img.shields.io/badge/version-v4.4.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-green)
 ![PyQt5](https://img.shields.io/badge/PyQt5-5.15+-orange)
-![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20WSL2-lightgrey)
+[![CI](https://github.com/yangdw2024/GROMACS-GUI/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/yangdw2024/GROMACS-GUI/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-Non--Commercial%201.0-blue)
 
-[English Documentation](README_EN.md) | [更新日志 (CHANGELOG)](CHANGELOG.md) | [工程验收文档](docs/engineering/FINAL_ENGINEERING_REPORT.md)
+[简体中文文档 (Chinese)](README_ZH.md) | [Changelog](CHANGELOG.md) | [Final Engineering Report](docs/engineering/FINAL_ENGINEERING_REPORT.md)
 
 </div>
 
 ---
 
-## 一、项目简介
+## 1. Overview & Scientific Positioning
 
-**GROMACS-GUI** 是一款基于 Python + PyQt5 开发的专业分子动力学模拟与后处理桌面软件，致力于为科研人员提供现代化、模块化、高可靠的 GROMACS 工作流集成环境：
+**GROMACS-GUI** is a Python + PyQt5 desktop workbench designed to make **reproducible GROMACS molecular dynamics (MD) workflows** easier to orchestrate, audit, and analyze—with specialized support for **organic photovoltaic (OPV) donor–acceptor blend film formation**, iterative **solvent-evaporation annealing (SA)**, **PLUMED / Umbrella / WHAM** enhanced sampling, **MM/PBSA** free-energy estimation, and **nanoscale morphology & fragment-RDF analysis**.
 
-- **双布局、双主题、双语言**：支持「左侧垂直导航工作台」与「经典双栏标签视图」切换，Slate 深/浅色专业科研主题切换，以及 **中文 / English 实时无重启切换**；
-- **组件化七大功能页**：MD 全流程与 SA 溶剂蒸发、结构处理、增强采样（伞形采样/WHAM/PLUMED）、轨迹预处理与工具、结果分析与自动科研绘图、MMPBSA 自由能计算、自定义脚本批处理；
-- **科研计算安全机制**：
-  - SA 溶剂分批蒸发逐轮 NPT 结构与速度继承、严格跨轮 CPT 隔离校验、同轮中断安全续跑；
-  - `grompp -maxwarn` 严格默认零跳过策略（`DEFAULT_MAXWARN = 0`，拒绝 `-maxwarn 200` 等盲目高阈值；确有必要放行时需展示警告原文、确认理由并记录至 `simulation_manifest.json`）；
-  - 溶剂删除支持旧版 GRO 记录顺序兼容 (`bottom`/`top`) 与物理空间 Z 坐标排序 (`z_top`/`z_bottom`)；
-  - 任务后置物理自检 (`NaN/Inf`、LINCS 爆炸拦截，且对正常 NPT 压力自然波动零误报)。
+> **Scientific Responsibility Notice**: A graphical interface lowers command-line friction and enforces mechanical safeguards, **not** scientific judgment. Researchers remain responsible for validating force-field parameters, box dimensions, thermodynamic ensembles, equilibration criteria, and convergence before drawing physical conclusions.
+
+### Workbench & Reproducible Analysis Preview
+
+<div align="center">
+  <img src="docs/images/ui_workbench_en.png" alt="GROMACS-GUI v4.4.0 Modern Dark Workbench (English)" width="49%" />
+  <img src="docs/images/ui_analysis_light.png" alt="GROMACS-GUI v4.4.0 Analysis Workbench (Light Theme)" width="49%" />
+</div>
+
+<div align="center">
+  <img src="docs/images/workflow_analysis_real.png" alt="Real GROMACS EM Potential Energy & Production MD Backbone RMSD Output" width="96%" />
+</div>
 
 ---
 
-## 二、目录结构与模块化架构
+## 2. Core Reproducibility & Domain Capabilities
+
+### Seven Modular Scientific Modules (`source/gui/tabs/`)
+1. **Part 1 · MD Pipeline, Solvent Evaporation (SA) & Annealing (`md_tab.py`)**
+   - Full 12-step classical MD pipeline (`pdb2gmx` -> `editconf` -> `solvate` -> `genion` -> EM -> NVT -> NPT -> Production MD) plus topology reuse for custom OPV / small-molecule complexes.
+   - **Solvent-Evaporation Annealing (SA)** loop for OPV active-layer morphology modeling: spatial Z-coordinate top/bottom removal (`z_top` / `z_bottom`) alongside legacy GRO order (`bottom` / `top`), strict cross-round checkpoint (`.cpt`) isolation, pending-topology conservation checks, and round-by-round NPT coordinate/velocity inheritance.
+   - Custom piecewise temperature-annealing schedule generator (`annealing_time` / `annealing_temp`).
+2. **Part 2 · Structure Prep & Index Tools (`structure_tab.py`)**: `pdb2gmx`, `editconf`, `solvate`, `genion`, `insert-molecules`, `genconf`, `genrestr`, `make_ndx`, and GRO integrity validation.
+3. **Part 3 · Enhanced Sampling (`advanced_tab.py`)**: Umbrella sampling window batch generation, `gmx wham`, PLUMED Metadynamics (`metad`), and ABF templates.
+4. **Part 4 · Trajectory Preprocessing (`trajectory_tab.py`)**: Multi-stage PBC unwrapping (`-pbc whole` / `nojump` / `mol`), centering, fitting (`rot+trans`), trajectory concatenation (`trjcat`), and frame extraction.
+5. **Part 5 · Trajectory Analysis & Plotting (`analysis_tab.py`)**: Energy (`edr`), RMSD, RMSF, radius of gyration (`gyrate`), hydrogen bonds, SASA, PCA (`covar`/`anaeig`), clustering, density profiles, diffusion (`msd`), **donor–acceptor fragment RDF**, and publication-ready XVG/Matplotlib plotting.
+6. **Part 6 · MM/PBSA Binding Free Energy (`mmpbsa_tab.py`)**: Experimental interface for `gmx_MMPBSA` with rigorous physical-time (ps) to 1-based frame index conversion, dynamic `.ndx` group parsing (eliminating hardcoded index groups), `mmpbsa.in` generation, and pre-run binary detection.
+7. **Part 7 · Custom Scripts & Batch Automation (`script_tab.py`)**: Execute custom PowerShell, Windows Batch, or POSIX Shell workflows inside any simulation working directory.
+
+### Built-in Scientific Guardrails (`source/simulation/validation.py` & `source/core/env_diagnostics.py`)
+- **Zero-Skip `grompp -maxwarn` Policy**: Defaults strictly to `-maxwarn 0` (`DEFAULT_MAXWARN = 0`, hard cap `10`). Any override > 0 displays the extracted warnings, requires a written justification, and appends an audit entry to `simulation_manifest.json`.
+- **Pre-run MDP & SA Cycle Physical Validation**:
+  - `validate_mdp_parameters()` checks cutoff positivity/bounds, Verlet `rlist >= max(rcoulomb, rvdw)`, timestep vs. bond constraint conflicts (blocking `dt > 1 fs` with `constraints = none`), thermostat/barostat consistency (blocking barostat without thermostat, flagging Berendsen production/NPT ensembles), `tc-grps` column parity, and monotonic annealing schedules.
+  - `validate_sa_cycle_params()` guards against over-deletion (`delete_per_loop * total_loops > initial_solvent_count`), warns on abrupt (>30% per round) solvent removal, and checks SA MDP barostat configuration.
+- **Reproducible Protocol Manifest (`simulation_manifest.json`)**: `build_simulation_protocol_manifest()` & `write_simulation_protocol_manifest()` record GUI version, platform, GROMACS capabilities, validation status, workflow parameters, and SHA-256 digests of `.mdp`, `.top`/`.itp`, and `.gro`/`.pdb` inputs while preserving `maxwarn_overrides`.
+- **Post-run Structural & Log Sanity Checks**: `validate_gro_structure()` and `validate_md_log()` detect atom-count mismatches, `NaN`/`Inf`, collapsed box vectors, LINCS/SETTLE blow-ups, and premature termination without false-flagging normal condensed-phase NPT pressure fluctuations.
+- **Cross-Platform Auto-Probe (Windows / Linux / WSL2)**: `probe_gromacs_environments()` discovers native Windows, native Linux (`/usr/local/gromacs/bin/gmx`, `PATH`, `GMX_EXE`, `GMX_ROOT_DIR`), and WSL2 GROMACS installations automatically and produces actionable diagnostics.
+
+---
+
+## 3. Repository Architecture & Ecosystem Boundary
+
+`GROMACS-GUI` covers **reproducible classical MD & OPV thin-film simulation orchestration** (PyQt5 desktop workbench + decoupled simulation/validation core). Quantum-chemistry / wavefunction / cluster-level workflows remain separated in dedicated sibling tools.
 
 ```text
 GROMACS-GUI/
+├── pyproject.toml                       # PEP 621 packaging & dependency specification ([project.optional-dependencies])
+├── launch_gromacs_gui.bat               # English Windows launcher (relative paths, zero machine hardcoding)
+├── 启动GROMACS_GUI_v4.bat               # Backward-compatible launcher wrapper
+├── version.config                       # Canonical version & GROMACS compatibility metadata (v4.4.0)
 ├── source/
-│   ├── main.py                         # 应用主入口 (含 multiprocessing.freeze_support)
-│   ├── gromacs_gui_v4.py               # 兼容入口
-│   ├── core/                           # 核心基础设施 (版本管理、配置、日志、崩溃捕获、资源监控)
-│   ├── simulation/                     # 纯科研计算与命令构建层 (无 Qt 耦合)
-│   │   ├── md_runner.py                # MD 流水线、SA 逐轮继承命令与 -maxwarn 策略
-│   │   ├── mdp_builder.py              # EM / NVT / NPT / MD / 退火 / 伞形 / PLUMED 参数生成
-│   │   ├── analysis.py                 # 分析、轨迹、结构、MMPBSA 参数与 NDX 组解析
-│   │   └── validation.py               # GRO 结构与 md.log 物理一致性后置自检
+│   ├── main.py / gromacs_gui_v4.py      # Application entrypoints (--smoke-test supported)
+│   ├── core/
+│   │   ├── env_diagnostics.py           # Cross-platform Windows / Linux / WSL2 GROMACS probe & diagnostics
+│   │   ├── version_manager.py           # Multi-version GROMACS scanner & capability scorer
+│   │   └── wsl_gromacs_service.py       # Parameterized WSL2 runner with shlex.quote escaping
+│   ├── simulation/
+│   │   ├── md_runner.py                 # Pure command builders, SA inheritance state machine & CPT checks
+│   │   ├── mdp_builder.py               # EM / NVT / NPT / MD / SA / Annealing / Umbrella / PLUMED templates
+│   │   ├── analysis.py                  # Trajectory, fragment RDF, MMPBSA & XVG plotting builders
+│   │   └── validation.py                # Pre-run MDP/SA validation, post-run checks & protocol manifest
 │   └── gui/
-│       ├── main_window.py              # 薄化主窗口外壳 (装配、导航、主题、语言、统一调度)
-│       ├── i18n.py                     # 中英双语翻译与科研术语词典
-│       ├── themes/theme_tokens.py      # Slate 深浅色 Design System 与语义化 QSS
-│       ├── tabs/                       # 七大独立功能组件
-│       │   ├── md_tab.py               # Part 1: MD 模拟与 SA 溶剂蒸发 / 退火
-│       │   ├── structure_tab.py        # Part 2: 结构准备与校验
-│       │   ├── advanced_tab.py         # Part 3: 伞形采样 / WHAM / PLUMED
-│       │   ├── trajectory_tab.py       # Part 4: 轨迹预处理流水线与工具
-│       │   ├── analysis_tab.py         # Part 5: 结果分析、片段 RDF 与科研绘图
-│       │   ├── mmpbsa_tab.py           # Part 6: MMPBSA 计算 (实验性支持有机体系)
-│       │   └── script_tab.py           # Part 7: PowerShell / Batch / Shell 自定义脚本
-│       ├── dialogs/                    # MDP 编辑器、实时曲线监控、错误诊断等弹窗
-│       └── workers/                    # GromacsWorker (QThread + Windows Job 内存限制)
+│       ├── main_window.py               # Lean application shell (dual themes, dual layouts, live EN/ZH i18n)
+│       ├── services/                    # Navigation, TaskCoordinator, ConfigState, SystemMaintenance
+│       └── tabs/                        # Seven independent functional tabs (Part 1–7)
 ├── build_scripts/
-│   ├── build_windows_portable.py       # 可复现 Windows 便携包构建 + SHA256 + --smoke-test
-│   └── installer_v43.iss               # Inno Setup 安装脚本 (相对路径)
-├── tests/unit/                         # 198+ 自动化单元测试 (Ubuntu & Windows 双平台 CI)
-└── docs/engineering/                   # 架构设计、测试矩阵、科研验证与工程交付总报告
+│   └── build_windows_portable.py        # Reproducible PyInstaller portable build + SHA256SUMS + --smoke-test
+└── tests/unit/                          # Cross-platform automated unit suite (Ubuntu & Windows CI)
 ```
 
 ---
 
-## 三、安装、开发与运行指南
+## 4. Quick Start
 
-### 1. 环境准备
-- **操作系统**：Windows 10/11 (64-bit) 或 Linux (X11/Wayland/Offscreen)
-- **Python**：3.11 / 3.12 / 3.13
-- **GROMACS**：需自行安装官方或 CUDA 编译版 GROMACS 2025.x / 2026.x（本软件不捆绑分发第三方 GROMACS 二进制文件）
+### Requirements
+- **OS**: Windows 10/11 (64-bit, native or WSL2) or Linux (X11 / Wayland / `QT_QPA_PLATFORM=offscreen`)
+- **Python**: 3.11 / 3.12 / 3.13
+- **GROMACS**: Separately installed GROMACS 2025.x / 2026.x binary (third-party GROMACS binaries are **not** bundled). Configure via `PATH`, `GMX_EXE`, `GMX_ROOT_DIR`, or `GMX_WSL_DISTRO` / `GMX_WSL_ROOT`.
 
-### 2. 从源码运行与测试
+### Install & Launch from Source
 ```bash
 git clone https://github.com/yangdw2024/GROMACS-GUI.git
 cd GROMACS-GUI
-pip install -r requirements.txt
 
-# 启动图形界面
+# Standard editable install with test & lint tools
+pip install -e ".[dev]"
+
+# Launch GUI (Windows shortcut: double-click launch_gromacs_gui.bat)
 python source/gromacs_gui_v4.py
 
-# 运行全量自动化单元测试
-python -m pytest tests/unit -v
+# Headless smoke verification
+python source/gromacs_gui_v4.py --smoke-test
+
+# Environment auto-probe report
+PYTHONPATH=source python -c "from core import probe_gromacs_environments, format_environment_diagnostic_report; print(format_environment_diagnostic_report(probe_gromacs_environments()))"
+
+# Run full unit test suite & linter
+ruff check source tests
+QT_QPA_PLATFORM=offscreen python -m pytest tests/unit -v
 ```
 
-### 3. 可复现 Windows 便携版打包与校验
+### Reproducible Protocol Manifest Example (`simulation_manifest.json`)
+```json
+{
+  "schema_version": "1.1",
+  "gui_version": "4.4.0",
+  "latest_protocol": {
+    "stage": "solvent_evaporation",
+    "gromacs": { "version": "2026.3", "simd": "AVX512", "gpu": "CUDA" },
+    "mdp_validation": { "status": "PASS", "issues": [] },
+    "inputs": {
+      "mdp_files": [{ "path": "sa.mdp", "exists": true, "sha256": "..." }],
+      "topology_files": [{ "path": "topol.top", "exists": true, "sha256": "..." }]
+    }
+  },
+  "maxwarn_overrides": []
+}
+```
+
+### Reproducible Windows Portable Build
 ```bash
-pip install pyinstaller
+pip install -e ".[build]"
 python build_scripts/build_windows_portable.py --smoke-test
 ```
-构建产物将生成于 `release/` 目录：
-- `GROMACS-GUI-v<version>-win64-portable.zip`（独立便携运行包，只读目录下自动回退至 `%LOCALAPPDATA%\GROMACS-GUI` 写入配置与日志）
-- `SHA256SUMS.txt`
+Outputs `GROMACS-GUI-v4.4.0-win64-portable.zip` and `SHA256SUMS.txt` under `release/`. Runtime logs/settings automatically fall back to `%LOCALAPPDATA%\GROMACS-GUI` if run from a read-only directory.
 
 ---
 
-## 四、科学适用性与已知限制
+## 5. Known Limitations & License
 
-1. **SA 溶剂蒸发模块**：`bottom` / `top` 选项兼容历史 GRO 文件顺序；若需按物理盒子空间 Z 轴方向优先移除分子，请显式选用 **`按空间 Z 坐标从顶部/底部蒸发 (Z-Top / Z-Bottom)`**。
-2. **MMPBSA 模块（实验性提示）**：支持通过 `轨迹帧间隔` 将 ps 精确换算为 `gmx_MMPBSA` 1-based 帧索引，支持解析 `.ndx` 动态指定 `-cg` 受体/配体组别并自动生成 `mmpbsa.in`。**请注意**：针对非标准复合物体系的隐式溶剂结合自由能计算仍属实验性辅助用途，需用户自行验证力场拓扑与介电参数适用性。
-3. **非商业授权说明**：本软件采用《GROMACS-GUI 非商业科研与个人使用许可协议 v1.0》（[`LICENSE`](LICENSE)），免费供学术科研与个人非商业使用；未经著作权人书面授权，禁止用于商业销售或付费服务。
+1. **MM/PBSA Scope (Experimental)**: Free-energy binding calculations on non-standard organic donor–acceptor or ligand–receptor complexes via `gmx_MMPBSA` remain experimental and require explicit validation of dielectric constants, radii, and topology conversions.
+2. **External Force-Field Parameterization**: Topology generation for non-standard conjugated polymers or small-molecule acceptors (e.g., via GAFF/Antechamber/Sobtop/ACPYPE) must be prepared beforehand and imported via **Use Existing Topology (`.gro` + `.top`)**.
+3. **Non-Commercial License**: Distributed under the **GROMACS-GUI Non-Commercial Academic & Research License v1.0** ([`LICENSE`](LICENSE)). Free for academic, educational, and personal non-commercial research; commercial distribution or paid service hosting requires prior written authorization from YangDewu.
 
 ---
 
-## 五、版权与贡献
+## 6. Author & Contributing
 
-- **作者**：YangDewu (阳德武) — Copyright (c) 2026 YangDewu. All rights reserved.
-- **贡献方式**：欢迎在 `dev` 分支提交 Issue 与 Pull Request，所有合并均需通过 Ubuntu 与 Windows 双平台 GitHub Actions CI 检验。
+- **Author**: YangDewu (阳德武) — Copyright (c) 2026 YangDewu. All rights reserved.
+- **Contributing**: Please open Issues or Pull Requests targeting `dev`. Every PR must pass `ruff check`, `pytest tests/unit` on both Ubuntu and Windows CI matrices, and clean red-lines hygiene checks.

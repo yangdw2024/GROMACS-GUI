@@ -4,6 +4,23 @@
 
 ---
 
+## [v4.4.0] - 2026-12-05 (仓库收口、可复现 OPV 工作流与文档国际化正式版)
+
+### 仓库卫生与版本治理 (Repo Hygiene & Consolidation)
+- **消除路径硬编码与清理追踪残留**：将历史临时目录 `scratch/` 移出 Git 索引（保留本地文件），强化 `.gitignore`（屏蔽临时目录与凭证模式），并清除 `source/` 与 `tests/` 中全部本机硬编码路径，改为环境变量（`GMX_EXE` / `GMX_ROOT_DIR` / `GMX_CALC_REF_DIR`）+ `PATH` + 相对目录自动探测。
+- **版本号与启动入口统一**：全面对齐 `version.config`、`pyproject.toml`、`README.md`、`README_ZH.md` 至正式版 **`v4.4.0`**；新增跨机器英文启动脚本 [launch_gromacs_gui.bat](launch_gromacs_gui.bat) 并保留 [启动GROMACS_GUI_v4.bat](启动GROMACS_GUI_v4.bat) 作为兼容包装入口。
+- **工程打包与 CI 加固**：将平铺依赖升级为规范 PEP 621 `pyproject.toml`（区分核心运行依赖与 `[test]`/`[dev]`/`[build]` 可选依赖），CI 接入 `ruff check` 与双平台 `pytest tests/unit`。
+
+### 科研可复现性与环境诊断 (Pre-run Validation & Env Diagnostics)
+- **前置 MDP 与 SA 蒸发物理校验 (`source/simulation/validation.py`)**：新增 `validate_mdp_parameters()` 与 `validate_sa_cycle_params()`，运行前自动拦截非法截断、Verlet `rlist` 过小、`dt > 1 fs` 缺失键约束、有控压无控温、`tc-grps` 数量不匹配、SA 过量删溶剂与非单调退火曲线，并在 MDP 编辑器保存时给出校验警示。
+- **可复现模拟方案清单 (`simulation_manifest.json`)**：新增 `build_simulation_protocol_manifest()` 与 `write_simulation_protocol_manifest()`，记录 `.mdp`/`.top`/`.gro` SHA-256 摘要、GROMACS 版本/SIMD/GPU 元数据、工作流参数及既有 `maxwarn_overrides`。
+- **跨平台 GROMACS 自动探测与诊断 (`source/core/env_diagnostics.py`)**：统一支持 Windows、原生 Linux 标准路径与 WSL2 自动扫描、版本打分推荐与可读诊断报告生成。
+
+### 文档国际化与真实视觉资产 (Documentation & Real Assets)
+- 主 [`README.md`](README.md) 升级为面向国际用户的英文科研文档，保留完整中文文档 [`README_ZH.md`](README_ZH.md)，并在 `docs/images/` 补充实测 PyQt5 界面与 GROMACS 真实分析图表。
+
+---
+
 ## [v4.4.0-pyqt5-archive] - 2026-11-18 (PyQt5 架构收尾与归档里程碑)
 
 > 本里程碑标志着 PyQt5 桌面端实现阶段正式归档，为下一代全新底层语言与现代化 UI/UX 重构提供经过全面验证的功能基线与迁移规范。
