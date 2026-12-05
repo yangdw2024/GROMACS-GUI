@@ -17,6 +17,13 @@ from .audit_mechanism import AuditMechanism, AuditActionType
 from .auto_updater import AutoUpdater, UpdateStatus, UpdateChannel
 from .version_manager import VersionManager, VersionMetadata, PlumedStatus, VersionValidity
 from .crash_handler import CrashHandler, CrashReport
+from .env_diagnostics import (
+    GromacsEnvironment,
+    parse_gmx_version_output,
+    list_wsl_distros,
+    probe_gromacs_environments,
+    format_environment_diagnostic_report,
+)
 
 __all__ = [
     "ConfigManager",
@@ -52,4 +59,9 @@ __all__ = [
     "VersionValidity",
     "CrashHandler",
     "CrashReport",
+    "GromacsEnvironment",
+    "parse_gmx_version_output",
+    "list_wsl_distros",
+    "probe_gromacs_environments",
+    "format_environment_diagnostic_report",
 ]

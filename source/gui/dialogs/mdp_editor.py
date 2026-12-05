@@ -1104,6 +1104,21 @@ class MdpEditorDialog(QDialog):
     def save_to_file(self, filepath):
         try:
             content = self.generate_mdp()
+            from simulation.validation import validate_mdp_parameters
+
+            vres = validate_mdp_parameters(content)
+            if vres.status == "BLOCKED" and os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+                details = "\n".join(f"- [{i.code}] {i.message}" for i in vres.issues[:5])
+                reply = QMessageBox.warning(
+                    self,
+                    "MDP 物理参数告警",
+                    f"检测到潜在非物理或参数冲突：\n\n{details}\n\n是否仍要写入文件？",
+                    QMessageBox.Yes | QMessageBox.No,
+                    QMessageBox.No,
+                )
+                if reply != QMessageBox.Yes:
+                    return False
+
             with open(filepath, "w", encoding="utf-8") as f:
                 f.write(content)
             return True

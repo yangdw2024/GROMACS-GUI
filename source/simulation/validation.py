@@ -14,12 +14,15 @@ GROMACS 科研运行后置物理一致性与异常检测模块 (治理 Issue #2)
 """
 
 from datetime import datetime
+import hashlib
 import json
 import math
 import os
+import platform
 import re
 from dataclasses import dataclass, field
-from typing import List, Optional
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 
 @dataclass
@@ -269,6 +272,503 @@ def record_maxwarn_override_manifest(
         "command": command or "",
     }
     manifest["maxwarn_overrides"].append(entry)
+
+    with open(manifest_path, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=2)
+
+    return os.path.abspath(manifest_path)
+
+
+# =============================================================================
+# 前置 MDP 参数、SA 蒸发循环参数校验与可复现模拟方案清单 (Protocol Manifest)
+# =============================================================================
+
+_EM_INTEGRATORS = {"steep", "cg", "l-bfgs"}
+_DYNAMICS_INTEGRATORS = {"md", "sd", "md-vv", "bd"}
+_VALID_SA_STRATEGIES = {"z_top", "z_bottom", "top", "bottom"}
+
+
+def parse_mdp_text(mdp_text: str) -> Dict[str, str]:
+    """解析 MDP 文本为标准化键字典（去分号注释、键名小写且下划线转连字符）。"""
+    params: Dict[str, str] = {}
+    if not mdp_text:
+        return params
+    for raw_line in mdp_text.splitlines():
+        line = raw_line.split(";", 1)[0].strip()
+        if not line or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        norm_key = key.strip().lower().replace("_", "-")
+        norm_val = " ".join(val.strip().split())
+        if norm_key:
+            params[norm_key] = norm_val
+    return params
+
+
+def _safe_float(val: Optional[str]) -> Optional[float]:
+    if val is None or val == "":
+        return None
+    try:
+        return float(val.split()[0])
+    except (ValueError, IndexError):
+        return None
+
+
+def _safe_float_list(val: Optional[str]) -> Optional[List[float]]:
+    if val is None or not val.strip():
+        return None
+    out: List[float] = []
+    for tok in val.split():
+        try:
+            out.append(float(tok))
+        except ValueError:
+            return None
+    return out
+
+
+def validate_mdp_parameters(mdp_text: str, stage: str = "auto") -> ValidationResult:
+    """运行前 MDP 物理与数值参数合法性检查（截断半径、控温/控压组合、步长/约束冲突与退火曲线）。"""
+    res = ValidationResult(summary="MDP 参数物理一致性校验通过")
+    params = parse_mdp_text(mdp_text)
+    if not params:
+        res.add_issue(
+            "MDP_EMPTY",
+            "BLOCKED",
+            "MDP 参数内容为空，无法通过预检",
+            "请先生成或填写有效的 GROMACS MDP 参数。",
+        )
+        res.summary = res.issues[0].message
+        return res
+
+    integrator = params.get("integrator", "md").lower()
+    is_em = integrator in _EM_INTEGRATORS
+    is_dyn = integrator in _DYNAMICS_INTEGRATORS
+
+    # 1. 截断半径与 Verlet 邻域列表检查
+    cutoff_scheme = params.get("cutoff-scheme", "verlet").lower()
+    if cutoff_scheme == "group":
+        res.add_issue(
+            "MDP_DEPRECATED_CUTOFF_SCHEME",
+            "WARNING",
+            "cutoff-scheme = group 在现代 GROMACS 中已弃用且不支持 GPU 加速",
+            "建议使用 cutoff-scheme = Verlet。",
+        )
+
+    rcoulomb = _safe_float(params.get("rcoulomb"))
+    rvdw = _safe_float(params.get("rvdw"))
+    rlist = _safe_float(params.get("rlist"))
+    for key_name, val in (("rcoulomb", rcoulomb), ("rvdw", rvdw), ("rlist", rlist)):
+        if key_name in params and val is None:
+            res.add_issue(
+                "MDP_INVALID_CUTOFF",
+                "BLOCKED",
+                f"截断参数 {key_name} 数值无效: {params[key_name]!r}",
+                "截断半径必须为正浮点数 (nm)。",
+            )
+        elif val is not None:
+            if val <= 0.0:
+                res.add_issue(
+                    "MDP_INVALID_CUTOFF",
+                    "BLOCKED",
+                    f"截断半径 {key_name} = {val} nm 非法（必须 > 0）",
+                    "常规全原子/OPV 有机力场通常使用 1.0–1.5 nm 截断半径。",
+                )
+            elif val < 0.6 or val > 3.0:
+                res.add_issue(
+                    "MDP_EXTREME_CUTOFF",
+                    "WARNING",
+                    f"截断半径 {key_name} = {val} nm 超出常规物理范围 (0.6–3.0 nm)",
+                    "请核查所用力场文献推荐的静电与范德华截断半径。",
+                )
+
+    max_cut = max([v for v in (rcoulomb, rvdw) if v is not None and v > 0], default=None)
+    if cutoff_scheme == "verlet" and rlist is not None and rlist > 0 and max_cut is not None:
+        if rlist < max_cut - 1e-9:
+            res.add_issue(
+                "MDP_RLIST_TOO_SMALL",
+                "BLOCKED",
+                f"Verlet 方案下 rlist ({rlist} nm) 小于 max(rcoulomb, rvdw) ({max_cut} nm)",
+                "请将 rlist 设为 >= max(rcoulomb, rvdw)，避免邻域列表漏算非键相互作用。",
+            )
+
+    # 2. 积分步长与约束冲突检查（仅对动力学积分器）
+    dt = _safe_float(params.get("dt"))
+    constraints = params.get("constraints", "none").lower()
+    if is_dyn:
+        if "dt" in params and (dt is None or dt <= 0.0):
+            res.add_issue(
+                "MDP_INVALID_DT",
+                "BLOCKED",
+                f"积分步长 dt 非法: {params.get('dt')!r}",
+                "积分步长 dt 必须大于 0 ps（常规 0.001–0.002 ps）。",
+            )
+        elif dt is not None:
+            if dt > 0.005:
+                res.add_issue(
+                    "MDP_DT_TOO_LARGE",
+                    "BLOCKED",
+                    f"全原子动力学步长 dt = {dt} ps (> 5 fs) 极易引发积分发散",
+                    "请将 dt 降低至 <= 0.002 ps（粗粒化体系请自行单独校验）。",
+                )
+            elif dt > 0.001 and constraints in ("", "none"):
+                res.add_issue(
+                    "MDP_DT_WITHOUT_CONSTRAINTS",
+                    "BLOCKED",
+                    f"步长 dt = {dt} ps (> 1 fs) 但未启用化学键约束 (constraints = {constraints})",
+                    "使用 dt = 0.002 ps 时需设置 constraints = h-bonds，或将 dt 降至 <= 0.001 ps。",
+                )
+            elif dt > 0.002 and constraints == "h-bonds":
+                res.add_issue(
+                    "MDP_DT_HIGH_FOR_HBONDS",
+                    "WARNING",
+                    f"步长 dt = {dt} ps (> 2 fs) 仅约束含氢键时存在能量漂移与 LINCS 报警风险",
+                    "建议采用 dt <= 0.002 ps 或核查重原子键振动周期。",
+                )
+
+    # 3. 控温与控压器组合检查
+    tcoupl = params.get("tcoupl", "no").lower()
+    pcoupl = params.get("pcoupl", "no").lower()
+    continuation = params.get("continuation", "no").lower()
+    gen_vel = params.get("gen-vel", "no").lower()
+
+    if is_dyn:
+        if pcoupl != "no" and tcoupl in ("", "no"):
+            res.add_issue(
+                "MDP_BAROSTAT_WITHOUT_THERMOSTAT",
+                "BLOCKED",
+                f"启用了控压器 (pcoupl = {pcoupl}) 但未启用控温器 (tcoupl = {tcoupl})",
+                "等温等压 (NPT) 模拟必须同时配置控温器（如 tcoupl = V-rescale）。",
+            )
+
+        if tcoupl == "berendsen":
+            res.add_issue(
+                "MDP_BERENDSEN_THERMOSTAT",
+                "WARNING",
+                "tcoupl = Berendsen 不能严格生成正则 (NVT) 动量分布",
+                "建议生产阶段改用 tcoupl = V-rescale 或 Nose-Hoover。",
+            )
+        if pcoupl == "berendsen":
+            res.add_issue(
+                "MDP_BERENDSEN_BAROSTAT",
+                "WARNING",
+                "pcoupl = Berendsen 不对应严格 NPT 系综体积涨落，且新版 GROMACS 已逐步弃用",
+                "平衡阶段建议用 C-rescale，生产采样建议用 Parrinello-Rahman 或 C-rescale。",
+            )
+        if pcoupl == "parrinello-rahman" and continuation == "no" and gen_vel == "yes":
+            res.add_issue(
+                "MDP_PR_WITH_GENVEL",
+                "WARNING",
+                "在初始生成速度且 continuation = no 阶段直接开启 Parrinello-Rahman 易引起盒子剧烈震荡",
+                "建议先用 NVT/C-rescale 预平衡后，再于 continuation = yes 阶段启用 Parrinello-Rahman。",
+            )
+
+        if tcoupl != "no":
+            tau_t_list = _safe_float_list(params.get("tau-t"))
+            ref_t_list = _safe_float_list(params.get("ref-t"))
+            tc_grps_tokens = params.get("tc-grps", "").split()
+            if tau_t_list is not None and any(t <= 0 for t in tau_t_list):
+                res.add_issue(
+                    "MDP_INVALID_TAU_T",
+                    "BLOCKED",
+                    f"控温弛豫时间 tau_t 含非正值: {params.get('tau-t')!r}",
+                    "tau_t 必须大于 0 ps。",
+                )
+            if ref_t_list is not None and any(t <= 0 for t in ref_t_list):
+                res.add_issue(
+                    "MDP_INVALID_REF_T",
+                    "BLOCKED",
+                    f"目标温度 ref_t 含非正值: {params.get('ref-t')!r}",
+                    "热力学温度 ref_t 必须大于 0 K。",
+                )
+            if tc_grps_tokens and tau_t_list is not None and len(tc_grps_tokens) != len(tau_t_list):
+                res.add_issue(
+                    "MDP_TC_GRPS_MISMATCH",
+                    "BLOCKED",
+                    f"tc-grps 组数 ({len(tc_grps_tokens)}) 与 tau-t 参数个数 ({len(tau_t_list)}) 不匹配",
+                    "请保持 tc-grps、tau-t 与 ref-t 的列数一致。",
+                )
+            if tc_grps_tokens and ref_t_list is not None and len(tc_grps_tokens) != len(ref_t_list):
+                res.add_issue(
+                    "MDP_TC_GRPS_MISMATCH",
+                    "BLOCKED",
+                    f"tc-grps 组数 ({len(tc_grps_tokens)}) 与 ref-t 参数个数 ({len(ref_t_list)}) 不匹配",
+                    "请保持 tc-grps、tau-t 与 ref-t 的列数一致。",
+                )
+
+        if pcoupl != "no":
+            tau_p = _safe_float(params.get("tau-p"))
+            if "tau-p" in params and (tau_p is None or tau_p <= 0):
+                res.add_issue(
+                    "MDP_INVALID_TAU_P",
+                    "BLOCKED",
+                    f"控压弛豫时间 tau_p 非法: {params.get('tau-p')!r}",
+                    "tau_p 必须大于 0 ps（建议 1.0–5.0 ps）。",
+                )
+            elif tau_p is not None and pcoupl == "parrinello-rahman" and tau_p < 0.5:
+                res.add_issue(
+                    "MDP_SMALL_TAU_P",
+                    "WARNING",
+                    f"Parrinello-Rahman 控压器下 tau_p = {tau_p} ps 偏小，可能导致压振或高频同步开销",
+                    "通常建议 tau_p >= 1.0–2.0 ps。",
+                )
+
+    elif not is_em:
+        res.add_issue(
+            "MDP_UNKNOWN_INTEGRATOR",
+            "WARNING",
+            f"未识别的积分器类型 integrator = {integrator!r}",
+            "请确认 MDP 中 integrator 拼写符合 GROMACS 规范。",
+        )
+
+    # 4. 退火温度曲线检查
+    annealing = params.get("annealing", "no").lower()
+    if annealing != "no":
+        npoints = _safe_float(params.get("annealing-npoints"))
+        times = _safe_float_list(params.get("annealing-time"))
+        temps = _safe_float_list(params.get("annealing-temp"))
+        if times is None or temps is None or len(times) < 2 or len(times) != len(temps):
+            res.add_issue(
+                "MDP_INVALID_ANNEALING_CURVE",
+                "BLOCKED",
+                "退火时间序列 (annealing_time) 与温度序列 (annealing_temp) 长度不匹配或少于 2 个点",
+                "请确保时间点与温度点数量相等且至少包含起止两点。",
+            )
+        else:
+            if npoints is not None and int(npoints) != len(times):
+                res.add_issue(
+                    "MDP_INVALID_ANNEALING_CURVE",
+                    "BLOCKED",
+                    f"annealing_npoints ({int(npoints)}) 与实际时间点个数 ({len(times)}) 不一致",
+                )
+            if any(times[i] > times[i + 1] for i in range(len(times) - 1)):
+                res.add_issue(
+                    "MDP_NONMONOTONIC_ANNEAL_TIME",
+                    "BLOCKED",
+                    f"退火时间序列未保持单调递增: {times}",
+                    "annealing_time 必须按累积时间单调递增 (ps)。",
+                )
+            if any(t <= 0 for t in temps):
+                res.add_issue(
+                    "MDP_INVALID_ANNEAL_TEMP",
+                    "BLOCKED",
+                    f"退火温度序列包含非正温度 (<= 0 K): {temps}",
+                )
+
+    if stage == "npt" and pcoupl == "no":
+        res.add_issue(
+            "MDP_STAGE_MISSING_BAROSTAT",
+            "WARNING",
+            "NPT 阶段 MDP 未启用控压器 (pcoupl = no)",
+            "如确需恒压平衡密度，请配置 C-rescale 或 Parrinello-Rahman。",
+        )
+
+    if res.issues:
+        res.summary = f"MDP 预检结果: {res.status} (发现 {len(res.issues)} 项提示/问题)"
+    return res
+
+
+def validate_sa_cycle_params(
+    initial_solvent_count: int,
+    delete_per_loop: int,
+    total_loops: int,
+    strategy: str = "z_top",
+    mdp_text: Optional[str] = None,
+    maxwarn: int = 0,
+) -> ValidationResult:
+    """溶剂挥发退火 (SA) 循环参数合法性与物理合理性校验。"""
+    res = ValidationResult(summary="SA 溶剂蒸发循环参数校验通过")
+
+    if initial_solvent_count <= 0:
+        res.add_issue(
+            "SA_NO_SOLVENT",
+            "BLOCKED",
+            f"初始溶剂分子数 ({initial_solvent_count}) 必须大于 0",
+            "请确认输入结构与拓扑中包含目标溶剂分子。",
+        )
+    if delete_per_loop <= 0:
+        res.add_issue(
+            "SA_INVALID_DELETE_COUNT",
+            "BLOCKED",
+            f"单轮删除溶剂分子数 ({delete_per_loop}) 必须大于 0",
+        )
+    if total_loops <= 0:
+        res.add_issue(
+            "SA_INVALID_LOOP_COUNT",
+            "BLOCKED",
+            f"蒸发总轮数 ({total_loops}) 必须大于 0",
+        )
+
+    if initial_solvent_count > 0 and delete_per_loop > 0 and total_loops > 0:
+        total_to_delete = delete_per_loop * total_loops
+        if total_to_delete > initial_solvent_count:
+            res.add_issue(
+                "SA_OVER_DELETION",
+                "BLOCKED",
+                f"计划总删除溶剂数 ({delete_per_loop} × {total_loops} = {total_to_delete}) "
+                f"超过初始溶剂总数 ({initial_solvent_count})",
+                "请减少总轮数或降低单轮删除数，避免后期空盒/拓扑错误。",
+            )
+        if delete_per_loop / float(initial_solvent_count) > 0.30:
+            res.add_issue(
+                "SA_ABRUPT_REMOVAL",
+                "WARNING",
+                f"单轮删除比例过高 ({delete_per_loop}/{initial_solvent_count} = "
+                f"{delete_per_loop / initial_solvent_count:.1%} > 30%)，可能造成溶质非物理空腔坍塌",
+                "有机半导体成膜模拟通常建议每轮温和移除 5%–15% 的表层溶剂分子并充分 NPT 弛豫。",
+            )
+
+    if strategy not in _VALID_SA_STRATEGIES:
+        res.add_issue(
+            "SA_INVALID_STRATEGY",
+            "BLOCKED",
+            f"不支持的溶剂删除空间策略: {strategy!r}（可选: z_top, z_bottom, top, bottom）",
+        )
+    elif strategy in ("top", "bottom"):
+        res.add_issue(
+            "SA_LEGACY_ORDER_STRATEGY",
+            "WARNING",
+            f"当前选用 GRO 记录顺序模式 ({strategy})，若分子经 PBC 跨盒移动可能并非真实薄膜表层",
+            "成膜界面挥发推荐显式选用物理 Z 坐标策略 (z_top / z_bottom)。",
+        )
+
+    if maxwarn < 0 or maxwarn > 10:
+        res.add_issue(
+            "SA_UNSAFE_MAXWARN",
+            "BLOCKED",
+            f"grompp -maxwarn={maxwarn} 超出安全上限 [0, 10]",
+            "请先修复 MDP/拓扑警告，严禁使用超高 maxwarn 盲目放行。",
+        )
+
+    if mdp_text is not None:
+        mdp_res = validate_mdp_parameters(mdp_text, stage="sa")
+        for issue in mdp_res.issues:
+            res.add_issue(issue.code, issue.severity, issue.message, issue.recommendation)
+        parsed = parse_mdp_text(mdp_text)
+        if parsed.get("pcoupl", "no").lower() == "no":
+            res.add_issue(
+                "SA_MISSING_NPT_BAROSTAT",
+                "WARNING",
+                "SA 蒸发每轮平衡 MDP 未启用控压 (pcoupl = no)，移除溶剂后盒子体积无法自适应收缩",
+                "挥发成膜循环建议在每轮弛豫中启用 NPT 控压。",
+            )
+
+    if res.issues:
+        res.summary = f"SA 参数校验结果: {res.status} (发现 {len(res.issues)} 项提示/问题)"
+    return res
+
+
+def _sha256_file(path: Path) -> Optional[str]:
+    if not path.is_file():
+        return None
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _read_gui_version() -> str:
+    vc_path = Path(__file__).resolve().parents[2] / "version.config"
+    if vc_path.is_file():
+        try:
+            data = json.loads(vc_path.read_text(encoding="utf-8"))
+            return str(data.get("version_string", "4.4.0"))
+        except Exception:
+            pass
+    return "4.4.0"
+
+
+def build_simulation_protocol_manifest(
+    work_dir: str,
+    stage: str = "md_workflow",
+    mdp_files: Optional[List[str]] = None,
+    topology_files: Optional[List[str]] = None,
+    structure_files: Optional[List[str]] = None,
+    gromacs_metadata: Optional[Dict[str, Any]] = None,
+    workflow_params: Optional[Dict[str, Any]] = None,
+    mdp_validation: Optional[ValidationResult] = None,
+) -> Dict[str, Any]:
+    """构建可复现模拟方案清单（记录 MDP、拓扑、结构 SHA256 与 GROMACS 环境元数据）。"""
+    wd = Path(work_dir)
+
+    def _collect(rel_or_abs_list: Optional[List[str]]) -> List[Dict[str, Any]]:
+        entries: List[Dict[str, Any]] = []
+        for item in rel_or_abs_list or []:
+            p = Path(item)
+            target = p if p.is_absolute() else (wd / p)
+            digest = _sha256_file(target)
+            entries.append(
+                {
+                    "path": str(item),
+                    "exists": target.is_file(),
+                    "size_bytes": target.stat().st_size if target.is_file() else None,
+                    "sha256": digest,
+                }
+            )
+        return entries
+
+    val_summary: Optional[Dict[str, Any]] = None
+    if mdp_validation is not None:
+        val_summary = {
+            "status": mdp_validation.status,
+            "summary": mdp_validation.summary,
+            "issues": [
+                {
+                    "code": i.code,
+                    "severity": i.severity,
+                    "message": i.message,
+                }
+                for i in mdp_validation.issues
+            ],
+        }
+
+    return {
+        "schema_version": "1.1",
+        "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "gui_version": _read_gui_version(),
+        "platform": platform.platform(),
+        "stage": stage,
+        "work_dir": str(wd.resolve()) if wd.exists() else str(wd),
+        "gromacs": dict(gromacs_metadata or {}),
+        "inputs": {
+            "mdp_files": _collect(mdp_files),
+            "topology_files": _collect(topology_files),
+            "structure_files": _collect(structure_files),
+        },
+        "mdp_validation": val_summary,
+        "workflow_params": dict(workflow_params or {}),
+    }
+
+
+def write_simulation_protocol_manifest(
+    work_dir: str,
+    protocol: Dict[str, Any],
+) -> str:
+    """将可复现模拟方案清单写入工作目录 `simulation_manifest.json`（保留历史 maxwarn_overrides）。"""
+    os.makedirs(work_dir, exist_ok=True)
+    manifest_path = os.path.join(work_dir, "simulation_manifest.json")
+
+    manifest: Dict[str, Any] = {
+        "schema_version": "1.1",
+        "maxwarn_overrides": [],
+        "protocols": [],
+    }
+    if os.path.isfile(manifest_path):
+        try:
+            loaded = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                manifest.update(loaded)
+        except Exception:
+            pass
+
+    if not isinstance(manifest.get("maxwarn_overrides"), list):
+        manifest["maxwarn_overrides"] = []
+    if not isinstance(manifest.get("protocols"), list):
+        manifest["protocols"] = []
+
+    manifest["schema_version"] = "1.1"
+    manifest["latest_protocol"] = protocol
+    manifest["protocols"].append(protocol)
 
     with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)

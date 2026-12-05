@@ -1,15 +1,7 @@
-# GROMACS-GUI v4.3.0+ 运行与测试依赖声明
-# 支持 Python 3.11 ~ 3.13 (Windows 10/11 & Linux)
-
-# GUI 框架
+# Canonical dependency metadata lives in pyproject.toml.
+# This file mirrors runtime dependencies for convenience (pip install -e ".[dev]" is recommended).
 PyQt5>=5.15.2
-
-# 解压工具 (自动更新包处理)
 pyunpack>=0.3
-
-# 系统资源监控 (CPU/GPU/内存检测)
 psutil>=5.9.0
-
-# 科学计算与分析绘图
 numpy>=1.24.0
 matplotlib>=3.7.0
