@@ -6,6 +6,7 @@
 
 import sys
 import os
+import shutil
 import subprocess
 import platform
 import json
@@ -49,7 +50,7 @@ def get_version_config():
                     return json.load(f)
             except Exception:
                 pass
-    return {"product_name": "GROMACS-GUI", "display_name": "GROMACS 动力学模拟与分析集成工具", "version_string": "4.3.0", "full_version": "v4.3.0"}
+    return {"product_name": "GROMACS-GUI", "display_name": "GROMACS 动力学模拟与分析集成工具", "version_string": "4.4.0", "full_version": "v4.4.0"}
 
 VERSION_CONFIG = get_version_config()
 
@@ -58,65 +59,85 @@ VERSION_CONFIG = get_version_config()
 # GROMACS 可执行文件路径 - 自动检测
 # =============================================================================
 def _find_bundled_gmx():
-    """自动检测程序自带的GROMACS（支持打包模式和源码模式，优先相对路径检测）"""
+    """自动检测可用 GROMACS（支持环境变量、相对目录便携包、系统 PATH 与标准 Linux 安装路径）"""
+    # 1. 显式环境变量覆盖
+    env_gmx = os.environ.get("GMX_EXE")
+    if env_gmx and os.path.isfile(env_gmx):
+        return env_gmx
+
     if getattr(sys, 'frozen', False):
         base = os.path.dirname(sys.executable)
     else:
         base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    
-    # 优先从相对路径查找（便携包模式）
-    search_bases = [
+
+    exe_names = ('gmx.exe', 'gmx', 'gmx_mpi') if os.name == 'nt' else ('gmx', 'gmx_mpi', 'gmx.exe')
+
+    # 2. 相对路径查找（便携包与源码根目录模式）
+    search_bases = []
+    env_root = os.environ.get("GMX_ROOT_DIR")
+    if env_root:
+        search_bases.append(env_root)
+    search_bases.extend([
         base,
         os.path.join(base, '..'),
         os.path.join(os.path.dirname(base), '..'),
-    ]
-    
+    ])
+
     for sb in search_bases:
+        for cand_root in (sb, os.path.join(sb, 'gromacs')):
+            if not os.path.isdir(cand_root):
+                continue
+            for exe_name in exe_names:
+                direct_gmx = os.path.join(cand_root, 'bin', exe_name)
+                if os.path.isfile(direct_gmx):
+                    return direct_gmx
+
         gromacs_dir = os.path.join(sb, 'gromacs')
         if os.path.isdir(gromacs_dir):
-            # 检查是否直接有bin/gmx.exe（单版本便携包模式）
-            direct_gmx = os.path.join(gromacs_dir, 'bin', 'gmx.exe')
-            if os.path.isfile(direct_gmx):
-                return direct_gmx
-            
-            # 多版本目录模式：扫描子目录找最佳版本
             best = None
             best_score = -1
             for entry in os.listdir(gromacs_dir):
-                candidate = os.path.join(gromacs_dir, entry, 'bin', 'gmx.exe')
-                if os.path.isfile(candidate):
-                    name_lower = entry.lower()
-                    score = 0
-                    if 'cuda' in name_lower:
-                        score += 100
-                    if 'avx512' in name_lower or 'avx-512' in name_lower:
-                        score += 50
-                    elif 'avx2' in name_lower:
-                        score += 30
-                    if 'plumed' in name_lower:
-                        score += 20
-                    if 'fixed' in name_lower:
-                        score += 10
-                    if 'final' in name_lower:
-                        score += 5
-                    if score > best_score:
-                        best_score = score
-                        best = candidate
+                for exe_name in exe_names:
+                    candidate = os.path.join(gromacs_dir, entry, 'bin', exe_name)
+                    if os.path.isfile(candidate):
+                        name_lower = entry.lower()
+                        score = 0
+                        if 'cuda' in name_lower:
+                            score += 100
+                        if 'avx512' in name_lower or 'avx-512' in name_lower:
+                            score += 50
+                        elif 'avx2' in name_lower:
+                            score += 30
+                        if 'plumed' in name_lower:
+                            score += 20
+                        if 'fixed' in name_lower:
+                            score += 10
+                        if 'final' in name_lower:
+                            score += 5
+                        if score > best_score:
+                            best_score = score
+                            best = candidate
             if best:
                 return best
-    
-    # 兜底：本地开发环境路径（仅在开发机上有效）
-    dev_paths = [
-        r"D:\YDW\Trae_Gromacs\gromacs\gromacs-2026.3-AVX512-CUDA-PLUMED\bin\gmx.exe",
-        r"D:\YDW\Trae_Gromacs\gromacs\gromacs-2026.3-AVX512-CUDA\bin\gmx.exe",
-        r"D:\YDW\Trae_Gromacs\gromacs\gromacs-2026.1-plumed-CUDA\bin\gmx.exe",
-        r"D:\YDW\Trae_Gromacs\gromacs\gmx2020.6_GPU\bin\gmx.exe",
-    ]
-    for path in dev_paths:
-        if os.path.isfile(path):
-            return path
-    
-    # 返回空字符串表示未找到，由上层逻辑处理
+
+    # 3. 系统 PATH 自动探测
+    for cmd_name in ('gmx', 'gmx_mpi'):
+        found = shutil.which(cmd_name)
+        if found and os.path.isfile(found):
+            return found
+
+    # 4. 原生 Linux / POSIX 常见安装目录
+    if os.name != 'nt':
+        for posix_cand in (
+            "/usr/local/gromacs/bin/gmx",
+            "/usr/local/gromacs/bin/gmx_mpi",
+            "/opt/gromacs/bin/gmx",
+            "/usr/bin/gmx",
+            "/usr/bin/gmx_mpi",
+        ):
+            if os.path.isfile(posix_cand):
+                return posix_cand
+
     return ""
 
 GMX_EXE = _find_bundled_gmx()
@@ -355,37 +376,51 @@ def detect_gpu_info():
 
 
 def scan_gromacs_versions(base_dir=None):
-    """扫描GROMACS安装目录下的所有版本（自动检测程序自带和用户安装的版本）"""
+    """扫描GROMACS安装目录下的所有版本（自动检测相对目录、环境变量、系统PATH与标准Linux路径）"""
     versions = {}
     exclude_patterns = [
-        'build-', 'build_', 'cmake-', 'CMakeFiles', 
+        'build-', 'build_', 'cmake-', 'CMakeFiles',
         'src', 'source', '.git', '_build', 'debug', 'release'
     ]
     search_dirs = []
+    if base_dir:
+        search_dirs.append(base_dir)
+    env_root = os.environ.get("GMX_ROOT_DIR")
+    if env_root:
+        search_dirs.append(env_root)
     if getattr(sys, 'frozen', False):
         exe_base = os.path.dirname(sys.executable)
     else:
-        exe_base = os.path.dirname(os.path.abspath(__file__))
+        exe_base = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     search_dirs.append(os.path.join(exe_base, 'gromacs'))
     search_dirs.append(exe_base)
-    dev_dir = r"D:\YDW\Trae_Gromacs"
-    search_dirs.append(os.path.join(dev_dir, 'gromacs'))
-    search_dirs.append(dev_dir)
-    if base_dir:
-        search_dirs.append(base_dir)
+
+    exe_names = ("gmx.exe", "gmx", "gmx_mpi") if os.name == "nt" else ("gmx", "gmx_mpi", "gmx.exe")
     for search_dir in search_dirs:
-        if not os.path.isdir(search_dir):
+        if not search_dir or not os.path.isdir(search_dir):
             continue
-        for entry in os.listdir(search_dir):
+        for entry in sorted(os.listdir(search_dir)):
             subdir = os.path.join(search_dir, entry)
             if not os.path.isdir(subdir):
                 continue
             if any(pattern in entry.lower() for pattern in exclude_patterns):
                 continue
-            gmx_path = os.path.join(subdir, "bin", "gmx.exe")
-            if os.path.isfile(gmx_path):
-                label = entry
-                versions[label] = gmx_path
+            for exe_name in exe_names:
+                gmx_path = os.path.join(subdir, "bin", exe_name)
+                if os.path.isfile(gmx_path):
+                    versions[entry] = gmx_path
+                    break
+
+    # 系统 PATH / POSIX 标准安装路径兜底
+    for cmd_name in ("gmx", "gmx_mpi"):
+        which_path = shutil.which(cmd_name)
+        if which_path and os.path.isfile(which_path):
+            versions.setdefault(f"PATH ({cmd_name})", which_path)
+    if os.name != "nt":
+        for posix_cand in ("/usr/local/gromacs/bin/gmx", "/opt/gromacs/bin/gmx"):
+            if os.path.isfile(posix_cand):
+                versions.setdefault(Path(posix_cand).parents[1].name, posix_cand)
+
     return versions
 
 

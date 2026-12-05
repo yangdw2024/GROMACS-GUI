@@ -104,19 +104,21 @@ class VersionManager:
     def scan_versions(self, base_dir: str = None,
                       filter_invalid: bool = False,
                       deduplicate: bool = False) -> Dict[str, VersionMetadata]:
-        """扫描GROMACS版本，支持过滤和去重"""
+        """扫描GROMACS版本，支持过滤和去重（Windows / Linux 跨平台）"""
         if base_dir is None:
             app_root = _get_app_root()
-            candidates = [
+            repo_root = Path(__file__).resolve().parents[2]
+            candidates = []
+            env_root = os.environ.get("GMX_ROOT_DIR")
+            if env_root:
+                candidates.append(Path(env_root))
+            candidates.extend([
                 app_root / "gromacs",
                 app_root.parent / "gromacs",
                 app_root.parent.parent / "gromacs",
-            ]
-            # 开发环境兜底路径（仅在开发机上生效）
-            dev_path = Path(r"D:\YDW\Trae_Gromacs\gromacs")
-            if dev_path.exists():
-                candidates.append(dev_path)
-            
+                repo_root / "gromacs",
+            ])
+
             for cand in candidates:
                 if cand.exists() and cand.is_dir():
                     base_dir = cand
@@ -129,11 +131,18 @@ class VersionManager:
             self._logger.warning(f"GROMACS目录不存在: {base_path}")
             return {}
 
+        def _find_gmx_in_dir(root_dir: Path) -> Optional[Path]:
+            for exe_name in ("gmx.exe", "gmx", "gmx_mpi"):
+                candidate = root_dir / "bin" / exe_name
+                if candidate.is_file():
+                    return candidate
+            return None
+
         raw_versions = {}
 
-        # 检查base_path是否直接包含bin/gmx.exe（便携包模式，没有子版本目录）
-        direct_gmx = base_path / "bin" / "gmx.exe"
-        if direct_gmx.exists():
+        # 检查base_path是否直接包含 bin/gmx(.exe)（便携包模式，没有子版本目录）
+        direct_gmx = _find_gmx_in_dir(base_path)
+        if direct_gmx is not None:
             version_name = base_path.name
             meta = self._analyze_version(version_name, str(base_path), str(direct_gmx))
             raw_versions[version_name] = meta
@@ -145,8 +154,8 @@ class VersionManager:
                 if item.name.startswith("build-"):
                     continue
 
-                gmx_exe = item / "bin" / "gmx.exe"
-                if not gmx_exe.exists():
+                gmx_exe = _find_gmx_in_dir(item)
+                if gmx_exe is None:
                     continue
 
                 meta = self._analyze_version(item.name, str(item), str(gmx_exe))

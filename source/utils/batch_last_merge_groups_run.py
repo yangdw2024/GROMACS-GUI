@@ -11,9 +11,9 @@ import subprocess
 import glob
 import shutil
 
-# ================= 配置（常量，无副作用） =================
-GMX = r"D:\YDW\Trae_Gromacs\gromacs\gromacs-2026.3-AVX512-CUDA-sm120-final2\bin\gmx.exe"
-WORKDIR = r"D:\YDW\Trae_gromacs_data\003"
+# ================= 配置（常量，无副作用，通过环境变量/PATH 解析） =================
+GMX = os.environ.get("GMX_EXE") or shutil.which("gmx") or "gmx"
+WORKDIR = os.environ.get("GMX_WORKDIR") or os.getcwd()
 GROUPS = ["L8B", "CF", "DIO"]  # 要合并的组
 MERGED_NAME = "MERGED"
 # ========================================================

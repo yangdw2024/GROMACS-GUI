@@ -125,7 +125,7 @@ def main():
     icon_path = repo_root / "resources" / "app_icon.ico"
 
     version_config_path = repo_root / "version.config"
-    version = "4.3.0"
+    version = "4.4.0"
     if version_config_path.exists():
         vc = json.loads(version_config_path.read_text(encoding="utf-8"))
         version = vc.get("version_string", version)
@@ -159,7 +159,7 @@ def main():
         raise FileNotFoundError(f"Expected built executable missing: {exe_path}")
 
     # Copy readable top-level docs
-    for doc_name in ["README.md", "LICENSE", "version.config", "说明书.md"]:
+    for doc_name in ["README.md", "README_ZH.md", "LICENSE", "version.config", "说明书.md"]:
         src = repo_root / doc_name
         if src.exists():
             shutil.copy2(src, bundle_dir / doc_name)

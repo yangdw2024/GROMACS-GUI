@@ -6,10 +6,14 @@ from pathlib import Path
 
 
 def main():
-    base = Path("D:/YDW/Trae_Gromacs/gromacs")
+    default_base = Path(__file__).resolve().parents[2] / "gromacs"
+    base = Path(os.environ.get("GMX_ROOT_DIR") or default_base)
     print("=" * 70)
     print("全面检测所有GROMACS版本")
     print("=" * 70)
+    if not base.is_dir():
+        print(f"未找到 GROMACS 目录: {base}（可通过 GMX_ROOT_DIR 环境变量指定）")
+        return
 
     # 用户要求保留的版本
     KEEP = {

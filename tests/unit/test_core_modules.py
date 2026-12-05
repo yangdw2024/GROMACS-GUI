@@ -414,7 +414,7 @@ class TestWslServiceSecurity:
         from core.wsl_gromacs_service import WslGromacsService
 
         svc = WslGromacsService()
-        assert svc._convert_windows_path(r"C:\Users\Alice\sim dir") == "/mnt/c/Users/Alice/sim dir"
+        assert svc._convert_windows_path(r"C:\Work\Alice\sim dir") == "/mnt/c/Work/Alice/sim dir"
         assert svc._convert_windows_path(r"D:\科研项目\work dir\npt.gro") == "/mnt/d/科研项目/work dir/npt.gro"
         assert svc._convert_windows_path(r"f:\data\md.xtc") == "/mnt/f/data/md.xtc"
         assert svc._convert_windows_path("/mnt/e/linux_path") == "/mnt/e/linux_path"

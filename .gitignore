@@ -87,5 +87,21 @@ source/gui/gromacs_gui_config.json
 resources/*.pdf
 resources/**/*.pdf
 
-# --- 临时测试脚本（不纳入git，正式测试放tests/） ---
+# --- 临时测试脚本与个人工作区（不纳入git，正式测试放tests/） ---
 /scratch_*.py
+scratch/
+_archive_*/
+demo_run_test/
+ds_unit_tmp/
+scripts/
+
+# --- Red Line 4: 凭证与密钥零容忍 ---
+.env
+.env.*
+!.env.example
+*cred*
+*token*
+*secret*
+*.key
+*.pem
+*.p12

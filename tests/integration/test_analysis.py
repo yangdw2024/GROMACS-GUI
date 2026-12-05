@@ -153,11 +153,12 @@ class TestRDFAnalysis:
             ("All_s4_BDT", "All_BTP"),
         ]
 
-        # 参考数据目录（用户从 D:/YDW/Calculation 迁移到 E:/YDW/Calculation）
-        ref_candidates = [
-            project_root.parent / "Calculation",          # D:/YDW/Calculation
-            Path("E:/YDW/Calculation"),                  # E:/YDW/Calculation
-        ]
+        # 参考数据目录：优先 GMX_CALC_REF_DIR 环境变量，其次同级 Calculation 目录
+        ref_candidates = []
+        env_ref = os.environ.get("GMX_CALC_REF_DIR")
+        if env_ref:
+            ref_candidates.append(Path(env_ref))
+        ref_candidates.append(project_root.parent / "Calculation")
         ref_dir = None
         for cand in ref_candidates:
             p = cand / "Gromacs_simulation" / "ClFFCl" / "MD-2" / "Analysis"
