@@ -8,6 +8,7 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20WSL2-lightgrey)
 [![CI](https://github.com/yangdw2024/GROMACS-GUI/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/yangdw2024/GROMACS-GUI/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-Non--Commercial%201.0-blue)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24931958.svg)](https://doi.org/10.5281/zenodo.24931958)
 
 [简体中文文档 (Chinese)](README_ZH.md) | [Changelog](CHANGELOG.md) | [Final Engineering Report](docs/engineering/FINAL_ENGINEERING_REPORT.md)
 
