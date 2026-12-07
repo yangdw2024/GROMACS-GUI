@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software in your research, please cite it as below."
+type: software
+title: "GROMACS-GUI: Reproducible Molecular Dynamics Workbench for Organic Photovoltaics"
+version: "4.4.0"
+date-released: "2026-12-07"
+license: "MIT"
+repository-code: "https://github.com/yangdw2024/GROMACS-GUI"
+url: "https://github.com/yangdw2024/GROMACS-GUI"
+authors:
+  - family-names: "Yang"
+    given-names: "dw"
+    orcid: "https://orcid.org/0009-0006-6247-4924"
+abstract: "Reproducible PyQt5 graphical workbench for GROMACS molecular dynamics workflows, including organic photovoltaic solvent-evaporation annealing, trajectory analysis, and MM/PBSA automation."
+keywords:
+  - "gromacs"
+  - "molecular-dynamics"
+  - "organic-photovoltaics"
+  - "python"
+  - "pyqt5"
