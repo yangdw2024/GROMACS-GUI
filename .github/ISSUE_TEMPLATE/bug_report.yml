@@ -1,0 +1,46 @@
+name: Bug Report / 问题反馈
+description: 报告程序报错、界面异常、模拟参数校验或导出问题 / Report a bug or unexpected behavior
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请提供尽量完整的信息以便复现与定位（请勿粘贴个人敏感凭证或私有数据）。
+  - type: input
+    id: version
+    attributes:
+      label: GROMACS-GUI Version / 软件版本
+      placeholder: "e.g. v4.4.0 (portable zip or source)"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Operating System / 操作系统
+      options:
+        - Windows 11 / Windows 10
+        - Windows + WSL2
+        - Linux (Ubuntu / CentOS / HPC)
+    validations:
+      required: true
+  - type: input
+    id: gmx_version
+    attributes:
+      label: GROMACS Version / GROMACS 版本
+      placeholder: "e.g. 2025.1 / 2026.3 (CUDA / AVX512 / PLUMED)"
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem Description & Steps to Reproduce / 问题描述与复现步骤
+      placeholder: |
+        1. Opened Part X...
+        2. Clicked ...
+        3. Observed error / traceback:
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console Output or Crash Log / 终端日志或崩溃信息
+      render: text

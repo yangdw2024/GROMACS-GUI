@@ -1,0 +1,18 @@
+name: Feature Request / 功能建议
+description: 建议新的科研模拟工作流、分析模块或绘图样式 / Suggest a workflow, analysis tool, or plot preset
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Motivation & Scientific Use Case / 需求背景与科研场景
+      placeholder: "e.g. OPV ternary film morphology analysis, new GROMACS analysis command, or journal palette..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior / 期望效果
+    validations:
+      required: false

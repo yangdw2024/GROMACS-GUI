@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Scientific Q&A & Force-Field Discussions / 科研交流与答疑
+    url: https://github.com/yangdw2024/GROMACS-GUI/discussions
+    about: Ask questions about force fields, OPV solvent evaporation, MD parameters, or analysis workflows.

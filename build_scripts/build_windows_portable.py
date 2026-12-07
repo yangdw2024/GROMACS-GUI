@@ -69,7 +69,7 @@ a = Analysis(
         'gui.services.task_coordinator', 'gui.services.config_state_service',
         'gui.services.system_maintenance_service',
         'simulation.md_runner', 'simulation.mdp_builder',
-        'simulation.analysis', 'simulation.validation',
+        'simulation.analysis', 'simulation.scientific_plotting', 'simulation.validation',
     ] + collect_submodules('PyQt5'),
     hookspath=[],
     hooksconfig={{}},

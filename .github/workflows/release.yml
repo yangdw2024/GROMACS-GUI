@@ -1,0 +1,69 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach assets to (defaults to current ref name)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies (dev + build)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,build]"
+
+      - name: Lint (ruff)
+        run: ruff check source tests
+
+      - name: Run unit tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONIOENCODING: utf-8
+        run: python -m pytest tests/unit -v --tb=short
+
+      - name: Build Windows portable ZIP & run frozen smoke test
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python build_scripts/build_windows_portable.py --smoke-test
+
+      - name: Resolve release tag & prerelease flag
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.inputs.tag }}"
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            $tag = "${{ github.ref_name }}"
+          }
+          $isPre = ($tag -match "-(rc|alpha|beta)")
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          echo "prerelease=$($isPre.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+
+      - name: Publish GitHub Release with portable assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "GROMACS-GUI ${{ steps.meta.outputs.tag }}"
+          generate_release_notes: true
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          files: |
+            release/GROMACS-GUI-*-win64-portable.zip
+            release/SHA256SUMS.txt
