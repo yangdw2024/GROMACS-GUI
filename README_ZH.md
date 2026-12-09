@@ -7,7 +7,8 @@
 ![PyQt5](https://img.shields.io/badge/PyQt5-5.15+-orange)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20WSL2-lightgrey)
 [![CI](https://github.com/yangdw2024/GROMACS-GUI/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/yangdw2024/GROMACS-GUI/actions/workflows/ci.yml)
-![License](https://img.shields.io/badge/license-Non--Commercial%201.0-blue)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24931958.svg)](https://doi.org/10.5281/zenodo.24931958)
 
 [English README](README.md) | [更新日志 (CHANGELOG)](CHANGELOG.md) | [工程验收总报告](docs/engineering/FINAL_ENGINEERING_REPORT.md)
 
@@ -87,4 +88,4 @@ python build_scripts/build_windows_portable.py --smoke-test
 
 1. **MMPBSA 实验性提示**：复杂有机共混/主客体体系使用 `gmx_MMPBSA` 属于实验性辅助计算，需用户核实介电常数与力场半径参数。
 2. **非标准体系拓扑**：聚合物或非富勒烯受体小分子的力场参数（如 GAFF/Sobtop/ACPYPE）需预先准备后通过「复用已有拓扑 (`.gro` + `.top`)」导入。
-3. **非商业科研授权 (`Non-Commercial-1.0`)**：依据根目录 [`LICENSE`](LICENSE) 免费供学术研究与个人非商业使用；未经著作权人 YangDewu 书面授权，禁止用于商业销售或付费托管服务。
+3. **MIT 开源协议与第三方合规声明**：GROMACS-GUI 自身源代码采用 **MIT License**（见根目录 [`LICENSE`](LICENSE)，与 [`CITATION.cff`](CITATION.cff) 保持一致）。GROMACS 动力学引擎遵循 **GNU LGPL v2.1+**（作为外部命令行工具调用，不捆绑分发）；由于桌面图形界面依赖 **PyQt5（GNU GPL v3.0）**，包含 PyQt5 运行时库的预编译便携二进制包（如 PyInstaller Windows 便携版）整体遵循 **GPL-3.0** 合规要求。

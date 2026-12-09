@@ -8,7 +8,7 @@ version = "4.4.0"
 description = "GROMACS-GUI: Reproducible PyQt5 workbench for GROMACS & OPV molecular dynamics workflows"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "LicenseRef-GROMACS-GUI-NonCommercial-1.0" }
+license = { text = "MIT" }
 authors = [{ name = "YangDewu" }]
 keywords = [
     "gromacs",

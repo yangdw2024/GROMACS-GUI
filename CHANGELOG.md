@@ -4,6 +4,13 @@
 
 ---
 
+## [Unreleased]
+
+### 许可证规范化 (License Standardization)
+- **统一规范化为标准 MIT License**：将根目录 [`LICENSE`](LICENSE)、[`pyproject.toml`](pyproject.toml)、[`version.config`](version.config)、启动声明弹窗 [`source/gui/app.py`](source/gui/app.py)、[`README.md`](README.md) 与 [`README_ZH.md`](README_ZH.md) 全部对齐为 OSI 标准 **MIT License**（与 [`CITATION.cff`](CITATION.cff) 保持一致，解决 GitHub `Other` 协议识别异常），并补充 GROMACS（LGPL-2.1+ 外部调用）与 PyQt5（便携二进制包遵循 GPL-3.0）第三方开源合规说明。
+
+---
+
 ## [v4.4.0] - 2026-12-05 (仓库收口、可复现 OPV 工作流与文档国际化正式版)
 
 ### 仓库卫生与版本治理 (Repo Hygiene & Consolidation)

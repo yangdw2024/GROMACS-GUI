@@ -7,7 +7,7 @@
 ![PyQt5](https://img.shields.io/badge/PyQt5-5.15+-orange)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20WSL2-lightgrey)
 [![CI](https://github.com/yangdw2024/GROMACS-GUI/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/yangdw2024/GROMACS-GUI/actions/workflows/ci.yml)
-![License](https://img.shields.io/badge/license-Non--Commercial%201.0-blue)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24931958.svg)](https://doi.org/10.5281/zenodo.24931958)
 
 [简体中文文档 (Chinese)](README_ZH.md) | [Changelog](CHANGELOG.md) | [Final Engineering Report](docs/engineering/FINAL_ENGINEERING_REPORT.md)
@@ -154,11 +154,11 @@ Outputs `GROMACS-GUI-v4.4.0-win64-portable.zip` and `SHA256SUMS.txt` under `rele
 
 1. **MM/PBSA Scope (Experimental)**: Free-energy binding calculations on non-standard organic donor–acceptor or ligand–receptor complexes via `gmx_MMPBSA` remain experimental and require explicit validation of dielectric constants, radii, and topology conversions.
 2. **External Force-Field Parameterization**: Topology generation for non-standard conjugated polymers or small-molecule acceptors (e.g., via GAFF/Antechamber/Sobtop/ACPYPE) must be prepared beforehand and imported via **Use Existing Topology (`.gro` + `.top`)**.
-3. **Non-Commercial License**: Distributed under the **GROMACS-GUI Non-Commercial Academic & Research License v1.0** ([`LICENSE`](LICENSE)). Free for academic, educational, and personal non-commercial research; commercial distribution or paid service hosting requires prior written authorization from YangDewu.
+3. **MIT License & Third-Party Notices**: GROMACS-GUI's own source code is released under the **MIT License** ([`LICENSE`](LICENSE), aligned with [`CITATION.cff`](CITATION.cff)). External GROMACS engines remain under **GNU LGPL v2.1+** (invoked as a user-installed CLI binary and never bundled). Because the desktop UI links against **PyQt5 (GNU GPL v3.0)**, prebuilt standalone binary archives (such as PyInstaller Windows portable packages bundling PyQt5 runtime libraries) are governed as a combined distribution under **GPL-3.0**.
 
 ---
 
 ## 6. Author & Contributing
 
-- **Author**: YangDewu (阳德武) — Copyright (c) 2026 YangDewu. All rights reserved.
+- **Author**: YangDewu (阳德武, [@yangdw2024](https://github.com/yangdw2024)) — Licensed under the [MIT License](LICENSE).
 - **Contributing**: Please open Issues or Pull Requests targeting `dev`. Every PR must pass `ruff check`, `pytest tests/unit` on both Ubuntu and Windows CI matrices, and clean red-lines hygiene checks.
