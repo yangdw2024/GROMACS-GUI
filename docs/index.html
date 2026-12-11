@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GROMACS-GUI · Molecular Dynamics (v4.4.0)</title>
+  <meta name="description" content="Reproducible PyQt5 workbench for GROMACS &amp; OPV molecular dynamics: solvent-evaporation annealing, PLUMED, MM/PBSA, and pre-run MDP validation." />
+  <style>
+    :root {
+      --bg: #fafbfd;
+      --surface: #ffffff;
+      --surface-muted: #f1f5f9;
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --ink-subtle: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: rgba(37, 99, 235, 0.08);
+      --term-bg: #0b1120;
+      --term-surface: #111a2e;
+      --term-border: #1e293b;
+      --term-text: #e2e8f0;
+      --green: #10b981;
+      --cyan: #38bdf8;
+      --radius: 14px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-lg: 0 24px 60px -15px rgba(15, 23, 42, 0.16);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+      background-size: 32px 32px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    header {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(250, 251, 253, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+    .badge {
+      font-family: var(--font-mono); font-size: 11px; padding: 2px 8px;
+      border-radius: 999px; background: var(--primary-soft); color: var(--primary);
+      border: 1px solid rgba(37, 99, 235, 0.2);
+    }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 14px; color: var(--ink-muted); font-weight: 500; }
+    .nav-links a:hover { color: var(--ink); }
+    .nav-actions { display: flex; align-items: center; gap: 8px; }
+    .btn-ghost {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
+      font-size: 13px; font-weight: 600; border-radius: 9px;
+      border: 1px solid var(--border-strong); background: var(--surface); cursor: pointer;
+    }
+    .btn-ghost:hover { background: var(--surface-muted); border-color: var(--ink); }
+    .hero { padding: 64px 0 36px; text-align: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px;
+      border-radius: 999px; border: 1px solid var(--border-strong); background: #fff;
+      font-size: 12.5px; font-weight: 600; color: var(--ink-muted); margin-bottom: 20px;
+    }
+    .pill-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2); }
+    h1 {
+      margin: 0 auto 16px; max-width: 820px;
+      font-size: clamp(34px, 5vw, 54px); line-height: 1.08; letter-spacing: -0.035em; font-weight: 800;
+    }
+    .hero-sub { margin: 0 auto 28px; max-width: 720px; font-size: 17px; color: var(--ink-muted); }
+    .cta-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-bottom: 40px; }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px;
+      border-radius: 11px; background: var(--primary); color: #fff; font-size: 15px; font-weight: 600;
+      box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.5);
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary {
+      display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px;
+      border-radius: 11px; background: var(--surface); border: 1px solid var(--border-strong);
+      font-size: 15px; font-weight: 600;
+    }
+    .btn-secondary:hover { background: var(--surface-muted); border-color: var(--ink); }
+
+    .terminal-wrap {
+      max-width: 900px; margin: 0 auto 20px; text-align: left;
+      background: var(--term-bg); color: var(--term-text); border-radius: 16px;
+      border: 1px solid var(--term-border); box-shadow: var(--shadow-lg); overflow: hidden;
+    }
+    .term-header {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      padding: 12px 18px; background: #0f172a; border-bottom: 1px solid var(--term-border);
+    }
+    .term-dots { display: flex; align-items: center; gap: 7px; }
+    .term-dots span { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .dot-r { background: #ef4444; } .dot-y { background: #f59e0b; } .dot-g { background: #10b981; }
+    .term-title { font-family: var(--font-mono); font-size: 12px; color: #94a3b8; margin-left: 8px; }
+    .term-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .term-tab {
+      font-family: var(--font-mono); font-size: 12px; padding: 5px 11px; border-radius: 7px;
+      border: 1px solid transparent; background: transparent; color: #94a3b8; cursor: pointer;
+    }
+    .term-tab.active { background: rgba(37, 99, 235, 0.22); border-color: rgba(56, 189, 248, 0.4); color: #fff; }
+    .term-modules {
+      padding: 14px 18px; background: var(--term-surface); border-bottom: 1px solid var(--term-border);
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    }
+    .mod-chip {
+      display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 8px;
+      border: 1px solid #293548; background: rgba(15, 23, 42, 0.7); font-family: var(--font-mono);
+      font-size: 12px; color: #cbd5e1; cursor: pointer; user-select: none;
+    }
+    .mod-chip input { accent-color: #38bdf8; }
+    .mod-chip.checked { border-color: #38bdf8; background: rgba(56, 189, 248, 0.12); color: #fff; }
+    .term-code-box { position: relative; padding: 18px 20px; font-family: var(--font-mono); font-size: 13px; line-height: 1.65; overflow-x: auto; }
+    .term-code-box pre { margin: 0; white-space: pre-wrap; word-break: break-word; }
+    .copy-btn {
+      position: absolute; top: 14px; right: 14px; padding: 6px 12px; border-radius: 7px;
+      border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-family: var(--font-mono);
+      font-size: 12px; cursor: pointer;
+    }
+    .copy-btn.copied { background: #065f46; border-color: #10b981; }
+
+    .unlocked-bar {
+      max-width: 900px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 18px; text-align: left; box-shadow: var(--shadow-sm);
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      font-size: 13px;
+    }
+    .topic-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .topic-pill { font-family: var(--font-mono); font-size: 11px; padding: 2px 8px; border-radius: 6px; background: var(--surface-muted); border: 1px solid var(--border); color: var(--ink-muted); }
+
+    section { padding: 48px 0; }
+    h2 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.025em; }
+    .sec-p { margin: 0 0 24px; color: var(--ink-muted); font-size: 15px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px; box-shadow: var(--shadow-sm);
+    }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; font-size: 14px; color: var(--ink-muted); }
+
+    .pipeline {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;
+    }
+    .pipe-step {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 18px; display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 14.5px;
+    }
+    .pipe-num {
+      width: 28px; height: 28px; border-radius: 8px; background: var(--primary); color: #fff;
+      display: grid; place-items: center; font-family: var(--font-mono); font-size: 13px; flex-shrink: 0;
+    }
+
+    .media-frame {
+      background: var(--term-bg); border-radius: var(--radius); border: 1px solid var(--term-border); overflow: hidden;
+    }
+    .media-bar {
+      padding: 9px 14px; background: #0f172a; border-bottom: 1px solid var(--term-border);
+      color: #cbd5e1; font-family: var(--font-mono); font-size: 12px;
+    }
+    .media-frame img { width: 100%; display: block; max-height: 400px; object-fit: contain; background: #0b1120; }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 28px 0 42px; color: var(--ink-subtle); font-size: 13.5px;
+    }
+    @media (max-width: 720px) { .nav-links { display: none; } .hero { padding: 42px 0 24px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav-inner">
+      <a class="brand" href="#top">
+        <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <rect width="28" height="28" rx="8" fill="#0F172A"/>
+          <path d="M9 14L13 10L19 16L15 20L9 14Z" fill="#38BDF8"/>
+          <circle cx="19" cy="9" r="2.2" fill="#2563EB"/>
+        </svg>
+        <span id="nav-name"></span>
+        <span class="badge" id="nav-ver"></span>
+      </a>
+      <nav class="nav-links">
+        <a href="#installer" data-i18n="nav_install">Install</a>
+        <a href="#capabilities" data-i18n="nav_caps">Capabilities</a>
+        <a href="#architecture" data-i18n="nav_arch">Workflow</a>
+        <a href="https://yangdw2024.github.io/agy-marketplace/" data-i18n="nav_hub">All 28 Sites ↗</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn-ghost" id="lang-toggle" type="button">中文 / EN</button>
+        <a class="btn-ghost" id="gh-link" target="_blank" rel="noopener">GitHub ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container">
+        <div class="pill">
+          <span class="pill-dot"></span>
+          <span id="hero-pill"></span>
+        </div>
+        <h1 id="hero-title"></h1>
+        <p class="hero-sub" id="hero-sub"></p>
+        <div class="cta-row">
+          <a class="btn-primary" href="#installer" data-i18n="cta_install">Quick Install ↓</a>
+          <a class="btn-secondary" id="cta-repo" target="_blank" rel="noopener" data-i18n="cta_repo">Source on GitHub ↗</a>
+          <a class="btn-secondary" href="https://yangdw2024.github.io/agy-marketplace/" data-i18n="cta_hub">Ecosystem Hub</a>
+        </div>
+
+        <div class="terminal-wrap" id="installer">
+          <div class="term-header">
+            <div style="display:flex;align-items:center;">
+              <div class="term-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+              <span class="term-title" id="term-title"></span>
+            </div>
+            <div class="term-tabs">
+              <button class="term-tab active" data-tab="win" type="button">Windows PowerShell</button>
+              <button class="term-tab" data-tab="unix" type="button">macOS / Linux</button>
+              <button class="term-tab" data-tab="verify" type="button">Verify / Test</button>
+            </div>
+          </div>
+          <div class="term-modules" id="term-modules"></div>
+          <div class="term-code-box">
+            <button class="copy-btn" id="copy-cmd" type="button">Copy</button>
+            <pre id="cmd-output"></pre>
+          </div>
+        </div>
+
+        <div class="unlocked-bar">
+          <div><strong data-i18n="selected_lbl">Active Modules:</strong> <span id="selected-summary"></span></div>
+          <div class="topic-list" id="topic-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="capabilities">
+      <div class="container">
+        <h2 data-i18n="caps_h2">Core Capabilities</h2>
+        <p class="sec-p" data-i18n="caps_p">Verified architecture, deterministic execution, and reproducible engineering standards.</p>
+        <div class="grid-2" id="caps-grid"></div>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="container">
+        <h2 data-i18n="arch_h2">Pipeline &amp; Visuals</h2>
+        <p class="sec-p" data-i18n="arch_p">End-to-end execution flow and real repository media.</p>
+        <div class="pipeline" id="pipeline-grid" style="margin-bottom:22px;"></div>
+        <div class="grid-2" id="media-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <span id="footer-left"></span>
+      <span><a href="https://yangdw2024.github.io/agy-marketplace/" style="text-decoration:underline;" data-i18n="footer_hub">← Back to 28-Project Ecosystem Hub</a></span>
+    </div>
+  </footer>
+
+  <script>
+    const DATA = {"name": "GROMACS-GUI", "ver": "v4.4.0", "lic": "MIT", "cat": "Molecular Dynamics", "en_sub": "Reproducible PyQt5 workbench for GROMACS & OPV molecular dynamics: solvent-evaporation annealing, PLUMED, MM/PBSA, and pre-run MDP validation.", "zh_sub": "可复现的 PyQt5 GROMACS 与 OPV 分子动力学工作台：支持溶剂蒸发退火、PLUMED、MM/PBSA 与运行前 MDP 参数预检。", "modules": [{"id": "clone", "label": "Workbench Source", "checked": true, "win": "git clone https://github.com/yangdw2024/GROMACS-GUI.git; cd GROMACS-GUI", "unix": "git clone https://github.com/yangdw2024/GROMACS-GUI.git && cd GROMACS-GUI", "verify": "python -m pytest tests/unit -v"}, {"id": "deps", "label": "PyQt5 & Analysis Deps", "checked": true, "win": "pip install PyQt5 psutil numpy pyunpack", "unix": "pip install PyQt5 psutil numpy pyunpack", "verify": "python source/main.py --help"}], "caps": [["OPV Solvent-Evaporation Annealing", "Automated multi-stage blend film morphology simulation"], ["Pre-Run MDP & Force-Field Guard", "Catches high-frequency GPU sync traps & parameter typos early"], ["PLUMED & MM/PBSA Integration", "Free-energy & binding workflows with automated script builders"], ["Multi-Version Binary Whitelist", "Clean discovery of local CUDA/AVX512/PLUMED gmx builds"]], "pipeline": ["GRO / TOP / MDP Setup", "Pre-Run Validation & CUDA Run", "Nanoscale Morphology & RDF/RMSD"], "media": [{"label": "resources/app_icon.png", "url": "https://raw.githubusercontent.com/yangdw2024/GROMACS-GUI/master/resources/app_icon.png"}, {"label": "docs/images/ui_analysis_light.png", "url": "https://raw.githubusercontent.com/yangdw2024/GROMACS-GUI/master/docs/images/ui_analysis_light.png"}, {"label": "docs/images/ui_theme_ivory.png", "url": "https://raw.githubusercontent.com/yangdw2024/GROMACS-GUI/master/docs/images/ui_theme_ivory.png"}, {"label": "docs/images/ui_workbench_en.png", "url": "https://raw.githubusercontent.com/yangdw2024/GROMACS-GUI/master/docs/images/ui_workbench_en.png"}], "topics": ["bioinformatics", "computational-chemistry", "gromacs", "gui", "molecular-dynamics", "molecular-simulation", "opv", "pyqt5", "python", "simulation"], "doi": "10.5281/zenodo.24931958", "repoUrl": "https://github.com/yangdw2024/GROMACS-GUI"};
+    const I18N = {
+      en: {
+        nav_install: "Install", nav_caps: "Capabilities", nav_arch: "Workflow", nav_hub: "All 28 Sites ↗",
+        cta_install: "Quick Install ↓", cta_repo: "Source on GitHub ↗", cta_hub: "Ecosystem Hub",
+        selected_lbl: "Selected:", caps_h2: "Core Capabilities",
+        caps_p: "Verified architecture, deterministic execution, and reproducible engineering standards.",
+        arch_h2: "Pipeline & Visuals", arch_p: "End-to-end execution flow and repository assets.",
+        footer_hub: "← Back to 28-Project Ecosystem Hub"
+      },
+      zh: {
+        nav_install: "安装终端", nav_caps: "核心能力", nav_arch: "工作流与演示", nav_hub: "28 个项目总站 ↗",
+        cta_install: "一键配置安装 ↓", cta_repo: "GitHub 源码 ↗", cta_hub: "返回生态总站",
+        selected_lbl: "已选模块:", caps_h2: "核心特性与工程边界",
+        caps_p: "严格遵循可复现验证、零硬编码与安全隔离标准的开源实现。",
+        arch_h2: "架构流水线与实机演示", arch_p: "端到端运行链路与仓库真实演示素材。",
+        footer_hub: "← 返回 28 个自建项目官网总览"
+      }
+    };
+
+    let lang = localStorage.getItem("agy_site_lang") || (navigator.language.startsWith("zh") ? "zh" : "en");
+    let activeTab = "win";
+
+    document.getElementById("nav-name").textContent = DATA.name;
+    document.getElementById("nav-ver").textContent = DATA.ver;
+    document.getElementById("gh-link").href = DATA.repoUrl;
+    document.getElementById("cta-repo").href = DATA.repoUrl;
+    document.getElementById("hero-pill").textContent = `${DATA.cat} · ${DATA.ver} · ${DATA.lic}`;
+    document.getElementById("hero-title").textContent = DATA.name;
+    document.getElementById("term-title").textContent = `terminal — ${DATA.name}`;
+    document.getElementById("topic-list").innerHTML = DATA.topics.slice(0, 6).map(t => `<span class="topic-pill">#${t}</span>`).join("");
+
+    document.getElementById("caps-grid").innerHTML = DATA.caps.map(([title, desc]) => `
+      <div class="card"><h3>${title}</h3><p>${desc}</p></div>
+    `).join("");
+
+    document.getElementById("pipeline-grid").innerHTML = DATA.pipeline.map((step, i) => `
+      <div class="pipe-step"><span class="pipe-num">${i + 1}</span><span>${step}</span></div>
+    `).join("");
+
+    document.getElementById("media-grid").innerHTML = DATA.media.map(m => `
+      <div class="media-frame">
+        <div class="media-bar">${m.label}</div>
+        <img src="${m.url}" alt="${DATA.name} ${m.label}" loading="lazy" />
+      </div>
+    `).join("");
+
+    const modWrap = document.getElementById("term-modules");
+    modWrap.innerHTML = `<span style="font-size:12px;font-weight:600;color:#94a3b8;margin-right:4px;">Modules:</span>` +
+      DATA.modules.map((m, idx) => `
+        <label class="mod-chip ${m.checked ? "checked" : ""}">
+          <input type="checkbox" class="mod-cb" data-idx="${idx}" ${m.checked ? "checked" : ""} />
+          ${m.label}
+        </label>
+      `).join("");
+
+    function renderTerminal() {
+      const cbs = Array.from(document.querySelectorAll(".mod-cb"));
+      const chosen = cbs.filter(cb => cb.checked).map(cb => DATA.modules[Number(cb.dataset.idx)]);
+      document.querySelectorAll(".mod-chip").forEach(chip => {
+        const cb = chip.querySelector("input");
+        chip.classList.toggle("checked", cb && cb.checked);
+      });
+      const lines = chosen.length
+        ? chosen.map(m => m[activeTab] || m.win)
+        : [lang === "zh" ? "# 请至少勾选一个模块" : "# Select at least one module above"];
+      document.getElementById("cmd-output").textContent = lines.join("\n");
+      document.getElementById("selected-summary").textContent = chosen.map(m => m.label).join(" + ") || "None";
+    }
+
+    function applyLang() {
+      const dict = I18N[lang];
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const k = el.getAttribute("data-i18n");
+        if (dict[k]) el.textContent = dict[k];
+      });
+      document.getElementById("hero-sub").textContent = lang === "zh" ? DATA.zh_sub : DATA.en_sub;
+      document.getElementById("lang-toggle").textContent = lang === "zh" ? "EN / 中文" : "中文 / EN";
+      const doiPart = DATA.doi ? ` · DOI ${DATA.doi}` : "";
+      document.getElementById("footer-left").textContent = `© 2026 yangdw2024 · ${DATA.name} ${DATA.ver} (${DATA.lic})${doiPart}`;
+      renderTerminal();
+    }
+
+    document.getElementById("lang-toggle").addEventListener("click", () => {
+      lang = lang === "zh" ? "en" : "zh";
+      localStorage.setItem("agy_site_lang", lang);
+      applyLang();
+    });
+    document.querySelectorAll(".term-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".term-tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeTab = btn.dataset.tab;
+        renderTerminal();
+      });
+    });
+    modWrap.addEventListener("change", renderTerminal);
+    document.getElementById("copy-cmd").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById("cmd-output").textContent);
+        const btn = document.getElementById("copy-cmd");
+        btn.textContent = lang === "zh" ? "已复制 ✓" : "Copied ✓";
+        btn.classList.add("copied");
+        setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("copied"); }, 1500);
+      } catch (_) {}
+    });
+
+    applyLang();
+  </script>
+</body>
+</html>
