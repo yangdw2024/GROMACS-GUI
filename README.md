@@ -9,6 +9,7 @@
 [![CI](https://github.com/yangdw2024/GROMACS-GUI/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/yangdw2024/GROMACS-GUI/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24931958.svg)](https://doi.org/10.5281/zenodo.24931958)
+[![Release](https://img.shields.io/github/v/release/yangdw2024/GROMACS-GUI?style=flat-square&color=2563eb&label=Release)](https://github.com/yangdw2024/GROMACS-GUI/releases) [![Website](https://img.shields.io/badge/Website-Live_Portal-2563eb?style=flat-square&logo=githubpages&logoColor=white)](https://yangdw2024.github.io/GROMACS-GUI/)
 
 [简体中文文档 (Chinese)](README_ZH.md) | [Changelog](CHANGELOG.md) | [Final Engineering Report](docs/engineering/FINAL_ENGINEERING_REPORT.md)
 
@@ -162,3 +163,10 @@ Outputs `GROMACS-GUI-v4.4.0-win64-portable.zip` and `SHA256SUMS.txt` under `rele
 
 - **Author**: YangDewu (阳德武, [@yangdw2024](https://github.com/yangdw2024)) — Licensed under the [MIT License](LICENSE).
 - **Contributing**: Please open Issues or Pull Requests targeting `dev`. Every PR must pass `ruff check`, `pytest tests/unit` on both Ubuntu and Windows CI matrices, and clean red-lines hygiene checks.
+
+---
+
+## Governance & Resources
+
+- **Interactive Website**: [https://yangdw2024.github.io/GROMACS-GUI/](https://yangdw2024.github.io/GROMACS-GUI/)
+- **Trust & Policies**: [Security Policy](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
