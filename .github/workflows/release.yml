@@ -67,3 +67,29 @@ jobs:
           files: |
             release/GROMACS-GUI-*-win64-portable.zip
             release/SHA256SUMS.txt
+
+  publish-npm:
+    needs: build-and-release-windows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Validate npm package tarball
+        working-directory: npm
+        run: |
+          node bin/gromacs-gui.js --version
+          npm pkg fix
+          npm pack --dry-run
+
+      - name: Publish to npm
+        working-directory: npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public

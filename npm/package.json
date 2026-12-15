@@ -1,0 +1,35 @@
+{
+  "name": "@yangdw2024/gromacs-gui",
+  "version": "4.4.0",
+  "description": "CLI launcher wrapper for GROMACS-GUI (Reproducible Workbench for GROMACS & OPV Molecular Dynamics)",
+  "license": "SEE LICENSE IN LICENSE",
+  "bin": {
+    "gromacs-gui": "bin/gromacs-gui.js"
+  },
+  "files": [
+    "bin/",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "gromacs",
+    "molecular-dynamics",
+    "opv",
+    "computational-chemistry",
+    "pyqt5"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yangdw2024/GROMACS-GUI.git"
+  },
+  "homepage": "https://github.com/yangdw2024/GROMACS-GUI#readme",
+  "bugs": {
+    "url": "https://github.com/yangdw2024/GROMACS-GUI/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
