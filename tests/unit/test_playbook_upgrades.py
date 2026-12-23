@@ -111,17 +111,23 @@ def test_nine_themes_and_font_scaling():
         assert "Microsoft YaHei" in css
 
 
-def test_capability_notice_collapsible(qtbot=None):
+@pytest.fixture(scope="module")
+def qapp():
     from PyQt5.QtWidgets import QApplication
 
-    app = QApplication.instance() or QApplication([])
+    app = QApplication.instance()
+    if app is None:
+        app = QApplication([])
+    yield app
+
+
+def test_capability_notice_collapsible(qapp):
     notice = CapabilityNotice("Summary warning", "Detailed fix command")
     assert notice.is_expanded() is False
     notice.toggle()
     assert notice.is_expanded() is True
     notice.toggle()
     assert notice.is_expanded() is False
-    assert app is not None
 
 
 def test_mdp_gpu_sync_warnings():
