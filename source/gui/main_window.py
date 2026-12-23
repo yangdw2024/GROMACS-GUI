@@ -851,13 +851,21 @@ class GromacsGUI(QMainWindow):
     def toggle_console_drawer(self):
         self._navigation_service.toggle_console_drawer()
 
-    def _setup_log_colors(self):
-        self._color_info = QColor("#4FC3F7")
-        self._color_success = QColor("#69F0AE")
-        self._color_warning = QColor("#FFB74D")
-        self._color_error = QColor("#EF5350")
-        self._color_cmd = QColor("#CE93D8")
-        self._color_default = QColor("#E0E0E0")
+    def _setup_log_colors(self, is_dark: bool = True):
+        if is_dark:
+            self._color_info = QColor("#7DD3FC")
+            self._color_success = QColor("#6EE7B7")
+            self._color_warning = QColor("#FCD34D")
+            self._color_error = QColor("#FDA4AF")
+            self._color_cmd = QColor("#C4B5FD")
+            self._color_default = QColor("#CBD5E1")
+        else:
+            self._color_info = QColor("#0369A1")
+            self._color_success = QColor("#047857")
+            self._color_warning = QColor("#B45309")
+            self._color_error = QColor("#BE123C")
+            self._color_cmd = QColor("#6D28D9")
+            self._color_default = QColor("#334155")
 
     def toggle_language(self):
         from gui.i18n import get_language as i18n_get_language
@@ -958,6 +966,7 @@ class GromacsGUI(QMainWindow):
         app = QApplication.instance()
         app.setPalette(build_palette(tokens))
         app.setStyleSheet(build_shell_stylesheet(tokens))
+        self._setup_log_colors(is_dark=bool(tokens.get("is_dark", True)))
         for t_key, act in getattr(self, "theme_actions", {}).items():
             act.setChecked(t_key == resolved)
         self._repolish_all()
@@ -1075,18 +1084,7 @@ class GromacsGUI(QMainWindow):
         btn = QPushButton("浏览")
         btn.setFixedWidth(55)
         btn.setToolTip("浏览文件")
-        btn.setStyleSheet("""
-            QPushButton {
-                background-color: #546E7A;
-                color: white;
-                padding: 3px 8px;
-                border-radius: 4px;
-                font-size: 11px;
-            }
-            QPushButton:hover {
-                background-color: #455A64;
-            }
-        """)
+        btn.setProperty("role", "browseBtn")
         btn.clicked.connect(lambda: self._browse_file(line_edit, dialog_title, filter_str))
         layout.addWidget(line_edit, stretch=1)
         layout.addWidget(btn)
