@@ -7,6 +7,8 @@ Arial + Microsoft YaHei font pairing, and high-DPI PNG + vector PDF/SVG export.
 
 from __future__ import annotations
 
+import csv
+import json
 import os
 import re
 from pathlib import Path
@@ -15,6 +17,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib.ticker import AutoMinorLocator
+
+from core.io_safety import read_text_file_safe
 
 # Standardized font stack: Arial for Latin/numbers, Microsoft YaHei for CJK.
 PUBLICATION_FONT_SANS: List[str] = ["Arial", "Microsoft YaHei", "DejaVu Sans"]
@@ -74,6 +78,37 @@ JOURNAL_PRESETS: Dict[str, Dict[str, Any]] = {
         "spine_width": 1.5,
         "line_width": 2.0,
         "figsize": (6.4, 4.4),
+        "bg": "#FFFFFF",
+        "fg": "#0F172A",
+        "transparent": False,
+    },
+    "transparent_black": {
+        "label_zh": "透明黑字 (PPT/Illustrator)",
+        "label_en": "Transparent Black (PPT/AI)",
+        "closed_box": True,
+        "tick_direction": "in",
+        "top_right_ticks": True,
+        "minor_ticks": True,
+        "spine_width": 1.7,
+        "line_width": 2.15,
+        "figsize": (6.4, 4.4),
+        "bg": "none",
+        "fg": "#000000",
+        "transparent": True,
+    },
+    "dark_slide": {
+        "label_zh": "暗色汇报 (Dark Presentation)",
+        "label_en": "Dark Presentation",
+        "closed_box": True,
+        "tick_direction": "in",
+        "top_right_ticks": True,
+        "minor_ticks": True,
+        "spine_width": 1.6,
+        "line_width": 2.1,
+        "figsize": (6.4, 4.4),
+        "bg": "#0F172A",
+        "fg": "#F8FAFC",
+        "transparent": False,
     },
 }
 
@@ -135,14 +170,17 @@ def style_publication_axes(
     tick_dir = str(preset["tick_direction"])
     top_right = bool(preset["top_right_ticks"])
     spine_width = float(preset["spine_width"])
+    bg = str(preset.get("bg", "#FFFFFF"))
+    fg = str(preset.get("fg", "#0F172A"))
+    is_trans = bool(preset.get("transparent", False))
 
-    ax.set_facecolor("#FFFFFF")
+    ax.set_facecolor("none" if is_trans else bg)
     for side in ("bottom", "left", "top", "right"):
         spine = ax.spines[side]
         visible = True if closed_box or side in ("bottom", "left") else False
         spine.set_visible(visible)
         if visible:
-            spine.set_color("#0F172A")
+            spine.set_color(fg)
             spine.set_linewidth(spine_width)
 
     ax.tick_params(
@@ -150,8 +188,8 @@ def style_publication_axes(
         direction=tick_dir,
         length=5.5,
         width=spine_width,
-        color="#0F172A",
-        labelcolor="#0F172A",
+        color=fg,
+        labelcolor=fg,
         top=top_right,
         right=top_right,
         pad=5,
@@ -165,7 +203,7 @@ def style_publication_axes(
             direction=tick_dir,
             length=3.2,
             width=max(1.1, spine_width * 0.72),
-            color="#1E293B",
+            color=fg,
             top=top_right,
             right=top_right,
         )
@@ -174,7 +212,8 @@ def style_publication_axes(
         tick_lbl.set_fontweight("bold")
 
     if show_grid:
-        ax.grid(True, which="major", linestyle=":", linewidth=0.7, color="#CBD5E1", alpha=0.85)
+        grid_color = "#475569" if bg == "#0F172A" else "#CBD5E1"
+        ax.grid(True, which="major", linestyle=":", linewidth=0.7, color=grid_color, alpha=0.85)
     else:
         ax.grid(False)
 
@@ -187,8 +226,8 @@ def parse_xvg_dataset(xvg_path: str) -> Dict[str, Any]:
     xlabel = ""
     ylabel = ""
 
-    with open(xvg_path, "r", encoding="utf-8", errors="ignore") as handle:
-        for raw_line in handle:
+    content = read_text_file_safe(xvg_path)
+    for raw_line in content.splitlines():
             line = raw_line.strip()
             if not line or line.startswith("#"):
                 continue
@@ -252,12 +291,21 @@ def _save_figure_outputs(
     output_path: str,
     dpi: int,
     export_vector: bool,
+    transparent: bool = False,
+    facecolor: str = "#FFFFFF",
 ) -> List[str]:
     out = Path(output_path)
     if out.parent:
         out.parent.mkdir(parents=True, exist_ok=True)
     saved: List[str] = []
-    fig.savefig(str(out), dpi=dpi, bbox_inches="tight", pad_inches=0.08, facecolor="#FFFFFF")
+    save_kwargs: Dict[str, Any] = {
+        "bbox_inches": "tight",
+        "pad_inches": 0.08,
+        "transparent": transparent,
+    }
+    if not transparent:
+        save_kwargs["facecolor"] = facecolor
+    fig.savefig(str(out), dpi=dpi, **save_kwargs)
     saved.append(str(out))
 
     if export_vector:
@@ -266,12 +314,7 @@ def _save_figure_outputs(
             if suffix == vec_ext:
                 continue
             vec_path = out.with_suffix(vec_ext)
-            fig.savefig(
-                str(vec_path),
-                bbox_inches="tight",
-                pad_inches=0.08,
-                facecolor="#FFFFFF",
-            )
+            fig.savefig(str(vec_path), **save_kwargs)
             saved.append(str(vec_path))
     return saved
 
@@ -288,6 +331,8 @@ def render_publication_xvg_figure(
     dpi: int = 600,
     show_grid: bool = False,
     export_vector: bool = True,
+    invert_x: bool = False,
+    invert_y: bool = False,
 ) -> List[str]:
     """Render a GROMACS `.xvg` dataset into a publication-grade figure."""
     parsed = parse_xvg_dataset(xvg_path)
@@ -296,9 +341,16 @@ def render_publication_xvg_figure(
     legends = parsed["legends"]
     colors = get_palette_colors(palette_key)
     preset = JOURNAL_PRESETS.get(preset_key) or JOURNAL_PRESETS["origin_box"]
+    fg = str(preset.get("fg", "#0F172A"))
+    bg = str(preset.get("bg", "#FFFFFF"))
+    is_trans = bool(preset.get("transparent", False))
 
     apply_publication_rcparams(base_fontsize=11)
     fig, ax = plt.subplots(figsize=preset["figsize"], dpi=min(dpi, 300))
+    if is_trans:
+        fig.patch.set_alpha(0.0)
+    else:
+        fig.patch.set_facecolor(bg)
 
     norm_type = _normalize_plot_type(plot_type)
     line_width = float(preset["line_width"])
@@ -345,17 +397,24 @@ def render_publication_xvg_figure(
     eff_ylabel = ylabel.strip() or parsed["ylabel"] or "Value"
     eff_title = title.strip()
 
-    ax.set_xlabel(eff_xlabel, fontweight="bold", color="#0F172A")
-    ax.set_ylabel(eff_ylabel, fontweight="bold", color="#0F172A")
+    ax.set_xlabel(eff_xlabel, fontweight="bold", color=fg)
+    ax.set_ylabel(eff_ylabel, fontweight="bold", color=fg)
     if eff_title:
-        ax.set_title(eff_title, fontweight="bold", pad=10, color="#0F172A")
+        ax.set_title(eff_title, fontweight="bold", pad=10, color=fg)
 
     style_publication_axes(ax, preset_key=preset_key, show_grid=show_grid)
+    if invert_x:
+        ax.invert_xaxis()
+    if invert_y:
+        ax.invert_yaxis()
     ax.margins(x=0.02, y=0.06)
     fig.tight_layout()
 
     try:
-        return _save_figure_outputs(fig, output_path, dpi=dpi, export_vector=export_vector)
+        return _save_figure_outputs(
+            fig, output_path, dpi=dpi, export_vector=export_vector,
+            transparent=is_trans, facecolor=("#FFFFFF" if is_trans else bg),
+        )
     finally:
         plt.close(fig)
 
@@ -428,6 +487,40 @@ def render_publication_multipanel(
         plt.close(fig)
 
 
+def export_xvg_data_table(xvg_path: str, output_path: str, fmt: str = "csv") -> str:
+    """将 XVG 数据导出为出版级数据表（CSV / LaTeX / JSON），严格保留物理符号大小写。"""
+    parsed = parse_xvg_dataset(xvg_path)
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    headers = [parsed["xlabel"] or "X"] + list(parsed["legends"])
+    rows = [
+        [parsed["x"][i]] + [series[i] for series in parsed["y_series"]]
+        for i in range(len(parsed["x"]))
+    ]
+    norm_fmt = str(fmt).strip().lower()
+    if norm_fmt == "json":
+        with out.open("w", encoding="utf-8") as handle:
+            json.dump({"headers": headers, "rows": rows, "title": parsed.get("title", "")}, handle, indent=2, ensure_ascii=False)
+    elif norm_fmt in ("tex", "latex"):
+        col_spec = "r" * len(headers)
+        lines = [
+            "\\begin{tabular}{" + col_spec + "}",
+            "\\toprule",
+            " & ".join(headers) + " \\\\",
+            "\\midrule",
+        ]
+        for row in rows:
+            lines.append(" & ".join(f"{val:.6g}" for val in row) + " \\\\")
+        lines.extend(["\\bottomrule", "\\end{tabular}"])
+        out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    else:
+        with out.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(headers)
+            writer.writerows(rows)
+    return str(out)
+
+
 __all__ = [
     "PUBLICATION_FONT_SANS",
     "SCIENTIFIC_PALETTES",
@@ -440,4 +533,5 @@ __all__ = [
     "parse_xvg_dataset",
     "render_publication_xvg_figure",
     "render_publication_multipanel",
+    "export_xvg_data_table",
 ]

@@ -1,16 +1,13 @@
 {
-  "version": "4.3.0",
+  "version": "4.5.0",
   "channel": "stable",
-  "release_date": "2026-07-16",
+  "release_date": "2026-12-22",
   "changelog": [
-    "修复GPU检测返回字符串导致setTypeError崩溃(21次)",
-    "修复分析模块ana_input_ndx属性不存在导致AttributeError崩溃(6次)",
-    "修复无NVIDIA显卡电脑上GROMACS启动崩溃(GMX_DISABLE_GPU_DETECTION)",
-    "重新设计程序图标(分子结构风格)",
-    "修复卸载程序路径处理和编码问题",
-    "修复UI布局在小屏幕上控件重叠问题",
-    "修复溶剂蒸发模块断点续跑逻辑",
-    "修复图标在PyInstaller打包模式下不显示问题",
-    "修复EXE启动闪烁和自动弹窗问题"
+    "加固安全基线：消除 analysis_tab/trajectory_tab 中的 shell=True、防御 Zip Slip 与自动更新 Fail-Closed 校验、校验 gmx_path 与输出路径越界",
+    "修复批量分析与片段 RDF 同步发射信号导致的并发丢任务问题，改为串行队列执行",
+    "WSL2 桥接支持 bash -s stdin 传参、双引号包裹 PATH 与超时杀进程树；新增统一 UTF-16/UTF-8/GBK 解码与流式 SHA-256",
+    "UI/UX 升级至 9 套深浅色主题、字号等比缩放、可持久化 QSplitter、单行折叠 CapabilityNotice 与长任务阶段心跳",
+    "出版级绘图新增透明黑字/暗色汇报预设、成对 X/Y 反轴开关及 CSV/LaTeX/JSON 数据导出",
+    "修复 docs/index.html 在 Windows 下的字体抗锯齿发虚问题"
   ]
 }

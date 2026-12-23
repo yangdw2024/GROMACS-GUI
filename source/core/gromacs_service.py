@@ -18,6 +18,7 @@ from dataclasses import dataclass, asdict
 from enum import Enum
 
 from .error_handler import ErrorHandler, GromacsError, ErrorCategory, ErrorSeverity
+from .io_safety import kill_process_tree
 from .logger import AppLogger, LogLevel
 
 
@@ -316,8 +317,11 @@ class GromacsService:
             return process.returncode, stdout, stderr
 
         except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
+            kill_process_tree(process)
+            try:
+                process.communicate(timeout=2)
+            except Exception:
+                pass
             raise GromacsError(
                 f"命令执行超时 ({timeout}s)",
                 ErrorCategory.SUBPROCESS, ErrorSeverity.HIGH,

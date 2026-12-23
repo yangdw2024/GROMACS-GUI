@@ -270,12 +270,28 @@ class TrajectoryTab(QWidget):
         for i, (cmd, step_name, echo_prefix, out_file) in enumerate(commands, 1):
             self.log_requested.emit(f"[{i}/{len(commands)}] {step_name}", "info")
             if echo_prefix:
-                cmd_str = echo_prefix + " ".join(cmd)
-                self.log_requested.emit(f"执行: {cmd_str}", "cmd")
+                # 安全解析 "echo 0 0 | " 形式为 stdin 文本，禁止 shell=True
+                cleaned = echo_prefix.strip().rstrip("|").strip()
+                if cleaned.lower().startswith("echo "):
+                    cleaned = cleaned[5:].strip()
+                stdin_text = "\n".join(cleaned.split()) + "\n" if cleaned else None
+                self.log_requested.emit(f"执行: {' '.join(str(x) for x in cmd)}", "cmd")
                 try:
+                    startupinfo = None
+                    if os.name == "nt":
+                        startupinfo = subprocess.STARTUPINFO()
+                        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
                     result = subprocess.run(
-                        cmd_str, shell=True, cwd=wd,
-                        capture_output=True, text=True, timeout=3600
+                        [str(x) for x in cmd],
+                        input=stdin_text,
+                        shell=False,
+                        cwd=wd,
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        timeout=3600,
+                        startupinfo=startupinfo,
                     )
                     if result.returncode == 0:
                         self.log_requested.emit(f"  ✓ {step_name} 完成", "success")

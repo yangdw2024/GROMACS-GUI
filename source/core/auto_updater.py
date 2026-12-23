@@ -21,6 +21,14 @@ from dataclasses import dataclass, asdict
 from enum import Enum
 
 
+from .io_safety import (
+    calc_file_sha256,
+    safe_extract_zip,
+    sanitize_filename,
+    validate_update_url,
+)
+
+
 def _get_app_root() -> Path:
     if getattr(sys, 'frozen', False):
         return Path(sys.executable).parent
@@ -237,14 +245,28 @@ class AutoUpdater:
         self._notify(UpdateStatus.UPDATING, 10, "开始下载更新...")
 
         try:
-            filename = download_url.split("/")[-1] if download_url else "update.zip"
+            raw_name = download_url.split("/")[-1].split("?")[0] if download_url else "update.zip"
+            filename = sanitize_filename(raw_name, fallback="update.zip")
             filepath = self._update_cache_dir / filename
 
-            if download_url.startswith("http"):
+            if download_url.startswith(("http://", "https://")):
+                ok_url, reason = validate_update_url(download_url)
+                if not ok_url:
+                    self._notify(UpdateStatus.FAILED, 0, f"更新地址被安全策略拦截: {reason}")
+                    return False
                 try:
                     import urllib.request
-                    with urllib.request.urlopen(download_url, timeout=60) as response:
-                        total_size = int(response.headers.get("Content-Length", 0))
+
+                    class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+                        def redirect_request(self, req, fp, code, msg, headers, newurl):
+                            ok_redir, redir_reason = validate_update_url(newurl)
+                            if not ok_redir:
+                                raise ValueError(f"重定向地址被安全策略拦截: {redir_reason}")
+                            return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+                    opener = urllib.request.build_opener(_SafeRedirectHandler())
+                    with opener.open(download_url, timeout=60) as response:
+                        total_size = int(response.headers.get("Content-Length", 0) or 0)
                         downloaded = 0
                         with open(filepath, "wb") as f:
                             chunk_size = 8192
@@ -286,7 +308,7 @@ class AutoUpdater:
             extract_dir.mkdir(exist_ok=True)
 
             with zipfile.ZipFile(update_file, "r") as zip_ref:
-                zip_ref.extractall(extract_dir)
+                safe_extract_zip(zip_ref, extract_dir)
             self._notify(UpdateStatus.UPDATING, 72, "更新包已解压")
 
             update_type = self._determine_update_type(extract_dir)
@@ -361,15 +383,8 @@ class AutoUpdater:
 
     @staticmethod
     def _calc_sha256(filepath: Path) -> str:
-        h = hashlib.sha256()
         try:
-            with open(filepath, "rb") as f:
-                while True:
-                    chunk = f.read(8192)
-                    if not chunk:
-                        break
-                    h.update(chunk)
-            return h.hexdigest()
+            return calc_file_sha256(filepath)
         except Exception:
             return ""
 
@@ -457,22 +472,33 @@ class AutoUpdater:
 
     def _verify_update_package(self, extract_dir: Path) -> bool:
         expected_manifest_file = extract_dir / "update_manifest.json"
-        if expected_manifest_file.exists():
-            try:
-                with open(expected_manifest_file, "r", encoding="utf-8") as f:
-                    expected = json.load(f)
-                for rel, info in expected.items():
-                    actual_path = extract_dir / rel
-                    if not actual_path.exists():
-                        self._notify(UpdateStatus.FAILED, 0, f"更新包缺失文件: {rel}")
-                        return False
-                    actual_hash = self._calc_sha256(actual_path)
-                    if actual_hash != info.get("sha256", ""):
-                        self._notify(UpdateStatus.FAILED, 0, f"更新包文件哈希不匹配: {rel}")
-                        return False
-            except Exception as e:
-                self._notify(UpdateStatus.FAILED, 0, f"校验更新包失败: {e}")
+        if not expected_manifest_file.exists():
+            self._notify(UpdateStatus.FAILED, 0, "更新包缺少 update_manifest.json 完整性清单（Fail-Closed 拒绝安装）")
+            return False
+        try:
+            with open(expected_manifest_file, "r", encoding="utf-8") as f:
+                expected = json.load(f)
+            if not isinstance(expected, dict):
+                self._notify(UpdateStatus.FAILED, 0, "update_manifest.json 格式无效")
                 return False
+            for rel, info in expected.items():
+                if rel == "__update_info__":
+                    continue
+                actual_path = extract_dir / rel
+                if not actual_path.exists():
+                    self._notify(UpdateStatus.FAILED, 0, f"更新包缺失文件: {rel}")
+                    return False
+                expected_hash = info.get("sha256", "") if isinstance(info, dict) else ""
+                if not expected_hash:
+                    self._notify(UpdateStatus.FAILED, 0, f"更新包清单缺少哈希: {rel}")
+                    return False
+                actual_hash = self._calc_sha256(actual_path)
+                if actual_hash != expected_hash:
+                    self._notify(UpdateStatus.FAILED, 0, f"更新包文件哈希不匹配: {rel}")
+                    return False
+        except Exception as e:
+            self._notify(UpdateStatus.FAILED, 0, f"校验更新包失败: {e}")
+            return False
         return True
 
     def _apply_update(self, extract_dir: Path, update_type: str) -> bool:

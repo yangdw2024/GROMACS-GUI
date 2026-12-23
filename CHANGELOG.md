@@ -6,6 +6,26 @@
 
 ## [Unreleased]
 
+---
+
+## [v4.5.0] - 2026-12-22 (WaveCraft 生态规范升级、安全加固与真实 GROMACS 2026.3 回归版)
+
+### 安全加固与静默错误修复 (Security & Correctness)
+- **消除 `shell=True` 与路径穿越**：`analysis_tab.py`（能量分解）与 `trajectory_tab.py`（轨迹预处理）改用参数列表 + `stdin` 传递；新增 [`source/core/io_safety.py`](source/core/io_safety.py) 提供 `safe_extract_zip()`（防 Zip Slip、符号链接、绝对路径与 NUL）、`resolve_within_dir()`（防 `..` 与 NTFS junction 逃逸）、`validate_gmx_executable_path()`、`validate_update_url()`（`https://` + SSRF/重定向 IP 拦截 Fail-Closed）、`sanitize_filename()` 与 `calc_file_sha256()`（流式分块）。
+- **修复批量分析与片段 RDF 静默丢任务**：合并为单一串行命令队列提交，避免并发锁丢弃第 2 项起任务。
+- **修复 `validate_md_log()` 误报 `epsilon-rf = inf`**：通过真实 GROMACS 2026.3 端到端回归捕获并修复，避免默认输入参数被误判为 `LOG_NON_FINITE_VALUE`（`BLOCKED`）。
+- **WSL2 与跨平台加固**：双引号包裹 `"$PATH"`，新增 `_run_wsl_script`（`bash -s` stdin），超时统一调用 `kill_process_tree()`；新增统一 `decode_text_bytes()`（UTF-16LE/BE → UTF-8 BOM → UTF-8 → GBK）；`detect_total_memory_gb()` 改用 `psutil` / `/proc/meminfo`；单 rank 下不再强制添加 `-dlb yes`。
+
+### UI/UX 与出版级出图 (UI/UX & Publication Plotting)
+- **9 套深浅色主题与字号缩放**：扩展至 9 套（新增 `emerald`、`amber`、`obsidian`、`glacier`），支持 `12–26px` 等比缩放与 8 套字体预设。
+- **可调节布局与长任务反馈**：持久化 `QSplitter` 尺寸，移除 `simulation_monitor` / `analysis_tab` 死最大高度与 `app.py` 死弹窗尺寸；新增单行默认折叠 [`CapabilityNotice`](source/gui/widgets/capability_notice.py)；接入 `progress_signal` 与每秒阶段/耗时心跳。
+- **出版级绘图升级**：新增 `transparent_black` 与 `dark_slide` 预设、成对 `invert_x` / `invert_y` 反轴开关，以及 `export_xvg_data_table()`（CSV / LaTeX / JSON，保留 `sign(λ₂)ρ` 等物理符号大小写）；修复 `docs/index.html` 的 `-webkit-font-smoothing: auto`。
+
+### 工程卫生、CI 与真实回归 (CI, Packaging & Parity)
+- **参数化活跃编译脚本**：`build_scripts/build_sm120_final.bat`、`build_avx512_plumed.bat`、`build_avx512_plumed_sm120.bat` 移除硬编码盘符路径，纯 ASCII + CRLF。
+- **三平台 CI 与启动器**：`.github/workflows/ci.yml` 新增 `macos-latest` 与 `node --check npm/bin/gromacs-gui.js`；`launch_gromacs_gui.bat` 移除 `chcp 65001` 并附静默 `launch_gromacs_gui.vbs`。
+- **真实 GROMACS 回归与红队 QA**：新增 [`tests/scientific_validation/test_real_gromacs_parity.py`](tests/scientific_validation/test_real_gromacs_parity.py) 与 [`docs/VALIDATION.md`](docs/VALIDATION.md)；14/14 红队 + E2E 检查全部通过。
+
 ### 许可证规范化 (License Standardization)
 - **统一规范化为标准 MIT License**：将根目录 [`LICENSE`](LICENSE)、[`pyproject.toml`](pyproject.toml)、[`version.config`](version.config)、启动声明弹窗 [`source/gui/app.py`](source/gui/app.py)、[`README.md`](README.md) 与 [`README_ZH.md`](README_ZH.md) 全部对齐为 OSI 标准 **MIT License**（与 [`CITATION.cff`](CITATION.cff) 保持一致，解决 GitHub `Other` 协议识别异常），并补充 GROMACS（LGPL-2.1+ 外部调用）与 PyQt5（便携二进制包遵循 GPL-3.0）第三方开源合规说明。
 

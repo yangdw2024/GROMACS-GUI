@@ -151,10 +151,11 @@ def test_render_publication_multipanel(tmp_path):
 
 def test_five_themes_and_arial_yahei_fonts(qapp):
     themes = list_themes()
-    assert [name for name, _tok in themes] == ["dark", "light", "nord", "midnight", "ivory"]
+    expected = ["dark", "emerald", "midnight", "amber", "obsidian", "nord", "light", "ivory", "glacier"]
+    assert [name for name, _tok in themes] == expected
     assert "Arial" in DESIGN_SYSTEM_META["font_ui"]
     assert "Microsoft YaHei" in DESIGN_SYSTEM_META["font_ui"]
-    assert set(THEME_REGISTRY.keys()) == {"dark", "light", "nord", "midnight", "ivory"}
+    assert set(THEME_REGISTRY.keys()) == set(expected)
 
     for name, tokens in themes:
         resolved = get_theme_tokens(name)

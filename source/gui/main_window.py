@@ -84,7 +84,7 @@ class GromacsGUI(QMainWindow):
 
         # 记录审计事件
         self.audit_mechanism.log_event(
-            "system", "startup", f"GROMACS GUI v{VERSION_CONFIG.get('version_string', '4.4.0')} 启动"
+            "system", "startup", f"GROMACS GUI v{VERSION_CONFIG.get('version_string', '4.5.0')} 启动"
         )
 
         # ========== 系统资源检测 ==========
@@ -122,10 +122,10 @@ class GromacsGUI(QMainWindow):
                 self.logger.info(f"自动选择最佳版本: {best_key}")
             else:
                 self.gmx_path = GMX_EXE
-                self.gmx_version_label = "gromacs-2026.3-AVX512-CUDA-sm120-fixed"
+                self.gmx_version_label = os.path.basename(os.path.dirname(os.path.dirname(GMX_EXE))) if GMX_EXE else "未检测到 GROMACS"
         else:
             self.gmx_path = GMX_EXE
-            self.gmx_version_label = "gromacs-2026.3-AVX512-CUDA-sm120-fixed"
+            self.gmx_version_label = os.path.basename(os.path.dirname(os.path.dirname(GMX_EXE))) if GMX_EXE else "未检测到 GROMACS"
 
         self.worker = None
         self.current_theme = "dark"
@@ -318,8 +318,27 @@ class GromacsGUI(QMainWindow):
         self.main_h_splitter.setCollapsible(0, False)
 
         self._apply_dark_theme()
+        self._restore_splitter_sizes()
         self._adapt_responsive_topbar(self.width())
         self.statusBar().showMessage("就绪 (现代化工作台模式)")
+
+    def _restore_splitter_sizes(self):
+        try:
+            h_sizes = self.config.get("ui.main_h_splitter_sizes", None)
+            if isinstance(h_sizes, list) and len(h_sizes) == 2 and all(isinstance(x, int) and x > 0 for x in h_sizes):
+                self.main_h_splitter.setSizes(h_sizes)
+            v_sizes = self.config.get("ui.center_right_splitter_sizes", None)
+            if isinstance(v_sizes, list) and len(v_sizes) == 2 and all(isinstance(x, int) and x > 0 for x in v_sizes):
+                self.center_right_splitter.setSizes(v_sizes)
+        except Exception:
+            pass
+
+    def _save_splitter_sizes(self):
+        try:
+            self.config.set("ui.main_h_splitter_sizes", self.main_h_splitter.sizes(), auto_save=False)
+            self.config.set("ui.center_right_splitter_sizes", self.center_right_splitter.sizes(), auto_save=False)
+        except Exception:
+            pass
 
     def _adjust_brightness(self, hex_color, factor):
         hex_color = hex_color.lstrip("#")

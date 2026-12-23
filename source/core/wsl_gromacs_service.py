@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from .audit_mechanism import AuditMechanism
 from .error_handler import ErrorCategory, ErrorHandler, ErrorSeverity, GromacsError
+from .io_safety import kill_process_tree
 from .logger import AppLogger
 
 
@@ -161,7 +162,7 @@ class WslGromacsService:
             setup_parts.append(f"source {shlex.quote(self.wsl_env_script)}")
         elif self.wsl_gromacs_root:
             bin_dir = f"{self.wsl_gromacs_root.rstrip('/')}/bin"
-            setup_parts.append(f"export PATH={shlex.quote(bin_dir)}:$PATH")
+            setup_parts.append(f'export PATH={shlex.quote(bin_dir)}:"$PATH"')
 
         if work_dir:
             wsl_work_dir = self._convert_windows_path(work_dir)
@@ -170,6 +171,42 @@ class WslGromacsService:
         setup_parts.append(cmd_quoted)
         full_cmd = " && ".join(setup_parts)
         return ["wsl", "-d", self.wsl_distro, "--", "bash", "-c", full_cmd]
+
+    def _run_wsl_script(self, script: str, timeout: int = 30) -> Tuple[int, str, str]:
+        """通过 `bash -s` stdin 执行多行 WSL 脚本，避免引号展开与 Windows 括号语法错误。"""
+        full_cmd = ["wsl", "-d", self.wsl_distro, "--", "bash", "-s"]
+        startupinfo = None
+        if sys.platform.startswith("win"):
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+
+        process = subprocess.Popen(
+            full_cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            startupinfo=startupinfo,
+            shell=False,
+        )
+        try:
+            stdout, stderr = process.communicate(input=script, timeout=timeout)
+            return process.returncode, stdout, stderr
+        except subprocess.TimeoutExpired:
+            kill_process_tree(process)
+            try:
+                process.communicate(timeout=2)
+            except Exception:
+                pass
+            raise GromacsError(
+                f"WSL脚本执行超时 ({timeout}s)",
+                ErrorCategory.SUBPROCESS,
+                ErrorSeverity.HIGH,
+                recoverable=True,
+                suggestion="增加超时时间或简化任务",
+            )
 
     def _run_wsl_command(
         self,
@@ -206,8 +243,11 @@ class WslGromacsService:
             return process.returncode, stdout, stderr
 
         except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
+            kill_process_tree(process)
+            try:
+                process.communicate(timeout=2)
+            except Exception:
+                pass
             self._audit.log_wsl_command(str(cmd), -1, {"error": "timeout", "timeout": timeout})
             raise GromacsError(
                 f"WSL命令执行超时 ({timeout}s)",

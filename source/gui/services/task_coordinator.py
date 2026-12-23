@@ -7,8 +7,10 @@
 
 import glob
 import os
+import time
 from typing import List
 
+from PyQt5.QtCore import QTimer
 from PyQt5.QtWidgets import QMessageBox
 
 from gui.dialogs.error_diagnosis import ErrorDiagnosisDialog
@@ -21,6 +23,22 @@ class TaskCoordinator:
 
     def __init__(self, gui):
         self._gui = gui
+        self._task_started_at = 0.0
+        self._active_step_name = ""
+        self._heartbeat_timer = QTimer(gui)
+        self._heartbeat_timer.setInterval(1000)
+        self._heartbeat_timer.timeout.connect(self._update_heartbeat)
+
+    def _update_heartbeat(self) -> None:
+        gui = self._gui
+        if not gui.worker or not gui.worker.isRunning():
+            self._heartbeat_timer.stop()
+            return
+        elapsed = max(0, int(time.monotonic() - self._task_started_at))
+        stage = self._active_step_name or "运行中"
+        idx = getattr(gui.worker, "current_cmd_index", 0) + 1
+        total = max(1, len(getattr(gui.worker, "cmd_list", []) or []))
+        gui.statusBar().showMessage(f"[{stage}] 步骤 {idx}/{total} · 已运行 {elapsed}s")
 
     def global_pre_check(self, check_type: str = "run") -> bool:
         """全局前置预检：在关键操作前检查所有风险项。"""
@@ -92,8 +110,8 @@ class TaskCoordinator:
         gui = self._gui
         nt = gui.cfg_nt.value()
         extra = ["-nt", str(nt), "-pin", "on"]
-
-        if not is_em:
+        # 单 rank (-ntmpi 1) 下 -dlb yes 无效，仅在显式多 rank 时启用
+        if not is_em and hasattr(gui, "md_engine") and "mpi" in gui.md_engine.currentText().lower():
             extra += ["-dlb", "yes"]
 
         if gui.cfg_gpu.isChecked() and gui.cfg_gpu.isEnabled():
@@ -198,8 +216,12 @@ class TaskCoordinator:
                 mem_limit_gb=mem_limit_gb, stdin_input=stdin_input,
             )
             gui.worker.log_signal.connect(gui.add_log)
+            gui.worker.progress_signal.connect(gui.progress_bar.setValue)
             gui.worker.finished_signal.connect(gui.on_finished)
             gui.worker.step_finished_signal.connect(gui.on_step_finished)
+            self._task_started_at = time.monotonic()
+            self._active_step_name = step_name or "任务"
+            self._heartbeat_timer.start()
             gui._set_running_state(True)
             gui.worker.start()
         except Exception as e:
@@ -215,6 +237,7 @@ class TaskCoordinator:
 
     def on_finished(self, success: bool) -> None:
         gui = self._gui
+        self._heartbeat_timer.stop()
         gui.add_log(f"{'='*60}", "cmd")
         outcome = getattr(gui.worker, "outcome_status", "success" if success else "failed")
         if success and outcome == "success":

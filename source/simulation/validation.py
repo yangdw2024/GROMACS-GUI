@@ -24,6 +24,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from core.io_safety import read_text_file_safe
+
 
 @dataclass
 class ValidationIssue:
@@ -56,8 +58,7 @@ def validate_gro_structure(gro_path: str) -> ValidationResult:
         return res
 
     try:
-        with open(gro_path, "r", encoding="utf-8", errors="replace") as f:
-            lines = f.readlines()
+        lines = read_text_file_safe(gro_path).splitlines(keepends=True)
     except Exception as exc:
         res.add_issue("GRO_READ_ERROR", "BLOCKED", f"读取 GRO 文件失败: {exc}")
         res.summary = res.issues[0].message
@@ -145,8 +146,7 @@ def validate_md_log(log_path: str) -> ValidationResult:
         return res
 
     try:
-        with open(log_path, "r", encoding="utf-8", errors="replace") as f:
-            content = f.read()
+        content = read_text_file_safe(log_path)
     except Exception as exc:
         res.add_issue("LOG_READ_ERROR", "WARNING", f"读取日志失败: {exc}")
         res.summary = res.issues[0].message
@@ -161,8 +161,13 @@ def validate_md_log(log_path: str) -> ValidationResult:
             "请检查错误诊断日志定位初始结构冲突、拓扑参数缺失或硬件内存越界。"
         )
 
-    # 2. 非有限数值 (NaN / Inf) 检测（仅匹配独立数值 token，排除正常单词如 'than'/'info'）
-    if re.search(r"(?<![A-Za-z])[-+]?(?:nan|inf)(?![A-Za-z])", content, re.IGNORECASE):
+    # 2. 非有限数值 (NaN / Inf) 检测（仅匹配独立数值 token，排除单词如 'than'/'info' 及默认输入参数 epsilon-rf = inf）
+    nonfinite_re = re.compile(r"(?<![A-Za-z])[-+]?(?:nan|inf)(?![A-Za-z])", re.IGNORECASE)
+    benign_param_re = re.compile(r"^\s*epsilon[-_]rf\s*=\s*inf\s*$", re.IGNORECASE)
+    if any(
+        nonfinite_re.search(line) and not benign_param_re.match(line)
+        for line in content.splitlines()
+    ):
         res.add_issue(
             "LOG_NON_FINITE_VALUE",
             "BLOCKED",
@@ -504,13 +509,21 @@ def validate_mdp_parameters(mdp_text: str, stage: str = "auto") -> ValidationRes
                     f"控压弛豫时间 tau_p 非法: {params.get('tau-p')!r}",
                     "tau_p 必须大于 0 ps（建议 1.0–5.0 ps）。",
                 )
-            elif tau_p is not None and pcoupl == "parrinello-rahman" and tau_p < 0.5:
+            elif tau_p is not None and pcoupl == "parrinello-rahman" and tau_p <= 0.5:
                 res.add_issue(
                     "MDP_SMALL_TAU_P",
                     "WARNING",
-                    f"Parrinello-Rahman 控压器下 tau_p = {tau_p} ps 偏小，可能导致压振或高频同步开销",
-                    "通常建议 tau_p >= 1.0–2.0 ps。",
+                    f"Parrinello-Rahman 控压器下 tau_p = {tau_p} ps 偏小，可能导致压振或高频 GPU-CPU 同步开销（nstpcouple 过低）",
+                    "建议调至 tau_p = 2.0–5.0 ps，并将 nstcomm 设为 100 以释放 GPU 算力。",
                 )
+        nstcomm = _safe_float(params.get("nstcomm"))
+        if nstcomm is not None and 0 < nstcomm <= 10:
+            res.add_issue(
+                "MDP_FREQUENT_NSTCOMM",
+                "WARNING",
+                f"nstcomm = {int(nstcomm)} 过于频繁，会频繁打断 GPU 驻留步进并拉低 ns/day 吞吐",
+                "现代 GPU 生产模拟推荐 nstcomm = 100。",
+            )
 
     elif not is_em:
         res.add_issue(

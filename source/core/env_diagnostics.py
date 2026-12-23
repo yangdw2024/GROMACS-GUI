@@ -20,6 +20,8 @@ import subprocess
 import sys
 from typing import Any, Dict, List, Optional
 
+from .io_safety import decode_text_bytes
+
 
 @dataclass
 class GromacsEnvironment:
@@ -112,10 +114,7 @@ def list_wsl_distros() -> List[str]:
     if res.returncode != 0:
         return []
     raw = res.stdout or b""
-    if b"\x00" in raw:
-        text = raw.decode("utf-16-le", errors="ignore")
-    else:
-        text = raw.decode("utf-8", errors="ignore")
+    text = decode_text_bytes(raw)
     distros: List[str] = []
     for line in text.splitlines():
         cleaned = line.replace("\x00", "").replace("\ufeff", "").strip()
@@ -262,7 +261,7 @@ def _probe_wsl_environments() -> tuple:
         root_q = shlex.quote(f"{env_root.rstrip('/')}/bin")
         probe_cmd = (
             f"([ -f {script_q} ] && source {script_q} 2>/dev/null || true); "
-            f"export PATH={root_q}:$PATH; "
+            f'export PATH={root_q}:"$PATH"; '
             "command -v gmx || command -v gmx_mpi || true"
         )
         try:

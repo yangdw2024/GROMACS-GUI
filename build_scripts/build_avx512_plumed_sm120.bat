@@ -1,48 +1,45 @@
 @echo off
 setlocal enabledelayedexpansion
 
-echo ============================================
-echo Build GROMACS 2026.3 AVX-512 + CUDA + PLUMED + sm_120
-echo ============================================
-echo.
+for %%I in ("%~dp0..") do set "REPO_ROOT=%%~fI"
+if not defined GMX_ROOT_DIR set "GMX_ROOT_DIR=%REPO_ROOT%\gromacs"
+if not defined GMX_SOURCE set "GMX_SOURCE=%GMX_ROOT_DIR%\gromacs-2026.3"
+if not defined GMX_BUILD set "GMX_BUILD=%GMX_ROOT_DIR%\build-2026.3-AVX512-CUDA-PLUMED-sm120"
+if not defined GMX_INSTALL set "GMX_INSTALL=%GMX_ROOT_DIR%\gromacs-2026.3-AVX512-CUDA-PLUMED-sm120"
+if not defined GMX_CUDA_ARCH set "GMX_CUDA_ARCH=89;90;120"
+if not defined CMAKE_EXE set "CMAKE_EXE=cmake"
+if not defined NINJA_EXE set "NINJA_EXE=ninja"
 
-set "GMX_SOURCE=D:\YDW\Trae_Gromacs\gromacs\gromacs-2026.3"
-set "GMX_BUILD=D:\YDW\Trae_Gromacs\gromacs\build-2026.3-AVX512-CUDA-PLUMED-sm120"
-set "GMX_INSTALL=D:\YDW\Trae_Gromacs\gromacs\gromacs-2026.3-AVX512-CUDA-PLUMED-sm120"
+if not defined VS_VCVARS (
+    echo [ERROR] Please set VS_VCVARS to the path of vcvars64.bat before running this script.
+    exit /b 1
+)
+if not defined CUDA_PATH (
+    echo [ERROR] Please set CUDA_PATH to your installed CUDA Toolkit directory.
+    exit /b 1
+)
 
-echo Source: %GMX_SOURCE%
-echo Build: %GMX_BUILD%
-echo Install: %GMX_INSTALL%
-echo.
+echo [1/5] Setting Visual Studio environment...
+call "%VS_VCVARS%"
+if errorlevel 1 exit /b %errorlevel%
+
+echo [2/5] Setting CUDA environment...
+set "PATH=%REPO_ROOT%\miniconda3\Library\bin;%CUDA_PATH%\bin;%PATH%"
+set "LIB=%REPO_ROOT%;%CUDA_PATH%\lib\x64;%LIB%"
+set "INCLUDE=%CUDA_PATH%\include;%INCLUDE%"
 
 if exist "%GMX_BUILD%" rmdir /s /q "%GMX_BUILD%"
 mkdir "%GMX_BUILD%"
 cd /d "%GMX_BUILD%"
 
-echo ============================================
-echo Setting Visual Studio environment...
-echo ============================================
-call "D:\Microsoft Visual Studio\VC\Auxiliary\Build\vcvars64.bat"
-
-echo ============================================
-echo Setting CUDA environment...
-echo ============================================
-set CUDA_PATH=D:\NVIDIA_CUDA_Toolkit
-set "PATH=D:\YDW\Trae_Gromacs\miniconda3\Library\bin;D:\NVIDIA_CUDA_Toolkit\bin;%PATH%"
-set "LIB=D:\YDW\Trae_Gromacs;D:\NVIDIA_CUDA_Toolkit\lib\x64;%LIB%"
-set "INCLUDE=D:\NVIDIA_CUDA_Toolkit\include;%INCLUDE%"
-
-echo ============================================
-echo CMake Configuration
-echo ============================================
-
-"D:\YDW\Trae_Gromacs\miniconda3\Library\bin\cmake.exe" ^
+echo [3/5] CMake Configuration...
+"%CMAKE_EXE%" ^
   "%GMX_SOURCE%" ^
   -G "Ninja" ^
   -DCMAKE_BUILD_TYPE=Release ^
   -DGMX_SIMD=AVX_512 ^
   -DGMX_GPU=CUDA ^
-  -DCMAKE_CUDA_ARCHITECTURES="89;90;120" ^
+  -DCMAKE_CUDA_ARCHITECTURES="%GMX_CUDA_ARCH%" ^
   -DGMX_FFT_LIBRARY=fftpack ^
   -DGMX_BUILD_SHARED_LIBS=OFF ^
   -DGMX_MPI=OFF ^
@@ -52,61 +49,28 @@ echo ============================================
   -DCMAKE_C_FLAGS_RELEASE="/arch:AVX512" ^
   -DCMAKE_CXX_FLAGS_RELEASE="/arch:AVX512" ^
   -DCMAKE_INSTALL_PREFIX="%GMX_INSTALL%"
+if errorlevel 1 exit /b %errorlevel%
 
-if %errorlevel% neq 0 (
-    echo CMake failed
-    pause
-    exit /b %errorlevel%
+echo [4/5] Building and installing...
+"%NINJA_EXE%" -j 8
+if errorlevel 1 exit /b %errorlevel%
+"%NINJA_EXE%" install
+if errorlevel 1 exit /b %errorlevel%
+
+echo [5/5] Copying runtime DLLs...
+if exist "%CUDA_PATH%\bin\x64" (
+    xcopy /Y "%CUDA_PATH%\bin\x64\*.dll" "%GMX_INSTALL%\bin\"
+) else (
+    xcopy /Y "%CUDA_PATH%\bin\*.dll" "%GMX_INSTALL%\bin\"
 )
 
-echo ============================================
-echo Building...
-echo ============================================
-
-"D:\YDW\Trae_Gromacs\miniconda3\Library\bin\ninja.exe" -j 8
-
-if %errorlevel% neq 0 (
-    echo Build failed
-    pause
-    exit /b %errorlevel%
+if defined PLUMED_DLL_DIR (
+    if exist "%PLUMED_DLL_DIR%" (
+        xcopy /Y "%PLUMED_DLL_DIR%\*.dll" "%GMX_INSTALL%\bin\"
+    )
+) else (
+    echo [NOTE] PLUMED_DLL_DIR not set; copy libplumedKernel.dll and dependencies into %GMX_INSTALL%\bin\ if dynamically linked.
 )
 
-echo ============================================
-echo Installing...
-echo ============================================
-
-"D:\YDW\Trae_Gromacs\miniconda3\Library\bin\ninja.exe" install
-
-if %errorlevel% neq 0 (
-    echo Install failed
-    pause
-    exit /b %errorlevel%
-)
-
-echo ============================================
-echo Copy CUDA DLLs
-echo ============================================
-
-xcopy /Y "D:\NVIDIA_CUDA_Toolkit\bin\x64\*.dll" "%GMX_INSTALL%\bin\"
-
-echo ============================================
-echo Copy PLUMED dependencies
-echo ============================================
-
-copy /Y "D:\YDW\Trae_Gromacs\gromacs\gromacs-2026.1-plumed-CUDA\bin\dl.dll" "%GMX_INSTALL%\bin\"
-copy /Y "D:\YDW\Trae_Gromacs\archives\libplumed\libplumedKernel.dll\libplumedKernel.dll" "%GMX_INSTALL%\bin\"
-copy /Y "D:\YDW\Trae_Gromacs\archives\libplumed\libplumedKernel.dll\libdl.dll" "%GMX_INSTALL%\bin\"
-copy /Y "D:\YDW\Trae_Gromacs\archives\libplumed\libplumedKernel.dll\libfftw3-3.dll" "%GMX_INSTALL%\bin\"
-copy /Y "D:\YDW\Trae_Gromacs\archives\libplumed\libplumedKernel.dll\libgcc_s_seh-1.dll" "%GMX_INSTALL%\bin\"
-copy /Y "D:\YDW\Trae_Gromacs\archives\libplumed\libplumedKernel.dll\libstdc++-6.dll" "%GMX_INSTALL%\bin\"
-copy /Y "D:\YDW\Trae_Gromacs\archives\libplumed\libplumedKernel.dll\libwinpthread-1.dll" "%GMX_INSTALL%\bin\"
-copy /Y "D:\YDW\Trae_Gromacs\archives\libplumed\libplumedKernel.dll\zlib1.dll" "%GMX_INSTALL%\bin\"
-copy /Y "D:\YDW\Trae_Gromacs\gromacs\gromacs-2026.1-plumed-CUDA\bin\fftw3f.dll" "%GMX_INSTALL%\bin\"
-
-echo ============================================
-echo Done!
-echo ============================================
-echo Install dir: %GMX_INSTALL%
-echo.
+echo Done: %GMX_INSTALL%
 "%GMX_INSTALL%\bin\gmx.exe" --version
-pause

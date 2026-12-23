@@ -12,8 +12,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         python-version: ["3.11", "3.12"]
+        exclude:
+          - os: macos-latest
+            python-version: "3.11"
 
     steps:
       - name: Checkout
@@ -40,4 +43,8 @@ jobs:
 
       - name: Syntax check all source modules
         run: |
-          python -c "import py_compile, pathlib; [py_compile.compile(str(p), doraise=True) for p in pathlib.Path('source').rglob('*.py')]; print('all source modules compile OK')"
+          python -c "import py_compile, pathlib; [py_compile.compile(str(p), doraise=True) for p in pathlib.Path('source').rglob('*.py') if 'dist' not in p.parts]; print('all source modules compile OK')"
+
+      - name: Validate npm launcher syntax
+        if: runner.os == 'Linux'
+        run: node --check npm/bin/gromacs-gui.js

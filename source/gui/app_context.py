@@ -50,7 +50,7 @@ def get_version_config():
                     return json.load(f)
             except Exception:
                 pass
-    return {"product_name": "GROMACS-GUI", "display_name": "GROMACS 动力学模拟与分析集成工具", "version_string": "4.4.0", "full_version": "v4.4.0"}
+    return {"product_name": "GROMACS-GUI", "display_name": "GROMACS 动力学模拟与分析集成工具", "version_string": "4.5.0", "full_version": "v4.5.0"}
 
 VERSION_CONFIG = get_version_config()
 
@@ -155,18 +155,20 @@ def detect_cpu_cores():
 
 
 def detect_total_memory_gb():
-    """检测系统总内存 (GB)"""
+    """跨平台检测系统总内存 (GB)：优先 psutil，其次 /proc/meminfo。"""
     try:
-        if platform.system() == "Windows":
-            result = subprocess.run(
-                ["wmic", "computersystem", "get", "totalphysicalmemory"],
-                capture_output=True, text=True, timeout=10
-            )
-            lines = result.stdout.strip().split("\n")
-            for line in lines[1:]:
-                line = line.strip()
-                if line.isdigit():
-                    return round(int(line) / (1024 ** 3), 1)
+        import psutil  # type: ignore
+
+        return round(psutil.virtual_memory().total / (1024 ** 3), 1)
+    except Exception:
+        pass
+    try:
+        if os.path.isfile("/proc/meminfo"):
+            with open("/proc/meminfo", "r", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    if line.startswith("MemTotal:"):
+                        kb = int(line.split()[1])
+                        return round(kb / (1024 ** 2), 1)
     except Exception:
         pass
     return 8.0
@@ -215,20 +217,7 @@ def detect_cpu_info():
             cpu_info["avx"] = 'avx' in flags
             cpu_info["sse4_2"] = 'sse4_2' in flags
         except ImportError:
-            cpu_name_lower = cpu_info["name"].lower()
-            if "ryzen" in cpu_name_lower and ("9000" in cpu_name_lower or "9700x" in cpu_name_lower or "zen 5" in cpu_name_lower):
-                cpu_info["avx512"] = True
-                cpu_info["avx2"] = True
-                cpu_info["avx"] = True
-                cpu_info["simd_support"] = ['avx', 'avx2', 'avx512f', 'avx512cd', 'avx512vl', 'avx512dq', 'avx512bw']
-            elif "ryzen" in cpu_name_lower or "epyc" in cpu_name_lower:
-                cpu_info["avx2"] = True
-                cpu_info["avx"] = True
-                cpu_info["simd_support"] = ['avx', 'avx2']
-            elif "i3" in cpu_name_lower or "i5" in cpu_name_lower or "i7" in cpu_name_lower or "i9" in cpu_name_lower:
-                cpu_info["avx2"] = True
-                cpu_info["avx"] = True
-                cpu_info["simd_support"] = ['avx', 'avx2']
+            pass
     except Exception:
         pass
     

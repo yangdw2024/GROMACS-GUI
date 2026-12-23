@@ -22,6 +22,7 @@ Part 5: 结果分析与可视化独立页面组件
 
 import os
 import glob
+import shlex
 import subprocess
 from typing import Optional, Callable
 
@@ -32,6 +33,7 @@ from PyQt5.QtWidgets import (
     QTableWidget, QTableWidgetItem, QFileDialog, QMessageBox, QCheckBox
 )
 
+from core.io_safety import resolve_within_dir
 from simulation.analysis import build_analysis_command
 from simulation.scientific_plotting import (
     list_scientific_palettes,
@@ -419,7 +421,6 @@ class AnalysisTab(QWidget):
         self.ndx_gen_table.horizontalHeader().setStretchLastSection(True)
         self.ndx_gen_table.setSelectionBehavior(QTableWidget.SelectRows)
         self.ndx_gen_table.setMinimumHeight(120)
-        self.ndx_gen_table.setMaximumHeight(150)
         self.ndx_gen_table.setRowCount(2)
         self.ndx_gen_table.setItem(0, 0, QTableWidgetItem("s1_BDT"))
         self.ndx_gen_table.setItem(0, 1, QTableWidgetItem("1-22,24-27,30-31,34-37,39-42,45-46,50-51,81-89,91-92,94-121"))
@@ -752,8 +753,7 @@ class AnalysisTab(QWidget):
         self.batch_table.setColumnCount(3)
         self.batch_table.setHorizontalHeaderLabels(["工作目录", "TPR文件", "轨迹文件"])
         self.batch_table.horizontalHeader().setStretchLastSection(True)
-        self.batch_table.setMinimumHeight(100)
-        self.batch_table.setMaximumHeight(120)
+        self.batch_table.setMinimumHeight(120)
         batch_grid.addWidget(self.batch_table, 0, 1, 1, 3)
 
         batch_btn_layout = QHBoxLayout()
@@ -934,6 +934,8 @@ class AnalysisTab(QWidget):
         }
         selected_analyses = analysis_flows.get(flow_key, ["rms", "rmsf"])
 
+        batch_cmds = []
+        skipped_systems = 0
         for i in range(row_count):
             wd_item = self.batch_table.item(i, 0)
             tpr_item = self.batch_table.item(i, 1)
@@ -944,23 +946,45 @@ class AnalysisTab(QWidget):
             wd = wd_item.text().strip()
             tpr = tpr_item.text().strip()
             xtc = xtc_item.text().strip()
+            if not wd or not os.path.isdir(wd):
+                skipped_systems += 1
+                self.log_requested.emit(f"[跳过] 目录不存在: {wd}", "warning")
+                continue
 
-            self.log_requested.emit(f"[{i+1}/{row_count}] 处理体系: {os.path.basename(wd)}", "info")
-
-            old_tpr = self.ana_input_tpr.text()
-            old_xtc = self.ana_input_xtc.text()
-
-            self.ana_input_tpr.setText(tpr)
-            self.ana_input_xtc.setText(xtc)
-
+            self.log_requested.emit(f"[{i+1}/{row_count}] 加入队列: {os.path.basename(wd)}", "info")
+            files = {
+                "wd": wd,
+                "xtc": xtc,
+                "tpr": tpr,
+                "gro": self.ana_input_gro.text().strip() or "md.gro",
+                "edr": self.ana_input_edr.text().strip() or "md.edr",
+                "ndx": self.ana_index.text().strip() or "index.ndx",
+            }
+            opts = {
+                "b": self.ana_b.value(),
+                "e": self.ana_e.value(),
+                "dt": self.ana_dt.value(),
+            }
+            gmx = self._get_gmx_path()
             for analysis in selected_analyses:
-                self.log_requested.emit(f"  → {analysis}", "info")
-                self.run_analysis(analysis, custom_wd=wd)
+                res = build_analysis_command(analysis, gmx, files, opts)
+                if res is not None:
+                    cmd, _step_name, _stdin_in = res
+                    # 保证批处理产物各自写入对应体系目录
+                    batch_cmds.append(cmd)
 
-            self.ana_input_tpr.setText(old_tpr)
-            self.ana_input_xtc.setText(old_xtc)
-
-        self.log_requested.emit("批量处理完成！", "success")
+        if not batch_cmds:
+            self.log_requested.emit("批量处理队列为空（未生成有效命令）", "warning")
+            return
+        if row_count > 1:
+            self.log_requested.emit(
+                "提示：为避免异步并发丢任务，批量分析已合并为单一串行命令队列执行；如需多体系独立工作目录，请按体系依次运行。",
+                "warning",
+            )
+        target_wd = self.batch_table.item(0, 0).text().strip() or self._get_work_dir()
+        self.run_requested.emit(batch_cmds, target_wd, f"批量分析 ({len(batch_cmds)} 条命令)", None)
+        if skipped_systems:
+            self.log_requested.emit(f"已跳过 {skipped_systems} 个无效体系目录", "warning")
 
     def run_energy_decomposition(self):
         wd = self._get_work_dir()
@@ -979,17 +1003,29 @@ class AnalysisTab(QWidget):
             return
 
         cmd = [gmx, "energy", "-f", edr, "-o", output]
+        if extra_range:
+            cmd.extend(shlex.split(extra_range))
         if terms:
             term_list = [t.strip() for t in terms.split() if t.strip()]
-            term_str = " ".join(term_list)
-            cmd_str = f"echo '{term_str} 0' | {' '.join(cmd)}"
-            if extra_range:
-                cmd_str += " " + extra_range
-            self.log_requested.emit(f"提取能量项: {term_str}", "info")
+            stdin_text = "\n".join(term_list + ["0"]) + "\n"
+            self.log_requested.emit(f"提取能量项: {' '.join(term_list)}", "info")
             try:
+                resolve_within_dir(wd, output)
+                startupinfo = None
+                if os.name == "nt":
+                    startupinfo = subprocess.STARTUPINFO()
+                    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
                 result = subprocess.run(
-                    cmd_str, shell=True, cwd=wd,
-                    capture_output=True, text=True, timeout=300
+                    cmd,
+                    input=stdin_text,
+                    shell=False,
+                    cwd=wd,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=300,
+                    startupinfo=startupinfo,
                 )
                 if result.returncode == 0:
                     self.log_requested.emit(f"能量分析完成: {output}", "success")
@@ -1087,7 +1123,11 @@ class AnalysisTab(QWidget):
                 all_atoms.extend([x + shift for x in base_atoms])
             groups[name] = all_atoms
 
-        output_path = os.path.join(wd, output_file)
+        try:
+            output_path = str(resolve_within_dir(wd, output_file))
+        except ValueError as exc:
+            self.log_requested.emit(f"输出路径非法: {exc}", "error")
+            return
         try:
             with open(output_path, 'w', encoding='utf-8') as f:
                 for name, atoms in groups.items():
@@ -1140,7 +1180,11 @@ class AnalysisTab(QWidget):
         e = self.rdf_frag_e.value()
         outdir = self.rdf_frag_outdir.text().strip() or "fragment_RDF"
 
-        outdir_path = os.path.join(wd, outdir)
+        try:
+            outdir_path = str(resolve_within_dir(wd, outdir))
+        except ValueError as exc:
+            self.log_requested.emit(f"输出目录非法: {exc}", "error")
+            return
         os.makedirs(outdir_path, exist_ok=True)
 
         commands = []
@@ -1168,11 +1212,9 @@ class AnalysisTab(QWidget):
                 commands.append((cmd, step_name))
 
         total = len(commands)
-        self.log_requested.emit(f"开始批量计算片段RDF: 共 {total} 组 ({len(ref_groups)} ref x {len(sel_groups)} sel)", "info")
-
-        for i, (cmd, step_name) in enumerate(commands, 1):
-            self.log_requested.emit(f"[{i}/{total}] {step_name}", "info")
-            self.run_requested.emit([cmd], wd, step_name, None)
+        self.log_requested.emit(f"开始批量计算片段RDF（串行队列）: 共 {total} 组 ({len(ref_groups)} ref x {len(sel_groups)} sel)", "info")
+        cmd_queue = [cmd for cmd, _step_name in commands]
+        self.run_requested.emit(cmd_queue, wd, f"批量片段RDF ({total} 组)", None)
 
     def run_pairdist_analysis(self):
         wd = self._get_work_dir()
@@ -1247,8 +1289,8 @@ class AnalysisTab(QWidget):
         export_vector = self.plot_vector_cb.isChecked()
 
         try:
-            xvg_abs = os.path.join(wd, xvg_file)
-            output_path = os.path.join(wd, output)
+            xvg_abs = str(resolve_within_dir(wd, xvg_file))
+            output_path = str(resolve_within_dir(wd, output))
             saved_paths = render_publication_xvg_figure(
                 xvg_path=xvg_abs,
                 output_path=output_path,

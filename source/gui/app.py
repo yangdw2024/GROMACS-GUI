@@ -96,7 +96,8 @@ Copyright (c) 2024-2026 YangDewu (阳德武, yangdw2024)
 
     dialog = QDialog()
     dialog.setWindowTitle(f"GROMACS GUI {VERSION_CONFIG['version_string']} - 开源许可与使用声明")
-    dialog.setFixedSize(600, 500)
+    dialog.resize(620, 520)
+    dialog.setMinimumSize(460, 360)
     layout = QVBoxLayout(dialog)
 
     text_edit = QTextEdit()

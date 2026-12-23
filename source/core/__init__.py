@@ -24,6 +24,17 @@ from .env_diagnostics import (
     probe_gromacs_environments,
     format_environment_diagnostic_report,
 )
+from .io_safety import (
+    decode_text_bytes,
+    read_text_file_safe,
+    calc_file_sha256,
+    resolve_within_dir,
+    safe_extract_zip,
+    validate_gmx_executable_path,
+    validate_update_url,
+    sanitize_filename,
+    kill_process_tree,
+)
 
 __all__ = [
     "ConfigManager",
@@ -64,4 +75,13 @@ __all__ = [
     "list_wsl_distros",
     "probe_gromacs_environments",
     "format_environment_diagnostic_report",
+    "decode_text_bytes",
+    "read_text_file_safe",
+    "calc_file_sha256",
+    "resolve_within_dir",
+    "safe_extract_zip",
+    "validate_gmx_executable_path",
+    "validate_update_url",
+    "sanitize_filename",
+    "kill_process_tree",
 ]

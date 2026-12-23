@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-v4.4.0-blue)
+![Version](https://img.shields.io/badge/version-v4.5.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-green)
 ![PyQt5](https://img.shields.io/badge/PyQt5-5.15+-orange)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20WSL2-lightgrey)
@@ -23,9 +23,9 @@
 > **科研严谨性声明**：图形界面用于降低命令行操作摩擦并强制执行参数防错与审计留痕，**并非“零门槛盲跑”**。研究者仍需根据具体分子体系自行核查力场参数、系综选择、截断策略与平衡判据，确保模拟物理结论严谨可靠。
 
 <div align="center">
-  <img src="docs/images/ui_workbench_en.png" alt="GROMACS-GUI v4.4.0 现代化深色工作台" width="32%" />
-  <img src="docs/images/ui_analysis_light.png" alt="GROMACS-GUI v4.4.0 结果分析界面 (浅色主题)" width="32%" />
-  <img src="docs/images/ui_theme_ivory.png" alt="GROMACS-GUI v4.4.0 象牙论文纸主题 (Arial + 微软雅黑)" width="32%" />
+  <img src="docs/images/ui_workbench_en.png" alt="GROMACS-GUI v4.5.0 现代化深色工作台" width="32%" />
+  <img src="docs/images/ui_analysis_light.png" alt="GROMACS-GUI v4.5.0 结果分析界面 (浅色主题)" width="32%" />
+  <img src="docs/images/ui_theme_ivory.png" alt="GROMACS-GUI v4.5.0 象牙论文纸主题 (Arial + 微软雅黑)" width="32%" />
 </div>
 
 <div align="center">
@@ -80,7 +80,7 @@ QT_QPA_PLATFORM=offscreen python -m pytest tests/unit -v
 pip install -e ".[build]"
 python build_scripts/build_windows_portable.py --smoke-test
 ```
-将在 `release/` 目录生成 `GROMACS-GUI-v4.4.0-win64-portable.zip` 与 `SHA256SUMS.txt`（不含任何第三方 GROMACS 二进制文件；只读安装目录下自动回退至 `%LOCALAPPDATA%\GROMACS-GUI`）。
+将在 `release/` 目录生成 `GROMACS-GUI-v4.5.0-win64-portable.zip` 与 `SHA256SUMS.txt`（不含任何第三方 GROMACS 二进制文件；只读安装目录下自动回退至 `%LOCALAPPDATA%\GROMACS-GUI`）。
 
 ---
 

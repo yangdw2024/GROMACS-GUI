@@ -1,27 +1,44 @@
 @echo off
-setlocal
+setlocal enabledelayedexpansion
+
+for %%I in ("%~dp0..") do set "REPO_ROOT=%%~fI"
+if not defined GMX_ROOT_DIR set "GMX_ROOT_DIR=%REPO_ROOT%\gromacs"
+if not defined GMX_SOURCE set "GMX_SOURCE=%GMX_ROOT_DIR%\gromacs-2026.3"
+if not defined GMX_BUILD set "GMX_BUILD=%GMX_ROOT_DIR%\build-2026.3-AVX512-CUDA-sm120-final2"
+if not defined GMX_INSTALL set "GMX_INSTALL=%GMX_ROOT_DIR%\gromacs-2026.3-AVX512-CUDA-sm120-final2"
+if not defined GMX_CUDA_ARCH set "GMX_CUDA_ARCH=89;90;120"
+if not defined CMAKE_EXE set "CMAKE_EXE=cmake"
+if not defined NINJA_EXE set "NINJA_EXE=ninja"
+
+if not defined VS_VCVARS (
+    echo [ERROR] Please set VS_VCVARS to the path of vcvars64.bat before running this script.
+    exit /b 1
+)
+if not defined CUDA_PATH (
+    echo [ERROR] Please set CUDA_PATH to your installed CUDA Toolkit directory.
+    exit /b 1
+)
 
 echo [1/5] Setting up Visual Studio environment...
-call "D:\Microsoft Visual Studio\VC\Auxiliary\Build\vcvars64.bat"
+call "%VS_VCVARS%"
+if errorlevel 1 exit /b %errorlevel%
 
 echo [2/5] Setting up CUDA environment...
-set CUDA_PATH=D:\NVIDIA_CUDA_Toolkit
-set PATH=D:\YDW\Trae_Gromacs\miniconda3\Library\bin;D:\NVIDIA_CUDA_Toolkit\bin;%PATH%
+set "PATH=%REPO_ROOT%\miniconda3\Library\bin;%CUDA_PATH%\bin;%PATH%"
 
 echo [3/5] Setting up build directory...
-cd /d "D:\YDW\Trae_Gromacs\gromacs"
-if exist "build-2026.3-AVX512-CUDA-sm120-final2" rmdir /s /q "build-2026.3-AVX512-CUDA-sm120-final2"
-mkdir build-2026.3-AVX512-CUDA-sm120-final2
-cd build-2026.3-AVX512-CUDA-sm120-final2
+if exist "%GMX_BUILD%" rmdir /s /q "%GMX_BUILD%"
+mkdir "%GMX_BUILD%"
+cd /d "%GMX_BUILD%"
 
 echo [4/5] Running CMake configuration with Ninja...
-"D:\YDW\Trae_Gromacs\miniconda3\Library\bin\cmake.exe" ^
-  "D:\YDW\Trae_Gromacs\gromacs\gromacs-2026.3" ^
+"%CMAKE_EXE%" ^
+  "%GMX_SOURCE%" ^
   -G "Ninja" ^
   -DCMAKE_BUILD_TYPE=Release ^
   -DGMX_SIMD=AVX_512 ^
   -DGMX_GPU=CUDA ^
-  -DCMAKE_CUDA_ARCHITECTURES="89;90;120" ^
+  -DCMAKE_CUDA_ARCHITECTURES="%GMX_CUDA_ARCH%" ^
   -DGMX_FFT_LIBRARY=fftpack ^
   -DGMX_BUILD_SHARED_LIBS=OFF ^
   -DGMX_MPI=OFF ^
@@ -30,33 +47,20 @@ echo [4/5] Running CMake configuration with Ninja...
   -DGMX_USE_PLUMED=OFF ^
   -DCMAKE_C_FLAGS_RELEASE="/arch:AVX512" ^
   -DCMAKE_CXX_FLAGS_RELEASE="/arch:AVX512" ^
-  -DCMAKE_INSTALL_PREFIX="D:/YDW/Trae_Gromacs/gromacs/gromacs-2026.3-AVX512-CUDA-sm120-final2"
-
-echo.
-echo CMake configuration complete. Exit code: %ERRORLEVEL%
-if %errorlevel% neq 0 (
-    pause
-    exit /b %errorlevel%
-)
+  -DCMAKE_INSTALL_PREFIX="%GMX_INSTALL%"
+if errorlevel 1 exit /b %errorlevel%
 
 echo [5/5] Building and installing...
-"D:\YDW\Trae_Gromacs\miniconda3\Library\bin\ninja.exe" -j 8
-if %errorlevel% neq 0 (
-    echo Build failed
-    pause
-    exit /b %errorlevel%
+"%NINJA_EXE%" -j 8
+if errorlevel 1 exit /b %errorlevel%
+"%NINJA_EXE%" install
+if errorlevel 1 exit /b %errorlevel%
+
+if exist "%CUDA_PATH%\bin\x64" (
+    xcopy /Y "%CUDA_PATH%\bin\x64\*.dll" "%GMX_INSTALL%\bin\"
+) else (
+    xcopy /Y "%CUDA_PATH%\bin\*.dll" "%GMX_INSTALL%\bin\"
 )
 
-"D:\YDW\Trae_Gromacs\miniconda3\Library\bin\ninja.exe" install
-if %errorlevel% neq 0 (
-    echo Install failed
-    pause
-    exit /b %errorlevel%
-)
-
-xcopy /Y "D:\NVIDIA_CUDA_Toolkit\bin\x64\*.dll" "D:\YDW\Trae_Gromacs\gromacs\gromacs-2026.3-AVX512-CUDA-sm120-final2\bin\"
-
-echo.
-echo Build complete!
-"D:\YDW\Trae_Gromacs\gromacs\gromacs-2026.3-AVX512-CUDA-sm120-final2\bin\gmx.exe" --version
-pause
+echo Build complete: %GMX_INSTALL%
+"%GMX_INSTALL%\bin\gmx.exe" --version

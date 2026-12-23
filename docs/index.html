@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>GROMACS-GUI · Molecular Dynamics (v4.4.0)</title>
+  <title>GROMACS-GUI · Molecular Dynamics (v4.5.0)</title>
   <meta name="description" content="Reproducible PyQt5 workbench for GROMACS &amp; OPV molecular dynamics: solvent-evaporation annealing, PLUMED, MM/PBSA, and pre-run MDP validation." />
   <style>
     :root {
@@ -42,7 +42,9 @@
         linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
       background-size: 32px 32px;
       line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
+      -webkit-font-smoothing: auto;
+      -moz-osx-font-smoothing: auto;
+      text-rendering: auto;
     }
     a { color: inherit; text-decoration: none; }
     .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
@@ -272,7 +274,7 @@
   </footer>
 
   <script>
-    const DATA = {"name": "GROMACS-GUI", "ver": "v4.4.0", "lic": "MIT", "cat": "Molecular Dynamics", "en_sub": "Reproducible PyQt5 workbench for GROMACS & OPV molecular dynamics: solvent-evaporation annealing, PLUMED, MM/PBSA, and pre-run MDP validation.", "zh_sub": "可复现的 PyQt5 GROMACS 与 OPV 分子动力学工作台：支持溶剂蒸发退火、PLUMED、MM/PBSA 与运行前 MDP 参数预检。", "modules": [{"id": "clone", "label": "Workbench Source", "checked": true, "win": "git clone https://github.com/yangdw2024/GROMACS-GUI.git; cd GROMACS-GUI", "unix": "git clone https://github.com/yangdw2024/GROMACS-GUI.git && cd GROMACS-GUI", "verify": "python -m pytest tests/unit -v"}, {"id": "deps", "label": "PyQt5 & Analysis Deps", "checked": true, "win": "pip install PyQt5 psutil numpy pyunpack", "unix": "pip install PyQt5 psutil numpy pyunpack", "verify": "python source/main.py --help"}], "caps": [["OPV Solvent-Evaporation Annealing", "Automated multi-stage blend film morphology simulation"], ["Pre-Run MDP & Force-Field Guard", "Catches high-frequency GPU sync traps & parameter typos early"], ["PLUMED & MM/PBSA Integration", "Free-energy & binding workflows with automated script builders"], ["Multi-Version Binary Whitelist", "Clean discovery of local CUDA/AVX512/PLUMED gmx builds"]], "pipeline": ["GRO / TOP / MDP Setup", "Pre-Run Validation & CUDA Run", "Nanoscale Morphology & RDF/RMSD"], "media": [{"label": "resources/app_icon.png", "url": "https://raw.githubusercontent.com/yangdw2024/GROMACS-GUI/master/resources/app_icon.png"}, {"label": "docs/images/ui_analysis_light.png", "url": "https://raw.githubusercontent.com/yangdw2024/GROMACS-GUI/master/docs/images/ui_analysis_light.png"}, {"label": "docs/images/ui_theme_ivory.png", "url": "https://raw.githubusercontent.com/yangdw2024/GROMACS-GUI/master/docs/images/ui_theme_ivory.png"}, {"label": "docs/images/ui_workbench_en.png", "url": "https://raw.githubusercontent.com/yangdw2024/GROMACS-GUI/master/docs/images/ui_workbench_en.png"}], "topics": ["bioinformatics", "computational-chemistry", "gromacs", "gui", "molecular-dynamics", "molecular-simulation", "opv", "pyqt5", "python", "simulation"], "doi": "10.5281/zenodo.24931958", "repoUrl": "https://github.com/yangdw2024/GROMACS-GUI"};
+    const DATA = {"name": "GROMACS-GUI", "ver": "v4.5.0", "lic": "MIT", "cat": "Molecular Dynamics", "en_sub": "Reproducible PyQt5 workbench for GROMACS & OPV molecular dynamics: solvent-evaporation annealing, PLUMED, MM/PBSA, and pre-run MDP validation.", "zh_sub": "可复现的 PyQt5 GROMACS 与 OPV 分子动力学工作台：支持溶剂蒸发退火、PLUMED、MM/PBSA 与运行前 MDP 参数预检。", "modules": [{"id": "clone", "label": "Workbench Source", "checked": true, "win": "git clone https://github.com/yangdw2024/GROMACS-GUI.git; cd GROMACS-GUI", "unix": "git clone https://github.com/yangdw2024/GROMACS-GUI.git && cd GROMACS-GUI", "verify": "python -m pytest tests/unit -v"}, {"id": "deps", "label": "PyQt5 & Analysis Deps", "checked": true, "win": "pip install PyQt5 psutil numpy pyunpack", "unix": "pip install PyQt5 psutil numpy pyunpack", "verify": "python source/main.py --help"}], "caps": [["OPV Solvent-Evaporation Annealing", "Automated multi-stage blend film morphology simulation"], ["Pre-Run MDP & Force-Field Guard", "Catches high-frequency GPU sync traps & parameter typos early"], ["PLUMED & MM/PBSA Integration", "Free-energy & binding workflows with automated script builders"], ["Multi-Version Binary Whitelist", "Clean discovery of local CUDA/AVX512/PLUMED gmx builds"]], "pipeline": ["GRO / TOP / MDP Setup", "Pre-Run Validation & CUDA Run", "Nanoscale Morphology & RDF/RMSD"], "media": [{"label": "resources/app_icon.png", "url": "https://raw.githubusercontent.com/yangdw2024/GROMACS-GUI/master/resources/app_icon.png"}, {"label": "docs/images/ui_analysis_light.png", "url": "https://raw.githubusercontent.com/yangdw2024/GROMACS-GUI/master/docs/images/ui_analysis_light.png"}, {"label": "docs/images/ui_theme_ivory.png", "url": "https://raw.githubusercontent.com/yangdw2024/GROMACS-GUI/master/docs/images/ui_theme_ivory.png"}, {"label": "docs/images/ui_workbench_en.png", "url": "https://raw.githubusercontent.com/yangdw2024/GROMACS-GUI/master/docs/images/ui_workbench_en.png"}], "topics": ["bioinformatics", "computational-chemistry", "gromacs", "gui", "molecular-dynamics", "molecular-simulation", "opv", "pyqt5", "python", "simulation"], "doi": "10.5281/zenodo.24931958", "repoUrl": "https://github.com/yangdw2024/GROMACS-GUI"};
     const I18N = {
       en: {
         nav_install: "Install", nav_caps: "Capabilities", nav_arch: "Workflow", nav_hub: "All 28 Sites ↗",

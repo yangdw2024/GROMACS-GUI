@@ -8,10 +8,11 @@ from datetime import datetime
 import os
 import time
 
+from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QGroupBox,
     QSpinBox, QScrollArea, QFileDialog, QGridLayout, QMessageBox, QPlainTextEdit,
-    QDialog
+    QDialog, QSplitter
 )
 
 
@@ -98,7 +99,12 @@ class SimulationMonitorDialog(QDialog):
         scroll_area.setWidget(scroll_content)
         curves_layout.addWidget(scroll_area)
 
-        main_layout.addWidget(curves_group, 1)
+        splitter = QSplitter(Qt.Vertical)
+        splitter.addWidget(curves_group)
+
+        bottom_box = QWidget()
+        bottom_layout = QVBoxLayout(bottom_box)
+        bottom_layout.setContentsMargins(0, 0, 0, 0)
 
         values_group = QGroupBox("当前数值")
         values_layout = QGridLayout(values_group)
@@ -117,7 +123,7 @@ class SimulationMonitorDialog(QDialog):
         values_layout.addWidget(self.lbl_pot, 1, 0)
         values_layout.addWidget(self.lbl_total, 1, 1)
 
-        main_layout.addWidget(values_group)
+        bottom_layout.addWidget(values_group)
 
         log_group = QGroupBox("日志输出")
         log_layout = QVBoxLayout(log_group)
@@ -126,9 +132,13 @@ class SimulationMonitorDialog(QDialog):
         self.log_edit.setMaximumBlockCount(500)
         self.log_edit.setFont(QFont("Consolas", 9))
         log_layout.addWidget(self.log_edit)
-        log_group.setMaximumHeight(150)
+        log_group.setMinimumHeight(80)
+        bottom_layout.addWidget(log_group, 1)
 
-        main_layout.addWidget(log_group)
+        splitter.addWidget(bottom_box)
+        splitter.setStretchFactor(0, 3)
+        splitter.setStretchFactor(1, 1)
+        main_layout.addWidget(splitter, 1)
 
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()

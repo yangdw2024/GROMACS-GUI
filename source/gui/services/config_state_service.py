@@ -10,6 +10,7 @@ import os
 
 from PyQt5.QtWidgets import QDialog, QFileDialog, QMessageBox
 
+from core.io_safety import validate_gmx_executable_path
 from gui.dialogs.mdp_editor import MdpEditorDialog
 from gui.dialogs.simulation_monitor import SimulationMonitorDialog
 from gui.i18n import get_language as i18n_get_language
@@ -65,6 +66,8 @@ class ConfigStateService:
             gui.config.set("simulation.gpu_id", gui.cfg_gpu_id.currentIndex(), auto_save=False)
             gui.config.set("simulation.nt", gui.cfg_nt.value(), auto_save=False)
             gui.config.set("system.work_dir", gui.path_edit.text().strip(), auto_save=False)
+            if hasattr(gui, "_save_splitter_sizes"):
+                gui._save_splitter_sizes()
             gui.config._save()
         except Exception:
             pass
@@ -227,8 +230,15 @@ class ConfigStateService:
 
             global_config = config.get("global", {})
 
-            gui.gmx_path = global_config.get("gmx_path", gui.gmx_path)
-            gui.path_edit.setText(global_config.get("work_dir", ""))
+            loaded_work_dir = global_config.get("work_dir", "")
+            gui.path_edit.setText(loaded_work_dir)
+            loaded_gmx = global_config.get("gmx_path", "")
+            if loaded_gmx:
+                ok_gmx, reason_gmx = validate_gmx_executable_path(loaded_gmx, loaded_work_dir)
+                if ok_gmx:
+                    gui.gmx_path = loaded_gmx
+                else:
+                    gui.add_log(f"[安全拦截] 配置中的 gmx_path 被忽略: {reason_gmx}", "warning")
 
             gui.cfg_nt.setValue(global_config.get("num_threads", gui.cfg_nt.value()))
             if gui.sys_gpu_info["available"]:

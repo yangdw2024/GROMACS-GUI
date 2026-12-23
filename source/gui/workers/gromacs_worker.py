@@ -4,11 +4,14 @@
 GROMACS 命令执行线程（GromacsWorker）
 """
 
-import platform
+import shlex
 import subprocess
 import sys
+import time
 
 from PyQt5.QtCore import pyqtSignal, QThread
+
+from core.io_safety import kill_process_tree
 
 
 # =============================================================================
@@ -38,25 +41,31 @@ class GromacsWorker(QThread):
         self.last_cmd = ""
         self.output_lines = []
         self._job_handle = None
+        self._started_at = 0.0
 
     def run(self):
+        self._started_at = time.monotonic()
+        total = max(1, len(self.cmd_list))
         overall_success = True
         for idx, cmd in enumerate(self.cmd_list):
             if not self._is_running:
                 overall_success = False
                 break
             self.current_cmd_index = idx
+            self.progress_signal.emit(int(round(idx * 100.0 / total)))
             success = self._run_single(cmd)
             if self.step_name:
                 self.step_finished_signal.emit(self.step_name, success and self._is_running)
             if not success or not self._is_running:
                 overall_success = False
                 break
+            self.progress_signal.emit(int(round((idx + 1) * 100.0 / total)))
         if self.stopped_by_user:
             self.outcome_status = "stopped"
             overall_success = False
         elif overall_success:
             self.outcome_status = "success"
+            self.progress_signal.emit(100)
         elif self.outcome_status == "unknown":
             self.outcome_status = "failed"
         self._close_job()
@@ -158,10 +167,11 @@ class GromacsWorker(QThread):
 
     def _run_single(self, cmd):
         if isinstance(cmd, list):
-            cmd_str = " ".join(cmd)
+            cmd_str = " ".join(str(x) for x in cmd)
+            cmd = [str(x) for x in cmd]
         else:
-            cmd_str = cmd
-            cmd = cmd.split()
+            cmd_str = str(cmd)
+            cmd = shlex.split(cmd_str, posix=(not sys.platform.startswith("win")))
 
         self.last_cmd = cmd_str
         self.log_signal.emit(f"[CMD] {cmd_str}", "info")
@@ -289,8 +299,4 @@ class GromacsWorker(QThread):
                 self.process.terminate()
                 self.process.wait(timeout=10)
             except Exception:
-                try:
-                    self.process.kill()
-                    self.process.wait(timeout=3)
-                except Exception:
-                    pass
+                kill_process_tree(self.process)

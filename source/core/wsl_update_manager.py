@@ -152,7 +152,7 @@ class WslUpdateManager:
             return f"source {shlex.quote(self.env_script)} && "
         if self.gromacs_root:
             bin_dir = f"{self.gromacs_root.rstrip('/')}/bin"
-            return f"export PATH={shlex.quote(bin_dir)}:$PATH && "
+            return f'export PATH={shlex.quote(bin_dir)}:"$PATH" && '
         return ""
 
     def _run_wsl(self, cmd: str, timeout: int = 30) -> Tuple[int, str, str]:

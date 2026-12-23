@@ -12,6 +12,8 @@ import time
 
 from PyQt5.QtCore import pyqtSignal, QThread
 
+from core.io_safety import kill_process_tree, read_text_file_safe
+
 
 # =============================================================================
 # 数据提取线程
@@ -131,11 +133,7 @@ class DataExtractorThread(QThread):
 
         except subprocess.TimeoutExpired:
             if process:
-                try:
-                    process.kill()
-                    process.wait()
-                except Exception:
-                    pass
+                kill_process_tree(process)
             raise Exception("gmx energy 命令超时")
         except Exception as e:
             raise Exception(f"数据提取失败: {str(e)}")
@@ -152,31 +150,31 @@ class DataExtractorThread(QThread):
             key = item.replace("-", " ")
             result[key] = []
 
-        with open(xvg_path, "r") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("#") or line.startswith("@"):
+        content = read_text_file_safe(xvg_path)
+        for line in content.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith("#") or line.startswith("@"):
+                continue
+
+            parts = line.split()
+            if len(parts) < len(self._energy_items) + 1:
+                continue
+
+            try:
+                t = float(parts[0])
+                if t <= self._last_time:
                     continue
 
-                parts = line.split()
-                if len(parts) < len(self._energy_items) + 1:
-                    continue
+                result["time"].append(t)
+                for i, item in enumerate(self._energy_items):
+                    key = item.replace("-", " ")
+                    val = float(parts[i + 1])
+                    result[key].append(val)
 
-                try:
-                    t = float(parts[0])
-                    if t <= self._last_time:
-                        continue
-
-                    result["time"].append(t)
-                    for i, item in enumerate(self._energy_items):
-                        key = item.replace("-", " ")
-                        val = float(parts[i + 1])
-                        result[key].append(val)
-
-                except (ValueError, IndexError):
-                    continue
+            except (ValueError, IndexError):
+                continue
 
         if result["time"]:
             self._last_time = result["time"][-1]

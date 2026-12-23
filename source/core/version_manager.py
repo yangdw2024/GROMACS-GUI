@@ -24,6 +24,7 @@ def _get_app_root() -> Path:
         return Path(sys.executable).parent
     return Path(__file__).parent.parent.parent
 
+from .io_safety import calc_file_sha256, safe_extract_zip
 from .logger import AppLogger
 
 
@@ -252,10 +253,12 @@ class VersionManager:
             key_parts = []
             p = Path(path)
 
-            # 1. gmx.exe SHA256前16位
+            # 1. gmx.exe SHA256前16位（流式分块读取，避免大二进制整包进内存）
             gmx = p / "bin" / "gmx.exe"
+            if not gmx.exists():
+                gmx = p / "bin" / "gmx"
             if gmx.exists():
-                h = hashlib.sha256(gmx.read_bytes()).hexdigest()[:16]
+                h = calc_file_sha256(gmx)[:16]
                 key_parts.append(h)
 
             # 2. SIMD指令集
@@ -702,8 +705,8 @@ class VersionManager:
                         conflicts.append(f"{version_name}: 压缩包内未找到gmx.exe，不是有效的GROMACS版本")
                         continue
 
-                    # 解压到目标目录
-                    zf.extractall(str(target_dir))
+                    # 安全解压到目标目录（防御 Zip Slip）
+                    safe_extract_zip(zf, target_dir)
 
                     # 解压后检查：如果顶层有单层子目录，提升一层
                     top_items = list(target_dir.iterdir())

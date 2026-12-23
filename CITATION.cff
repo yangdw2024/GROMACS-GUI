@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this software in your research, please cite it as below."
 type: software
 title: "GROMACS-GUI: Reproducible Molecular Dynamics Workbench for Organic Photovoltaics"
-version: "4.4.0"
+version: "4.5.0"
 date-released: "2026-12-07"
 license: "MIT"
 repository-code: "https://github.com/yangdw2024/GROMACS-GUI"
