@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-v4.5.0-blue)
+![Version](https://img.shields.io/badge/version-v4.4.1-blue)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-green)
 ![PyQt5](https://img.shields.io/badge/PyQt5-5.15+-orange)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20WSL2-lightgrey)
@@ -26,9 +26,9 @@
 ### Workbench & Reproducible Analysis Preview
 
 <div align="center">
-  <img src="docs/images/ui_workbench_en.png" alt="GROMACS-GUI v4.5.0 Modern Dark Workbench (English)" width="32%" />
-  <img src="docs/images/ui_analysis_light.png" alt="GROMACS-GUI v4.5.0 Analysis Workbench (Light Theme)" width="32%" />
-  <img src="docs/images/ui_theme_ivory.png" alt="GROMACS-GUI v4.5.0 Ivory Paper Theme (Arial + Microsoft YaHei)" width="32%" />
+  <img src="docs/images/ui_workbench_en.png" alt="GROMACS-GUI v4.4.1 Modern Dark Workbench (English)" width="32%" />
+  <img src="docs/images/ui_analysis_light.png" alt="GROMACS-GUI v4.4.1 Analysis Workbench (Light Theme)" width="32%" />
+  <img src="docs/images/ui_theme_ivory.png" alt="GROMACS-GUI v4.4.1 Ivory Paper Theme (Arial + Microsoft YaHei)" width="32%" />
 </div>
 
 <div align="center">
@@ -71,7 +71,7 @@ GROMACS-GUI/
 ├── pyproject.toml                       # PEP 621 packaging & dependency specification ([project.optional-dependencies])
 ├── launch_gromacs_gui.bat               # English Windows launcher (relative paths, zero machine hardcoding)
 ├── 启动GROMACS_GUI_v4.bat               # Backward-compatible launcher wrapper
-├── version.config                       # Canonical version & GROMACS compatibility metadata (v4.5.0)
+├── version.config                       # Canonical version & GROMACS compatibility metadata (v4.4.1)
 ├── source/
 │   ├── main.py / gromacs_gui_v4.py      # Application entrypoints (--smoke-test supported)
 │   ├── core/
@@ -128,7 +128,7 @@ QT_QPA_PLATFORM=offscreen python -m pytest tests/unit -v
 ```json
 {
   "schema_version": "1.1",
-  "gui_version": "4.5.0",
+  "gui_version": "4.4.1",
   "latest_protocol": {
     "stage": "solvent_evaporation",
     "gromacs": { "version": "2026.3", "simd": "AVX512", "gpu": "CUDA" },
@@ -147,7 +147,7 @@ QT_QPA_PLATFORM=offscreen python -m pytest tests/unit -v
 pip install -e ".[build]"
 python build_scripts/build_windows_portable.py --smoke-test
 ```
-Outputs `GROMACS-GUI-v4.5.0-win64-portable.zip` and `SHA256SUMS.txt` under `release/`. Runtime logs/settings automatically fall back to `%LOCALAPPDATA%\GROMACS-GUI` if run from a read-only directory.
+Outputs `GROMACS-GUI-v4.4.1-win64-portable.zip` and `SHA256SUMS.txt` under `release/`. Runtime logs/settings automatically fall back to `%LOCALAPPDATA%\GROMACS-GUI` if run from a read-only directory.
 
 ---
 

@@ -8,7 +8,7 @@
 
 ---
 
-## [v4.5.0] - 2026-12-22 (WaveCraft 生态规范升级、安全加固与真实 GROMACS 2026.3 回归版)
+## [v4.4.1] - 2026-12-22 (WaveCraft 生态规范升级、安全加固与真实 GROMACS 2026.3 回归版)
 
 ### 安全加固与静默错误修复 (Security & Correctness)
 - **消除 `shell=True` 与路径穿越**：`analysis_tab.py`（能量分解）与 `trajectory_tab.py`（轨迹预处理）改用参数列表 + `stdin` 传递；新增 [`source/core/io_safety.py`](source/core/io_safety.py) 提供 `safe_extract_zip()`（防 Zip Slip、符号链接、绝对路径与 NUL）、`resolve_within_dir()`（防 `..` 与 NTFS junction 逃逸）、`validate_gmx_executable_path()`、`validate_update_url()`（`https://` + SSRF/重定向 IP 拦截 Fail-Closed）、`sanitize_filename()` 与 `calc_file_sha256()`（流式分块）。

@@ -84,7 +84,7 @@ class GromacsGUI(QMainWindow):
 
         # 记录审计事件
         self.audit_mechanism.log_event(
-            "system", "startup", f"GROMACS GUI v{VERSION_CONFIG.get('version_string', '4.5.0')} 启动"
+            "system", "startup", f"GROMACS GUI v{VERSION_CONFIG.get('version_string', '4.4.1')} 启动"
         )
 
         # ========== 系统资源检测 ==========

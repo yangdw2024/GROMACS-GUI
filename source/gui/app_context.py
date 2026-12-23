@@ -50,7 +50,7 @@ def get_version_config():
                     return json.load(f)
             except Exception:
                 pass
-    return {"product_name": "GROMACS-GUI", "display_name": "GROMACS 动力学模拟与分析集成工具", "version_string": "4.5.0", "full_version": "v4.5.0"}
+    return {"product_name": "GROMACS-GUI", "display_name": "GROMACS 动力学模拟与分析集成工具", "version_string": "4.4.1", "full_version": "v4.4.1"}
 
 VERSION_CONFIG = get_version_config()
 
