@@ -500,6 +500,13 @@ def build_shell_stylesheet(tokens: dict, scale: float = 1.0, font_family: str = 
         background-color: {t["bg_elevated"]};
         border-bottom: {px(1)} solid {t["border"]};
     }}
+    QLabel#brandLogoBadge {{
+        background-color: {t["primary"]};
+        color: #FFFFFF;
+        font-weight: bold;
+        font-size: {pt(8.5)};
+        border-radius: {px(5)};
+    }}
     QLabel#brandTitle {{
         color: {t["text_primary"]};
         font-size: {pt(11)};

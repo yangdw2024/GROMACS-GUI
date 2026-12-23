@@ -374,17 +374,9 @@ class GromacsGUI(QMainWindow):
         bar1.setSpacing(6)
 
         title_icon = QLabel("GMX")
+        title_icon.setObjectName("brandLogoBadge")
         title_icon.setFixedSize(36, 26)
         title_icon.setAlignment(Qt.AlignCenter)
-        title_icon.setStyleSheet("""
-            QLabel {
-                background-color: #2563EB;
-                color: #FFFFFF;
-                font-weight: bold;
-                font-size: 8.5pt;
-                border-radius: 5px;
-            }
-        """)
 
         brand_vbox = QVBoxLayout()
         brand_vbox.setSpacing(0)
