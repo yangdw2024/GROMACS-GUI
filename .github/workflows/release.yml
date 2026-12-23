@@ -37,6 +37,7 @@ jobs:
       - name: Run unit tests
         env:
           QT_QPA_PLATFORM: offscreen
+          MPLBACKEND: Agg
           PYTHONIOENCODING: utf-8
         run: python -m pytest tests/unit -v --tb=short
 

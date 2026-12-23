@@ -10,7 +10,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24931958.svg)](https://doi.org/10.5281/zenodo.24931958)
 
-[English README](README.md) | [更新日志 (CHANGELOG)](CHANGELOG.md) | [工程验收总报告](docs/engineering/FINAL_ENGINEERING_REPORT.md)
+[English README](README.md) | [完整使用说明书](docs/USER_GUIDE.md) | [科学验证边界](docs/VALIDATION.md) | [更新日志 (CHANGELOG)](CHANGELOG.md) | [工程验收总报告](docs/engineering/FINAL_ENGINEERING_REPORT.md)
 
 </div>
 

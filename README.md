@@ -11,7 +11,7 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24931958.svg)](https://doi.org/10.5281/zenodo.24931958)
 [![Release](https://img.shields.io/github/v/release/yangdw2024/GROMACS-GUI?style=flat-square&color=2563eb&label=Release)](https://github.com/yangdw2024/GROMACS-GUI/releases) [![Website](https://img.shields.io/badge/Website-Live_Portal-2563eb?style=flat-square&logo=githubpages&logoColor=white)](https://yangdw2024.github.io/GROMACS-GUI/)
 
-[简体中文文档 (Chinese)](README_ZH.md) | [Changelog](CHANGELOG.md) | [Final Engineering Report](docs/engineering/FINAL_ENGINEERING_REPORT.md)
+[简体中文文档 (Chinese)](README_ZH.md) | [User Guide](docs/USER_GUIDE.md) | [Validation](docs/VALIDATION.md) | [Changelog](CHANGELOG.md) | [Final Engineering Report](docs/engineering/FINAL_ENGINEERING_REPORT.md)
 
 </div>
 

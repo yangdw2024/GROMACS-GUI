@@ -844,6 +844,29 @@ def build_shell_stylesheet(tokens: dict, scale: float = 1.0, font_family: str = 
         selection-background-color: {accent_soft_bg};
         selection-color: {accent_soft_fg};
     }}
+    QDialog {{
+        background-color: {t["bg_app"]};
+        color: {t["text_primary"]};
+    }}
+    QTabWidget::pane {{
+        border: {px(1)} solid {t["border"]};
+        border-radius: {px(6)};
+        background-color: {t["bg_surface"]};
+    }}
+    QTabBar::tab {{
+        background-color: {t["bg_elevated"]};
+        color: {t["text_secondary"]};
+        padding: {px(5)} {px(10)};
+        margin-right: {px(2)};
+        border-top-left-radius: {px(5)};
+        border-top-right-radius: {px(5)};
+        font-weight: 500;
+    }}
+    QTabBar::tab:selected {{
+        background-color: {t["primary"]};
+        color: #FFFFFF;
+        font-weight: 600;
+    }}
     QTabWidget#mainTabWidget::pane {{
         border: {px(1)} solid {t["border_subtle"]};
         border-radius: {px(8)};
@@ -852,7 +875,7 @@ def build_shell_stylesheet(tokens: dict, scale: float = 1.0, font_family: str = 
     QTabWidget#mainTabWidget > QTabBar::tab {{
         background-color: {t["bg_elevated"]};
         color: {t["text_secondary"]};
-        padding: {px(6)} {px(14)};
+        padding: {px(5)} {px(9)};
         margin-right: {px(2)};
         border-top-left-radius: {px(5)};
         border-top-right-radius: {px(5)};

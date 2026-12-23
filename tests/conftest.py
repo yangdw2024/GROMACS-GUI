@@ -5,6 +5,9 @@ import os
 import pytest
 from pathlib import Path
 
+os.environ.setdefault("MPLBACKEND", "Agg")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
 # 将 source 目录加入 Python 路径，使测试可以直接 import core 模块
 PROJECT_ROOT = Path(__file__).parent.parent
 SOURCE_DIR = PROJECT_ROOT / "source"
