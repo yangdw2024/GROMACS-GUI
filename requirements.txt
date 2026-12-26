@@ -1,6 +1,7 @@
 # Canonical dependency metadata lives in pyproject.toml.
 # This file mirrors runtime dependencies for convenience (pip install -e ".[dev]" is recommended).
-PyQt5>=5.15.2
+# Exclude PyQt5 5.15.12: QApplication(sys.argv) crashes natively across Windows/Linux/macOS
+PyQt5>=5.15.2,<5.15.12
 pyunpack>=0.3
 psutil>=5.9.0
 numpy>=1.24.0
