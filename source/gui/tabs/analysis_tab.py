@@ -23,8 +23,8 @@ Part 5: 结果分析与可视化独立页面组件
 import os
 from typing import Optional, Callable
 
-from PyQt5.QtCore import pyqtSignal
-from PyQt5.QtWidgets import (
+from gui.qt_compat import pyqtSignal
+from gui.qt_compat import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
     QPushButton, QComboBox, QSpinBox, QDoubleSpinBox, QGroupBox, QScrollArea,
     QTableWidget, QTableWidgetItem, QFileDialog, QMessageBox, QCheckBox

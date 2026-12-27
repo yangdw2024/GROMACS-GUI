@@ -166,7 +166,7 @@ class WslUpdateManager:
             result = subprocess.run(
                 full_cmd,
                 capture_output=True,
-                text=True,
+                text=True, encoding="utf-8", errors="replace",
                 timeout=timeout,
                 startupinfo=startupinfo,
             )
@@ -180,7 +180,7 @@ class WslUpdateManager:
             result = subprocess.run(
                 ["wsl", "-d", self.wsl_distro, "--", "bash", "-c", "echo WSL_OK"],
                 capture_output=True,
-                text=True,
+                text=True, encoding="utf-8", errors="replace",
                 timeout=10,
             )
             return result.returncode == 0 and "wsl_ok" in result.stdout.lower()

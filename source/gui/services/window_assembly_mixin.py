@@ -1,5 +1,5 @@
-from PyQt5.QtGui import QColor
-from PyQt5.QtWidgets import QApplication, QGroupBox, QLabel, QPushButton
+from gui.qt_compat import QColor
+from gui.qt_compat import QApplication, QGroupBox, QLabel, QPushButton
 from gui.i18n import set_language as i18n_set_language, tr
 from gui.themes import build_palette, build_shell_stylesheet, get_theme_tokens, list_themes
 # -*- coding: utf-8 -*-
@@ -578,7 +578,7 @@ class WindowAssemblyMixin:
             self.work_viewport_splitter.setSizes([int(total_w * 0.58), int(total_w * 0.42)])
 
     def export_hpc_bundle(self):
-        from PyQt5.QtWidgets import QFileDialog, QMessageBox
+        from gui.qt_compat import QFileDialog, QMessageBox
         from simulation.hpc_bundle import HpcJobConfig, compile_reproducible_hpc_bundle
         wd = self._get_work_dir()
         if not wd:

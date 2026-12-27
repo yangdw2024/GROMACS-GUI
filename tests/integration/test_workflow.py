@@ -28,7 +28,7 @@ def run_cmd(cmd, cwd, input_text=None, timeout=600):
     try:
         result = subprocess.run(
             cmd, input=input_text,
-            capture_output=True, text=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=timeout, cwd=cwd
         )
         return result.returncode == 0, result.stdout, result.stderr
@@ -402,7 +402,7 @@ class TestGPUCPUSwitch:
 
         result = subprocess.run(
             [gmx, "mdrun", "-h"],
-            capture_output=True, text=True, timeout=15
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15
         )
         out_text = (result.stdout + result.stderr).lower()
 
@@ -424,7 +424,7 @@ class TestGPUCPUSwitch:
 
         result = subprocess.run(
             [gmx, "mdrun", "-h"],
-            capture_output=True, text=True, timeout=15
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15
         )
         # gpu_id 是否存在不强制，但参数不应报错
         assert result.returncode == 0, "mdrun -h 执行失败"

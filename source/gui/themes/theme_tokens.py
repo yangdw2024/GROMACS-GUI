@@ -9,8 +9,8 @@ GROMACS-GUI 现代化视觉设计系统 (WaveCraft-Aligned Single-Accent Design 
 4. 控制台终端融入当前主题底色，避免浅色主题下突兀黑块割裂感。
 """
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QColor, QPalette
+from gui.qt_compat import Qt
+from gui.qt_compat import QColor, QPalette
 
 DESIGN_SYSTEM_META = {
     "font_ui": '"Arial", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif',

@@ -10,8 +10,9 @@ import re
 import subprocess
 import threading
 
-from PyQt5.QtCore import QMetaObject, Qt
-from PyQt5.QtWidgets import (
+from gui.qt_compat import exec_dialog
+from gui.qt_compat import QMetaObject, Qt
+from gui.qt_compat import (
     QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout,
     QHeaderView, QLabel, QListWidget, QListWidgetItem, QMessageBox,
     QProgressBar, QPushButton, QTableWidget, QTableWidgetItem,
@@ -56,7 +57,7 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
 
             export_btn = msg.addButton("导出崩溃日志", QMessageBox.ActionRole)
             msg.addButton("确定", QMessageBox.AcceptRole)
-            msg.exec_()
+            exec_dialog(msg)
 
             if msg.clickedButton() == export_btn:
                 output_path = gui.crash_handler.export_crash_log(report.crash_id)
@@ -150,7 +151,7 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
             btn_layout.addWidget(close_btn)
 
             layout.addLayout(btn_layout)
-            dialog.exec_()
+            exec_dialog(dialog)
         except Exception as e:
             gui.logger.error(f"版本管理对话框错误: {e}")
 
@@ -293,7 +294,7 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
         close_box.rejected.connect(dlg.reject)
         layout.addWidget(close_box)
 
-        dlg.exec_()
+        exec_dialog(dlg)
 
     def on_open_update_packages(self) -> None:
         """打开更新包管理对话框。"""
@@ -375,7 +376,7 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
         close_box.rejected.connect(dlg.reject)
         layout.addWidget(close_box)
 
-        dlg.exec_()
+        exec_dialog(dlg)
 
     def on_version_management(self) -> None:
         """版本管理对话框：批量导入/导出 GROMACS 版本。"""
@@ -503,7 +504,7 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
         close_box.rejected.connect(dlg.reject)
         layout.addWidget(close_box)
 
-        dlg.exec_()
+        exec_dialog(dlg)
 
     def refresh_version_list(self) -> None:
         """刷新版本下拉列表。"""

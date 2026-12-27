@@ -204,7 +204,7 @@ def test_wrong_solvent_name_raises_no_false_success(tmp_path, script_path):
             "--topology-output", str(out_top),
         ],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     assert proc.returncode != 0
     assert "SUCCESS" not in proc.stdout
@@ -284,7 +284,7 @@ def test_cli_flags_and_env_fallback_and_rollback_on_top_error(tmp_path, script_p
         ],
         env=env,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     assert proc.returncode == 0
     assert "SUCCESS: Deleted 1 CF molecules. New atoms: 12" in proc.stdout
@@ -306,7 +306,7 @@ def test_cli_flags_and_env_fallback_and_rollback_on_top_error(tmp_path, script_p
         ],
         env=env,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     assert proc2.returncode == 0
     assert "SUCCESS: Deleted 2 CF molecules. New atoms: 8" in proc2.stdout
@@ -329,7 +329,7 @@ def test_cli_flags_and_env_fallback_and_rollback_on_top_error(tmp_path, script_p
             "--topology-output", str(bad_top),
         ],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     assert proc3.returncode != 0
     assert not bad_gro.exists()

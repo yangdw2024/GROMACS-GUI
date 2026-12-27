@@ -40,7 +40,7 @@ def main():
         try:
             startupinfo = subprocess.STARTUPINFO()
             startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-            r = subprocess.run([str(gmx), "--version"], capture_output=True, text=True, timeout=15, startupinfo=startupinfo)
+            r = subprocess.run([str(gmx), "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15, startupinfo=startupinfo)
             exe_ok = r.returncode == 0
             _version_out = r.stdout + r.stderr
         except Exception:
@@ -53,7 +53,7 @@ def main():
             try:
                 startupinfo = subprocess.STARTUPINFO()
                 startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-                r2 = subprocess.run([str(gmx), "mdrun", "-h"], capture_output=True, text=True, timeout=15, startupinfo=startupinfo)
+                r2 = subprocess.run([str(gmx), "mdrun", "-h"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15, startupinfo=startupinfo)
                 mdrun_out = r2.stdout + r2.stderr
                 if "-plumed" in mdrun_out or "plumed.dat" in mdrun_out:
                     # 区分静态链接和动态链接

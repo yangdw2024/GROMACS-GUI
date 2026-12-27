@@ -13,10 +13,10 @@ Part 2: 结构处理工具独立页面组件
 import os
 from typing import Optional, Callable
 
-from PyQt5.QtCore import pyqtSignal
-from PyQt5.QtWidgets import (
+from gui.qt_compat import pyqtSignal
+from gui.qt_compat import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
-    QPushButton, QGroupBox, QScrollArea, QFileDialog
+    QPushButton, QGroupBox, QScrollArea, QFileDialog, QMessageBox
 )
 
 from simulation.analysis import build_structure_tool_command
@@ -104,6 +104,28 @@ class StructureTab(QWidget):
         cgrid.addLayout(struc_idx_layout, 0, 3)
 
         vbox.addWidget(self.common_group)
+
+        # === 第零组: 有机光电分子 / MolForge / Sobtop / ACPYPE 体系包一键导入 ===
+        self.bundle_import_group = QGroupBox("📦 一键导入有机分子 / MolForge 体系包 (自动提权去重 [ atomtypes ])")
+        self.bundle_import_group.setProperty("role", "phaseGroup")
+        bgrid = QGridLayout(self.bundle_import_group)
+        self.bundle_src_edit = QLineEdit()
+        self.bundle_src_edit.setPlaceholderText("选择 MolForge run_bundle (.zip/目录) 或 Sobtop/ACPYPE (.gro + .itp) 目录")
+        b_dir_btn = QPushButton("选目录")
+        b_dir_btn.setProperty("role", "browseBtn")
+        b_dir_btn.clicked.connect(self._browse_bundle_dir)
+        b_zip_btn = QPushButton("选ZIP")
+        b_zip_btn.setProperty("role", "browseBtn")
+        b_zip_btn.clicked.connect(self._browse_bundle_zip)
+        self.import_bundle_btn = QPushButton("导入并标准化拓扑")
+        self.import_bundle_btn.setProperty("role", "primaryRun")
+        self.import_bundle_btn.clicked.connect(self._run_import_bundle)
+        bgrid.addWidget(QLabel("体系来源:"), 0, 0)
+        bgrid.addWidget(self.bundle_src_edit, 0, 1)
+        bgrid.addWidget(b_dir_btn, 0, 2)
+        bgrid.addWidget(b_zip_btn, 0, 3)
+        bgrid.addWidget(self.import_bundle_btn, 0, 4)
+        vbox.addWidget(self.bundle_import_group)
 
         self.struc_widgets = {}
 
@@ -341,3 +363,37 @@ class StructureTab(QWidget):
         for k, w in self.struc_widgets.items():
             if k != "gmx make_ndx":
                 w["run_btn"].setText(tr("run_tool", lang=lang))
+
+    def _browse_bundle_dir(self):
+        wd = self._get_work_dir() or os.getcwd()
+        d = QFileDialog.getExistingDirectory(self, "选择 MolForge 或有机分子 (.gro + .itp) 目录", wd)
+        if d:
+            self.bundle_src_edit.setText(d)
+
+    def _browse_bundle_zip(self):
+        wd = self._get_work_dir() or os.getcwd()
+        f, _ = QFileDialog.getOpenFileName(self, "选择体系包 (.zip)", wd, "ZIP Bundle (*.zip);;所有文件 (*.*)")
+        if f:
+            self.bundle_src_edit.setText(f)
+
+    def _run_import_bundle(self):
+        src = self.bundle_src_edit.text().strip()
+        if not src:
+            QMessageBox.warning(self, "未指定来源", "请先选择需要导入的体系目录或 .zip 包。")
+            return
+        wd = self._get_work_dir() or os.getcwd()
+        from simulation.system_importer import import_organic_or_molforge_system
+
+        res = import_organic_or_molforge_system(src, wd)
+        if res.status != "OK":
+            self.log_requested.emit(f"[体系导入失败] {res.error}", "error")
+            QMessageBox.critical(self, "体系导入被阻断", f"导入失败: {res.error}")
+            return
+        self.struc_input.setText(res.gro_file)
+        msg = (
+            f"[体系导入完成] 模式={res.mode} | 结构={res.gro_file} ({res.total_atoms} 原子) | "
+            f"拓扑={res.top_file} | 净电荷={res.net_charge:+.4f} e"
+        )
+        self.log_requested.emit(msg, "success")
+        for w_msg in res.warnings:
+            self.log_requested.emit(f"[体系导入提示] {w_msg}", "warning")

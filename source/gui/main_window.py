@@ -15,9 +15,9 @@ import os
 import platform
 import sys
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QColor, QFont, QIcon, QTextCharFormat, QTextCursor
-from PyQt5.QtWidgets import (
+from gui.qt_compat import Qt
+from gui.qt_compat import QColor, QFont, QIcon, QTextCharFormat, QTextCursor
+from gui.qt_compat import (
     QActionGroup, QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
     QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu,
     QProgressBar, QPushButton, QSpinBox, QSplitter, QTabWidget, QTextEdit,

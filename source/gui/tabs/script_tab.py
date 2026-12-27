@@ -15,9 +15,10 @@ import os
 import sys
 from typing import Optional, Callable
 
-from PyQt5.QtCore import pyqtSignal
-from PyQt5.QtGui import QFont
-from PyQt5.QtWidgets import (
+from gui.qt_compat import exec_dialog
+from gui.qt_compat import pyqtSignal
+from gui.qt_compat import QFont
+from gui.qt_compat import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton,
     QGroupBox, QPlainTextEdit, QFileDialog, QDialog
 )
@@ -206,7 +207,7 @@ class ScriptTab(QWidget):
 
     def manage_templates(self):
         dialog = CustomTemplateDialog(self)
-        if dialog.exec_() == QDialog.Accepted:
+        if exec_dialog(dialog) == QDialog.Accepted:
             for btn in self.custom_tmpl_btns:
                 self.tmpl_row3.removeWidget(btn)
                 btn.deleteLater()

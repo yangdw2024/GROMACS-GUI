@@ -27,6 +27,12 @@ ELEMENT_COLORS_HEX: Dict[str, str] = {
     "NA": "#6366F1",
     "K": "#8B5CF6",
     "ZN": "#64748B",
+    "FE": "#B45309",
+    "MG": "#22C55E",
+    "CA": "#14B8A6",
+    "CG_BB": "#EC4899",
+    "CG_SC": "#A855F7",
+    "CG_W": "#06B6D4",
 }
 
 
@@ -97,6 +103,18 @@ def infer_element_from_atom_name(atom_name: str, res_name: str = "") -> str:
         return "C"
     up = cleaned.upper()
     res_up = res_name.strip().upper()
+    if up == "BB" or (up.startswith("BB") and up[2:].isdigit()):
+        return "CG_BB"
+    if up.startswith("SC") and len(up) <= 4 and up[2:].isdigit():
+        return "CG_SC"
+    if up in {"W", "PW", "WF"} and res_up in {"W", "PW", "WF", "SOL", "CGW"}:
+        return "CG_W"
+    if up.startswith("FE") and (res_up in {"FE", "FE2", "FE3", "HEM", "HEME"} or len(up) == 2):
+        return "FE"
+    if up.startswith("MG") and (res_up in {"MG", "MG2+", "ION"} or len(up) == 2):
+        return "MG"
+    if up == "CA" and res_up in {"CA", "CA2+", "CAL", "ION"}:
+        return "CA"
     if up.startswith("CL") and (res_up in {"CL", "CF", "CHCL3", "CB"} or len(up) == 2 or up[2:].isdigit()):
         return "CL"
     if up.startswith("BR"):

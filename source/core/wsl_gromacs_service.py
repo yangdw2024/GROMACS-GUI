@@ -230,7 +230,7 @@ class WslGromacsService:
                 stdin=subprocess.PIPE if input_text else None,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                text=True,
+                text=True, encoding="utf-8", errors="replace",
                 startupinfo=startupinfo,
                 shell=False,
             )
@@ -266,7 +266,7 @@ class WslGromacsService:
             result = subprocess.run(
                 ["wsl", "-d", self.wsl_distro, "--", "bash", "-c", "echo WSL_OK"],
                 capture_output=True,
-                text=True,
+                text=True, encoding="utf-8", errors="replace",
                 timeout=10,
             )
             return result.returncode == 0 and "wsl_ok" in result.stdout.lower()

@@ -7,7 +7,8 @@ import subprocess
 import time
 from pathlib import Path
 
-from PyQt5.QtWidgets import (
+from gui.qt_compat import exec_dialog
+from gui.qt_compat import (
     QCheckBox, QDialog, QDialogButtonBox, QHBoxLayout,
     QLabel, QMessageBox,
     QSpinBox, QVBoxLayout
@@ -39,7 +40,7 @@ class DiagnosticsCleanupMixin:
         try:
             result = subprocess.run(
                 ["nvidia-smi", "--query-gpu=index,name,driver_version,memory.total", "--format=csv,noheader"],
-                capture_output=True, text=True, timeout=10,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
             )
             if result.returncode == 0:
                 nvidia_available = True
@@ -67,7 +68,7 @@ class DiagnosticsCleanupMixin:
         try:
             result = subprocess.run(
                 ["nvidia-smi", "--query-gpu=compute_cap", "--format=csv,noheader"],
-                capture_output=True, text=True, timeout=10,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
             )
             if result.returncode == 0:
                 cc_lines = [l.strip() for l in result.stdout.strip().split("\n") if l.strip()]
@@ -198,7 +199,7 @@ class DiagnosticsCleanupMixin:
         btn_box.rejected.connect(dlg.reject)
         layout.addWidget(btn_box)
 
-        if dlg.exec_() != QDialog.Accepted:
+        if exec_dialog(dlg) != QDialog.Accepted:
             return
 
         do_cache = cb_cache.isChecked()
@@ -378,7 +379,7 @@ class DiagnosticsCleanupMixin:
             gui,
             "版本信息",
             f"<h2>{VERSION_CONFIG['display_name']} {VERSION_CONFIG['full_version']}</h2>"
-            "<p>基于 PyQt5 开发的全面升级版 GROMACS 图形化界面。</p>"
+            "<p>基于 PySide6 / PyQt5 双栈架构的 GROMACS 科研工作台。</p>"
             "<p><b>功能模块:</b></p>"
             "<ul>"
             "<li>Part 1: 完整 MD 流程 (pdb2gmx → editconf → solvate → genion → grompp → mdrun)</li>"

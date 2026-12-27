@@ -14,8 +14,8 @@ Part 1: 基础与全流程 MD 模拟独立页面组件
 import os
 from typing import Optional, Callable, List
 
-from PyQt5.QtCore import pyqtSignal
-from PyQt5.QtWidgets import (
+from gui.qt_compat import pyqtSignal
+from gui.qt_compat import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
     QPushButton, QComboBox, QSpinBox, QDoubleSpinBox, QGroupBox, QScrollArea,
     QCheckBox, QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog

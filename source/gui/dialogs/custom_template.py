@@ -8,16 +8,17 @@ import json
 import os
 import sys
 
-from PyQt5.QtWidgets import (
+from gui.qt_compat import exec_dialog
+from gui.qt_compat import (
     QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextEdit, QGroupBox,
     QComboBox, QGridLayout, QMessageBox, QDialog, QDialogButtonBox, QListWidget
 )
 
 
-from PyQt5.QtCore import Qt
+from gui.qt_compat import Qt
 
 
-from PyQt5.QtGui import QFont
+from gui.qt_compat import QFont
 
 
 from gui.dialogs.help_dialog import HelpDialog
@@ -203,7 +204,7 @@ class CustomTemplateDialog(QDialog):
 
     def _show_help(self):
         dlg = HelpDialog(self)
-        dlg.exec_()
+        exec_dialog(dlg)
 
     def _on_save(self):
         name = self.name_edit.text().strip()

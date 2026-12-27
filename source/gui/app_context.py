@@ -188,7 +188,7 @@ def detect_cpu_info():
     try:
         result = subprocess.run(
             ["wmic", "cpu", "get", "Name"],
-            capture_output=True, text=True, timeout=10
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10
         )
         lines = result.stdout.strip().split("\n")
         for line in lines[1:]:
@@ -282,7 +282,7 @@ def detect_all_gpus(nvidia_gpu_info=None):
     try:
         result = subprocess.run(
             ["wmic", "path", "win32_VideoController", "get", "name,AdapterRAM", "/format:csv"],
-            capture_output=True, text=True, timeout=10
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10
         )
         if result.returncode == 0:
             lines = [l.strip() for l in result.stdout.strip().split("\n") if l.strip()]
@@ -329,7 +329,7 @@ def detect_gpu_info():
     try:
         result = subprocess.run(
             ["nvidia-smi", "--query-gpu=index,name,driver_version,memory.total", "--format=csv,noheader"],
-            capture_output=True, text=True, timeout=10
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10
         )
         if result.returncode == 0:
             lines = [l.strip() for l in result.stdout.strip().split("\n") if l.strip()]
@@ -350,7 +350,7 @@ def detect_gpu_info():
         pass
     # 检测 CUDA 版本
     try:
-        result = subprocess.run(["nvcc", "--version"], capture_output=True, text=True, timeout=5)
+        result = subprocess.run(["nvcc", "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
         if result.returncode == 0:
             for line in result.stdout.split("\n"):
                 if "release" in line.lower():
@@ -429,7 +429,7 @@ def get_gromacs_version_info(gmx_exe, gpu_available=True):
             env["CUDA_VISIBLE_DEVICES"] = ""
         result = subprocess.run(
             [gmx_exe, "--version"],
-            capture_output=True, text=True, timeout=15, env=env
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15, env=env
         )
         out = result.stdout + result.stderr
         for line in out.split("\n"):

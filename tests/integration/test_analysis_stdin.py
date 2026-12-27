@@ -28,7 +28,7 @@ def run_with_stdin(cmd, stdin_input, timeout=60, work_dir=None):
         result = subprocess.run(
             cmd,
             input=stdin_input,
-            capture_output=True, text=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=timeout,
             cwd=work_dir
         )

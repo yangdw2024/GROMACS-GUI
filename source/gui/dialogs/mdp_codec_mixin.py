@@ -3,7 +3,7 @@
 
 from datetime import datetime
 import os
-from PyQt5.QtWidgets import QMessageBox
+from gui.qt_compat import QMessageBox
 
 
 class MdpCodecMixin:

@@ -1,14 +1,16 @@
 # -*- coding: utf-8 -*-
-"""Collapsible Real-Time 3D Viewport Plugin Dock (`ViewportDockPanel`) & Built-In Interactive 3D Canvas."""
+"""Collapsible Real-Time 3D Viewport Plugin Dock (`ViewportDockPanel`) & Vectorized Interactive 3D Canvas."""
 
 from __future__ import annotations
 
 import math
 import os
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
-from gui.qt_compat import Qt, QtCore, QtGui, QtWidgets, Signal
+import numpy as np
+
+from gui.qt_compat import Qt, QtCore, QtGui, QtWidgets, Signal, qt_enum_value
 from plugins.viewport.ipc_bridge import ViewportIpcBridge
 from plugins.viewport.molnova_plugin import MolNovaSidecarPlugin, validate_molnova_executable_path
 from plugins.viewport.protocol import (
@@ -21,6 +23,11 @@ from plugins.viewport.protocol import (
     export_molnova_scene_bundle,
     parse_gro_frame,
     parse_ndx_atom_map,
+)
+from plugins.viewport.trajectory_stream import (
+    TrajectoryStreamReader,
+    infer_covalent_bonds_fast,
+    parse_topology_bonds,
 )
 
 
@@ -67,12 +74,14 @@ class _MolNovaRenderWorker(QtCore.QThread):
 
 
 class NativeQt3DCanvas(QtWidgets.QWidget):
-    """Zero-dependency interactive 3D molecular & SA Z-cutting-plane canvas (`QPainter`)."""
+    """NumPy-vectorized interactive 3D molecular, covalent-bond & SA Z-cutting-plane canvas."""
 
     def __init__(self, parent: Optional[QtWidgets.QWidget] = None) -> None:
         super().__init__(parent)
         self.setMinimumSize(260, 220)
         self._frame: Optional[GroFrame] = None
+        self._coords_nm: Optional[np.ndarray] = None
+        self._bonds: List[Tuple[int, int]] = []
         self._highlighted_atoms: Set[int] = set()
         self._sa_preview: Optional[SaSlicePreview] = None
         self._gpu_pixmap: Optional[QtGui.QPixmap] = None
@@ -83,15 +92,26 @@ class NativeQt3DCanvas(QtWidgets.QWidget):
         self.zoom: float = 1.0
         self.pan_px: Tuple[float, float] = (0.0, 0.0)
         self._last_mouse_pos: Optional[QtCore.QPoint] = None
-        self._drag_button: int = 0
+        self._drag_button: Any = 0
+        self._is_dragging: bool = False
 
     def set_scene_data(
         self,
         frame: Optional[GroFrame],
         highlighted_atoms: Optional[Set[int]] = None,
         sa_preview: Optional[SaSlicePreview] = None,
+        bonds: Optional[Sequence[Tuple[int, int]]] = None,
     ) -> None:
         self._frame = frame
+        if frame is not None and frame.atoms:
+            self._coords_nm = np.asarray(
+                [(a.x_nm, a.y_nm, a.z_nm) for a in frame.atoms],
+                dtype=np.float32,
+            )
+            self._bonds = list(bonds) if bonds is not None else infer_covalent_bonds_fast(frame.atoms)
+        else:
+            self._coords_nm = None
+            self._bonds = []
         self._highlighted_atoms = set(highlighted_atoms or set())
         self._sa_preview = sa_preview
         self.update()
@@ -119,7 +139,8 @@ class NativeQt3DCanvas(QtWidgets.QWidget):
 
     def mousePressEvent(self, event: QtGui.QMouseEvent) -> None:
         self._last_mouse_pos = event.pos()
-        self._drag_button = int(event.button())
+        self._drag_button = qt_enum_value(event.button())
+        self._is_dragging = True
 
     def mouseMoveEvent(self, event: QtGui.QMouseEvent) -> None:
         if self._last_mouse_pos is None:
@@ -127,12 +148,12 @@ class NativeQt3DCanvas(QtWidgets.QWidget):
         dx = event.pos().x() - self._last_mouse_pos.x()
         dy = event.pos().y() - self._last_mouse_pos.y()
         self._last_mouse_pos = event.pos()
-        if self._drag_button == int(Qt.LeftButton):
+        if self._drag_button == qt_enum_value(Qt.LeftButton):
             self.yaw_deg += dx * 0.6
             self.pitch_deg = max(-89.0, min(89.0, self.pitch_deg + dy * 0.6))
             self._use_gpu_pixmap = False
             self.update()
-        elif self._drag_button in (int(Qt.RightButton), int(Qt.MiddleButton)):
+        elif self._drag_button in (qt_enum_value(Qt.RightButton), qt_enum_value(Qt.MiddleButton)):
             self.pan_px = (self.pan_px[0] + dx, self.pan_px[1] + dy)
             self._use_gpu_pixmap = False
             self.update()
@@ -140,6 +161,9 @@ class NativeQt3DCanvas(QtWidgets.QWidget):
     def mouseReleaseEvent(self, _event: QtGui.QMouseEvent) -> None:
         self._last_mouse_pos = None
         self._drag_button = 0
+        if self._is_dragging:
+            self._is_dragging = False
+            self.update()
 
     def wheelEvent(self, event: QtGui.QWheelEvent) -> None:
         delta = event.angleDelta().y()
@@ -154,24 +178,26 @@ class NativeQt3DCanvas(QtWidgets.QWidget):
         self._paint_scene(painter, max(1, self.width()), max(1, self.height()))
         painter.end()
 
-    def _project_factory(self, w: int, h: int, cx: float, cy: float, cz: float, span: float):
+    def _rotation_matrix_and_transform(
+        self, w: int, h: int, cx: float, cy: float, cz: float, span: float
+    ) -> Tuple[np.ndarray, float, float, float]:
         yaw = math.radians(self.yaw_deg)
         pitch = math.radians(self.pitch_deg)
         cy_cos, cy_sin = math.cos(yaw), math.sin(yaw)
         cp_cos, cp_sin = math.cos(pitch), math.sin(pitch)
+        # Rows produce (rx, ry2=depth, rz2=screen_up)
+        rot = np.array(
+            [
+                [cy_cos, cy_sin, 0.0],
+                [-cy_sin * cp_cos, cy_cos * cp_cos, -cp_sin],
+                [-cy_sin * cp_sin, cy_cos * cp_sin, cp_cos],
+            ],
+            dtype=np.float32,
+        )
         scale = (min(w, h) * 0.38 * self.zoom) / max(0.25, span)
         ox = w * 0.5 + self.pan_px[0]
         oy = h * 0.5 + self.pan_px[1]
-
-        def proj(x: float, y: float, z: float) -> Tuple[float, float, float]:
-            dx, dy, dz = x - cx, y - cy, z - cz
-            rx = dx * cy_cos + dy * cy_sin
-            ry = -dx * cy_sin + dy * cy_cos
-            ry2 = ry * cp_cos - dz * cp_sin
-            rz2 = ry * cp_sin + dz * cp_cos
-            return (ox + rx * scale, oy - rz2 * scale, ry2)
-
-        return proj, scale
+        return rot, float(scale), float(ox), float(oy)
 
     def _paint_scene(self, painter: QtGui.QPainter, w: int, h: int) -> None:
         painter.fillRect(0, 0, w, h, QtGui.QColor("#0F172A"))
@@ -183,44 +209,66 @@ class NativeQt3DCanvas(QtWidgets.QWidget):
             return
 
         frame = self._frame
-        if frame is None or not frame.atoms:
+        coords = self._coords_nm
+        if frame is None or coords is None or len(frame.atoms) == 0:
             painter.setPen(QtGui.QColor("#94A3B8"))
             painter.drawText(
                 QtCore.QRect(12, 12, w - 24, h - 24),
-                int(Qt.AlignCenter | Qt.TextWordWrap),
-                "尚未加载 3D 结构\n选择工作目录中的 .gro 文件即可实时预览结构、.ndx 分组高亮与 SA 溶剂蒸发 Z 切割面",
+                Qt.AlignCenter | Qt.TextWordWrap,
+                "尚未加载 3D 结构或轨迹\n支持工作目录中的 .gro / .xtc 轨迹实时预览、拓扑共价键、.ndx 分组高亮与 SA Z 切割面",
             )
             return
 
         atoms = frame.atoms
-        stride = max(1, len(atoms) // 12000)
-        sampled = atoms[::stride]
+        n_total = len(atoms)
+        max_budget = 6000 if self._is_dragging else 18000
+        stride = max(1, n_total // max_budget)
 
         bx, by, bz = frame.box_nm
         if bx > 0 and by > 0 and bz > 0:
             cx, cy, cz = bx * 0.5, by * 0.5, bz * 0.5
             span = max(bx, by, bz) * 0.65
         else:
-            xs = [a.x_nm for a in sampled]
-            ys = [a.y_nm for a in sampled]
-            zs = [a.z_nm for a in sampled]
-            cx = (min(xs) + max(xs)) * 0.5
-            cy = (min(ys) + max(ys)) * 0.5
-            cz = (min(zs) + max(zs)) * 0.5
-            span = max(max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs), 0.5) * 0.65
+            mins = coords.min(axis=0)
+            maxs = coords.max(axis=0)
+            cx, cy, cz = float((mins[0] + maxs[0]) * 0.5), float((mins[1] + maxs[1]) * 0.5), float((mins[2] + maxs[2]) * 0.5)
+            span = float(max(maxs[0] - mins[0], maxs[1] - mins[1], maxs[2] - mins[2], 0.5)) * 0.65
 
-        proj, scale = self._project_factory(w, h, cx, cy, cz, span)
+        rot, scale, ox, oy = self._rotation_matrix_and_transform(w, h, cx, cy, cz, span)
+        center_vec = np.array([cx, cy, cz], dtype=np.float32)
+
+        def _proj_point(px: float, py: float, pz: float) -> Tuple[float, float]:
+            v = (np.array([px, py, pz], dtype=np.float32) - center_vec) @ rot.T
+            return (ox + float(v[0]) * scale, oy - float(v[2]) * scale)
 
         if bx > 0 and by > 0 and bz > 0:
             corners = [
                 (0.0, 0.0, 0.0), (bx, 0.0, 0.0), (bx, by, 0.0), (0.0, by, 0.0),
                 (0.0, 0.0, bz), (bx, 0.0, bz), (bx, by, bz), (0.0, by, bz),
             ]
-            pc = [proj(*c) for c in corners]
+            pc = [_proj_point(*c) for c in corners]
             edges = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)]
             painter.setPen(QtGui.QPen(QtGui.QColor(148, 163, 184, 110), 1.1))
             for i, j in edges:
                 painter.drawLine(QtCore.QPointF(pc[i][0], pc[i][1]), QtCore.QPointF(pc[j][0], pc[j][1]))
+
+        # Vectorized projection for all (or LOD-sampled) atoms
+        sub_coords = coords[::stride] - center_vec
+        transformed = sub_coords @ rot.T
+        sx_arr = ox + transformed[:, 0] * scale
+        sy_arr = oy - transformed[:, 2] * scale
+        depth_arr = transformed[:, 1]
+
+        # Draw covalent bonds when stride == 1 and bond count is within interactive budget
+        if stride == 1 and self._bonds and len(self._bonds) <= 25000 and not self._is_dragging:
+            painter.setPen(QtGui.QPen(QtGui.QColor(148, 163, 184, 95), max(1.0, min(2.2, scale * 0.018))))
+            for u, v in self._bonds:
+                if u < n_total and v < n_total:
+                    ux, uy = float(sx_arr[u]), float(sy_arr[u])
+                    vx, vy = float(sx_arr[v]), float(sy_arr[v])
+                    # Skip periodic wrap-around long lines across box boundaries
+                    if (ux - vx) ** 2 + (uy - vy) ** 2 <= (scale * 0.45) ** 2:
+                        painter.drawLine(QtCore.QPointF(ux, uy), QtCore.QPointF(vx, vy))
 
         hl = self._highlighted_atoms
         sa = self._sa_preview
@@ -228,35 +276,40 @@ class NativeQt3DCanvas(QtWidgets.QWidget):
         sol_set = sa.solvent_atom_indices_1based if sa else set()
         has_focus = bool(hl or del_set)
 
-        draw_items = []
-        for a in sampled:
-            sx, sy, depth = proj(a.x_nm, a.y_nm, a.z_nm)
-            draw_items.append((depth, sx, sy, a))
-        draw_items.sort(key=lambda item: item[0], reverse=True)
-
+        order = np.argsort(-depth_arr)
+        sampled_atoms = atoms[::stride]
         base_r = max(2.2, min(7.5, scale * 0.065))
+        color_cache: Dict[Tuple[str, int], QtGui.QColor] = {}
+
         painter.setPen(Qt.NoPen)
-        for _depth, sx, sy, a in draw_items:
-            if sx < -20 or sx > w + 20 or sy < -20 or sy > h + 20:
+        for idx_ord in order:
+            sx = float(sx_arr[idx_ord])
+            sy = float(sy_arr[idx_ord])
+            if sx < -20.0 or sx > w + 20.0 or sy < -20.0 or sy > h + 20.0:
                 continue
-            r = base_r * (0.65 if a.element == "H" else 1.0)
+            a = sampled_atoms[int(idx_ord)]
+            r = base_r * (0.65 if a.element == "H" else (1.35 if a.element.startswith("CG_") else 1.0))
             if a.serial_1based in del_set:
                 col = QtGui.QColor("#F97316")
                 r *= 1.32
             elif a.serial_1based in hl:
                 col = QtGui.QColor("#38BDF8")
                 r *= 1.30
-            elif has_focus:
-                col = QtGui.QColor(ELEMENT_COLORS_HEX.get(a.element, "#64748B"))
-                col.setAlpha(55 if a.serial_1based in sol_set else 115)
             else:
-                col = QtGui.QColor(ELEMENT_COLORS_HEX.get(a.element, "#94A3B8"))
+                alpha = (55 if a.serial_1based in sol_set else 115) if has_focus else 255
+                ck = (a.element, alpha)
+                col = color_cache.get(ck)
+                if col is None:
+                    col = QtGui.QColor(ELEMENT_COLORS_HEX.get(a.element, "#94A3B8"))
+                    if alpha < 255:
+                        col.setAlpha(alpha)
+                    color_cache[ck] = col
             painter.setBrush(col)
             painter.drawEllipse(QtCore.QPointF(sx, sy), r, r)
 
         if sa is not None and bx > 0 and by > 0:
             zc = sa.z_cut_nm
-            quad = [proj(0.0, 0.0, zc), proj(bx, 0.0, zc), proj(bx, by, zc), proj(0.0, by, zc)]
+            quad = [_proj_point(0.0, 0.0, zc), _proj_point(bx, 0.0, zc), _proj_point(bx, by, zc), _proj_point(0.0, by, zc)]
             poly = QtGui.QPolygonF([QtCore.QPointF(p[0], p[1]) for p in quad])
             plane_fill = QtGui.QColor(249, 115, 22, 62) if "top" in sa.mode else QtGui.QColor(56, 189, 248, 62)
             plane_edge = QtGui.QColor("#FB923C") if "top" in sa.mode else QtGui.QColor("#38BDF8")
@@ -266,6 +319,8 @@ class NativeQt3DCanvas(QtWidgets.QWidget):
 
         painter.setPen(QtGui.QColor("#E2E8F0"))
         hud = f"Atoms: {frame.atom_count:,}"
+        if self._bonds and stride == 1:
+            hud += f" | Bonds: {len(self._bonds):,}"
         if stride > 1:
             hud += f" (1:{stride} LOD)"
         if bx > 0:
@@ -303,7 +358,7 @@ class LiveTrajectoryWatcher(QtCore.QObject):
                 if not entry.is_file():
                     continue
                 low = entry.name.lower()
-                if low.endswith(".gro") and not low.startswith("preview_tagged"):
+                if (low.endswith(".gro") or low.endswith(".xtc")) and not low.startswith("preview_tagged"):
                     st = entry.stat()
                     snap[entry.path] = (int(st.st_mtime_ns), int(st.st_size))
         except OSError:
@@ -327,6 +382,7 @@ class LiveTrajectoryWatcher(QtCore.QObject):
 class _IpcUiBridge(QtCore.QObject):
     sa_delete_requested = Signal(int)
     ndx_group_requested = Signal(str)
+    frame_requested = Signal(int)
 
 
 class ViewportDockPanel(QtWidgets.QFrame):
@@ -336,7 +392,7 @@ class ViewportDockPanel(QtWidgets.QFrame):
     def __init__(
         self,
         get_work_dir: Callable[[], Optional[str]],
-        gui_version: str = "4.4.4",
+        gui_version: str = "4.4.6",
         configured_molnova_exe: str = "",
         parent: Optional[QtWidgets.QWidget] = None,
     ) -> None:
@@ -345,19 +401,24 @@ class ViewportDockPanel(QtWidgets.QFrame):
         self._get_work_dir = get_work_dir
         self._gui_version = gui_version
         self._frame: Optional[GroFrame] = None
+        self._bonds: List[Tuple[int, int]] = []
+        self._traj_reader: Optional[TrajectoryStreamReader] = None
+        self._current_frame_idx: int = 0
         self._ndx_groups: Dict[str, List[int]] = {}
         self._sa_context = {"resname": "CF", "atoms_per_mol": 5, "delete_num": 0, "mode": "z_top"}
         self._syncing_slider = False
+        self._syncing_traj_slider = False
         self._render_worker: Optional[_MolNovaRenderWorker] = None
 
         self.molnova = MolNovaSidecarPlugin(configured_exe=configured_molnova_exe, gui_version=gui_version)
         self.ipc = ViewportIpcBridge(on_command=self._on_ipc_command)
         self.watcher = LiveTrajectoryWatcher(parent=self)
-        self.watcher.structure_updated.connect(self.load_structure_file)
+        self.watcher.structure_updated.connect(self._on_watched_file_updated)
 
         self._ipc_cmd_signal_proxy = _IpcUiBridge(self)
         self._ipc_cmd_signal_proxy.sa_delete_requested.connect(self._apply_external_delete_count)
         self._ipc_cmd_signal_proxy.ndx_group_requested.connect(self.select_ndx_group)
+        self._ipc_cmd_signal_proxy.frame_requested.connect(self.seek_trajectory_frame)
 
         self._build_ui()
 
@@ -411,6 +472,35 @@ class ViewportDockPanel(QtWidgets.QFrame):
 
         self.canvas = NativeQt3DCanvas(self)
         root.addWidget(self.canvas, stretch=1)
+
+        # Trajectory timeline scrubber (auto-enabled for .xtc and multi-frame .gro)
+        traj_frame = QtWidgets.QFrame()
+        traj_layout = QtWidgets.QHBoxLayout(traj_frame)
+        traj_layout.setContentsMargins(0, 1, 0, 1)
+        traj_layout.setSpacing(5)
+
+        self.prev_frame_btn = QtWidgets.QPushButton("◀")
+        self.prev_frame_btn.setFixedWidth(26)
+        self.prev_frame_btn.setEnabled(False)
+        self.prev_frame_btn.clicked.connect(lambda: self.seek_trajectory_frame(self._current_frame_idx - 1))
+        traj_layout.addWidget(self.prev_frame_btn)
+
+        self.traj_slider = QtWidgets.QSlider(Qt.Horizontal)
+        self.traj_slider.setRange(0, 0)
+        self.traj_slider.setEnabled(False)
+        self.traj_slider.valueChanged.connect(self._on_traj_slider_changed)
+        traj_layout.addWidget(self.traj_slider, stretch=1)
+
+        self.next_frame_btn = QtWidgets.QPushButton("▶")
+        self.next_frame_btn.setFixedWidth(26)
+        self.next_frame_btn.setEnabled(False)
+        self.next_frame_btn.clicked.connect(lambda: self.seek_trajectory_frame(self._current_frame_idx + 1))
+        traj_layout.addWidget(self.next_frame_btn)
+
+        self.traj_info_lbl = QtWidgets.QLabel("单帧结构")
+        self.traj_info_lbl.setStyleSheet("font-size: 11px;")
+        traj_layout.addWidget(self.traj_info_lbl)
+        root.addWidget(traj_frame)
 
         sa_frame = QtWidgets.QFrame()
         sa_layout = QtWidgets.QHBoxLayout(sa_frame)
@@ -482,16 +572,20 @@ class ViewportDockPanel(QtWidgets.QFrame):
         if not wd or not os.path.isdir(wd):
             return
         p_wd = Path(wd)
-        gros = sorted(
-            [p for p in p_wd.glob("*.gro") if not p.name.startswith("preview_tagged")],
+        candidates = sorted(
+            [
+                p
+                for p in (*p_wd.glob("*.gro"), *p_wd.glob("*.xtc"))
+                if not p.name.startswith("preview_tagged")
+            ],
             key=lambda p: p.stat().st_mtime,
             reverse=True,
         )
         current_path = self.gro_combo.currentData()
         self.gro_combo.blockSignals(True)
         self.gro_combo.clear()
-        for gp in gros:
-            self.gro_combo.addItem(gp.name, str(gp))
+        for cp in candidates:
+            self.gro_combo.addItem(cp.name, str(cp))
         if current_path:
             idx = self.gro_combo.findData(current_path)
             if idx >= 0:
@@ -506,23 +600,115 @@ class ViewportDockPanel(QtWidgets.QFrame):
             self.load_structure_file(str(self.gro_combo.currentData()))
         self._update_status_footer()
 
-    def load_structure_file(self, gro_path: str) -> bool:
-        if not gro_path or not os.path.isfile(gro_path):
+    def _resolve_template_and_bonds(self, file_path: Path, atom_count: int) -> Tuple[Optional[GroFrame], List[Tuple[int, int]]]:
+        wd = Path(self._get_work_dir() or str(file_path.parent))
+        tpl: Optional[GroFrame] = None
+        if file_path.suffix.lower() == ".xtc":
+            for gp in sorted(wd.glob("*.gro"), key=lambda p: p.stat().st_mtime, reverse=True):
+                if gp.name.startswith("preview_tagged"):
+                    continue
+                try:
+                    cand = parse_gro_frame(gp)
+                    if atom_count <= 0 or cand.atom_count == atom_count:
+                        tpl = cand
+                        break
+                except Exception:
+                    continue
+        bonds: List[Tuple[int, int]] = []
+        tops = sorted(wd.glob("*.top"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if tops and atom_count > 0:
+            bonds = parse_topology_bonds(tops[0], atom_count)
+        return tpl, bonds
+
+    def _on_watched_file_updated(self, path: str) -> None:
+        # On live MD growth, jump automatically to the latest frame
+        if self.load_structure_file(path) and self._traj_reader and self._traj_reader.frame_count > 1:
+            self.seek_trajectory_frame(self._traj_reader.frame_count - 1)
+
+    def load_structure_file(self, struct_or_traj_path: str) -> bool:
+        if not struct_or_traj_path or not os.path.isfile(struct_or_traj_path):
             return False
+        fp = Path(struct_or_traj_path)
+        ext = fp.suffix.lower()
         try:
-            self._frame = parse_gro_frame(gro_path)
+            if ext == ".xtc":
+                tpl, bonds = self._resolve_template_and_bonds(fp, 0)
+                reader = TrajectoryStreamReader(fp, template_frame=tpl)
+                if reader.frame_count == 0:
+                    raise ValueError("XTC 轨迹不包含有效帧")
+                if tpl is None and reader.frames[0].natoms > 0:
+                    tpl, bonds = self._resolve_template_and_bonds(fp, reader.frames[0].natoms)
+                    reader.template_frame = tpl
+                elif not bonds and reader.frames[0].natoms > 0:
+                    _, bonds = self._resolve_template_and_bonds(fp, reader.frames[0].natoms)
+                self._traj_reader = reader
+                self._current_frame_idx = 0
+                self._frame = reader.read_frame(0)
+                self._bonds = bonds or infer_covalent_bonds_fast(self._frame.atoms)
+            else:
+                reader = TrajectoryStreamReader(fp)
+                if reader.frame_count > 1:
+                    self._traj_reader = reader
+                    self._current_frame_idx = 0
+                    self._frame = reader.read_frame(0)
+                else:
+                    self._traj_reader = None
+                    self._current_frame_idx = 0
+                    self._frame = parse_gro_frame(fp)
+                _, bonds = self._resolve_template_and_bonds(fp, self._frame.atom_count)
+                self._bonds = bonds or infer_covalent_bonds_fast(self._frame.atoms)
         except Exception as exc:
-            self.log_requested.emit(f"[3D视口] 解析结构失败 ({os.path.basename(gro_path)}): {exc}", "warning")
+            self.log_requested.emit(f"[3D视口] 解析结构/轨迹失败 ({fp.name}): {exc}", "warning")
             return False
 
-        idx = self.gro_combo.findData(gro_path)
+        idx = self.gro_combo.findData(struct_or_traj_path)
         if idx < 0:
             self.gro_combo.blockSignals(True)
-            self.gro_combo.insertItem(0, os.path.basename(gro_path), gro_path)
+            self.gro_combo.insertItem(0, fp.name, struct_or_traj_path)
             self.gro_combo.setCurrentIndex(0)
             self.gro_combo.blockSignals(False)
+
+        self._update_trajectory_controls()
         self._refresh_scene_presentation()
         return True
+
+    def load_trajectory_file(self, xtc_path: str) -> bool:
+        """Convenience alias for loading binary `.xtc` or multi-frame `.gro` trajectories."""
+        return self.load_structure_file(xtc_path)
+
+    def _update_trajectory_controls(self) -> None:
+        n_frames = self._traj_reader.frame_count if self._traj_reader is not None else 1
+        has_multi = n_frames > 1
+        self._syncing_traj_slider = True
+        self.traj_slider.setRange(0, max(0, n_frames - 1))
+        self.traj_slider.setValue(self._current_frame_idx if has_multi else 0)
+        self._syncing_traj_slider = False
+        self.traj_slider.setEnabled(has_multi)
+        self.prev_frame_btn.setEnabled(has_multi and self._current_frame_idx > 0)
+        self.next_frame_btn.setEnabled(has_multi and self._current_frame_idx < n_frames - 1)
+        if has_multi and self._traj_reader is not None:
+            meta = self._traj_reader.frames[self._current_frame_idx]
+            self.traj_info_lbl.setText(f"帧 {self._current_frame_idx + 1}/{n_frames} · {meta.time_ps:.2f} ps")
+        else:
+            self.traj_info_lbl.setText("单帧结构")
+
+    def seek_trajectory_frame(self, frame_index: int) -> bool:
+        if self._traj_reader is None or self._traj_reader.frame_count == 0:
+            return False
+        clamped = max(0, min(self._traj_reader.frame_count - 1, int(frame_index)))
+        try:
+            self._frame = self._traj_reader.read_frame(clamped)
+            self._current_frame_idx = clamped
+        except Exception as exc:
+            self.log_requested.emit(f"[3D视口] 读取轨迹帧 #{clamped} 失败: {exc}", "warning")
+            return False
+        self._update_trajectory_controls()
+        self._refresh_scene_presentation()
+        return True
+
+    def _on_traj_slider_changed(self, value: int) -> None:
+        if not self._syncing_traj_slider:
+            self.seek_trajectory_frame(value)
 
     def load_ndx_file(self, ndx_path: str) -> None:
         self._ndx_groups = parse_ndx_atom_map(ndx_path)
@@ -558,15 +744,25 @@ class ViewportDockPanel(QtWidgets.QFrame):
             self._refresh_scene_presentation()
 
     def build_current_scene_state(self, dpi: int = 300, background: str = "white") -> ViewportSceneState:
-        gro_path = str(self.gro_combo.currentData() or (self._frame.source_path if self._frame else ""))
-        wd = self._get_work_dir() or (str(Path(gro_path).parent) if gro_path else "")
-        xtc_cand = ""
+        sel_path = str(self.gro_combo.currentData() or (self._frame.source_path if self._frame else ""))
+        wd = self._get_work_dir() or (str(Path(sel_path).parent) if sel_path else "")
+        xtc_cand = sel_path if sel_path.lower().endswith(".xtc") else ""
+        gro_path = sel_path if not sel_path.lower().endswith(".xtc") else ""
         top_cand = ""
         if wd and os.path.isdir(wd):
-            xtcs = sorted(Path(wd).glob("*.xtc"), key=lambda p: p.stat().st_mtime, reverse=True)
+            if not gro_path:
+                gros = sorted(
+                    [p for p in Path(wd).glob("*.gro") if not p.name.startswith("preview_tagged")],
+                    key=lambda p: p.stat().st_mtime,
+                    reverse=True,
+                )
+                if gros:
+                    gro_path = str(gros[0])
+            if not xtc_cand:
+                xtcs = sorted(Path(wd).glob("*.xtc"), key=lambda p: p.stat().st_mtime, reverse=True)
+                if xtcs:
+                    xtc_cand = str(xtcs[0])
             tops = sorted(Path(wd).glob("*.top"), key=lambda p: p.stat().st_mtime, reverse=True)
-            if xtcs:
-                xtc_cand = str(xtcs[0])
             if tops:
                 top_cand = str(tops[0])
 
@@ -584,9 +780,10 @@ class ViewportDockPanel(QtWidgets.QFrame):
             )
 
         return ViewportSceneState(
-            structure_path=gro_path,
+            structure_path=gro_path or sel_path,
             trajectory_path=xtc_cand,
             topology_path=top_cand,
+            frame_index=self._current_frame_idx,
             highlighted_ndx_group=grp,
             highlighted_atoms_1based=hl_atoms,
             sa_preview=sa_prev,
@@ -614,6 +811,7 @@ class ViewportDockPanel(QtWidgets.QFrame):
             frame=self._frame,
             highlighted_atoms=state.highlighted_atoms_1based,
             sa_preview=sa,
+            bonds=self._bonds,
         )
 
         if self.ipc.is_running and state.structure_path:
@@ -621,6 +819,8 @@ class ViewportDockPanel(QtWidgets.QFrame):
                 "scene.sync",
                 {
                     "structure": state.structure_path,
+                    "trajectory": state.trajectory_path,
+                    "frame_index": state.frame_index,
                     "ndx_group": state.highlighted_ndx_group,
                     "highlighted_count": len(state.highlighted_atoms_1based),
                     "sa_preview": (
@@ -678,7 +878,7 @@ class ViewportDockPanel(QtWidgets.QFrame):
     def open_in_molnova_window(self) -> None:
         state = self.build_current_scene_state(dpi=300, background="white")
         if not state.structure_path:
-            self.log_requested.emit("[3D视口] 请先选择工作目录中的 .gro 结构文件", "warning")
+            self.log_requested.emit("[3D视口] 请先选择工作目录中的 .gro / .xtc 文件", "warning")
             return
         wd = self._get_work_dir() or str(Path(state.structure_path).parent)
         if not self.molnova.is_available(work_dir=wd):
@@ -697,7 +897,7 @@ class ViewportDockPanel(QtWidgets.QFrame):
     def export_publication_3d_figure(self) -> None:
         state = self.build_current_scene_state(dpi=600, background="transparent")
         if not state.structure_path:
-            self.log_requested.emit("[3D出版渲染] 请先加载结构文件", "warning")
+            self.log_requested.emit("[3D出版渲染] 请先加载结构或轨迹文件", "warning")
             return
         wd = self._get_work_dir() or str(Path(state.structure_path).parent)
         out_dir = Path(wd) / "figures_3d"
@@ -776,6 +976,10 @@ class ViewportDockPanel(QtWidgets.QFrame):
             grp = str(payload.get("group", ""))
             self._ipc_cmd_signal_proxy.ndx_group_requested.emit(grp)
             return {"accepted": True, "group": grp}
+        if cmd == "trajectory.seek_frame":
+            f_idx = max(0, int(payload.get("frame_index", 0)))  # type: ignore[arg-type]
+            self._ipc_cmd_signal_proxy.frame_requested.emit(f_idx)
+            return {"accepted": True, "frame_index": f_idx}
         return {"accepted": False, "reason": f"unknown_cmd:{cmd}"}
 
     def _apply_external_delete_count(self, count: int) -> None:

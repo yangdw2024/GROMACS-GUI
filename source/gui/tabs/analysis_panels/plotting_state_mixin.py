@@ -4,7 +4,7 @@
 import os
 import glob
 
-from PyQt5.QtWidgets import (
+from gui.qt_compat import (
     QMessageBox
 )
 

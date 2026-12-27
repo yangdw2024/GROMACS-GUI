@@ -2,7 +2,7 @@
 """Step 1-12 card builders, box geometry, and topology reuse state machine for MdTab."""
 
 
-from PyQt5.QtWidgets import (
+from gui.qt_compat import (
     QHBoxLayout, QGridLayout, QLabel, QLineEdit,
     QPushButton, QComboBox, QDoubleSpinBox, QGroupBox, QCheckBox
 )

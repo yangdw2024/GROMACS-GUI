@@ -4,13 +4,13 @@
 自绘实时曲线控件（CurveWidget）
 """
 
-from PyQt5.QtWidgets import QWidget, QSizePolicy
+from gui.qt_compat import QWidget, QSizePolicy
 
 
-from PyQt5.QtCore import Qt, QRect, QPointF
+from gui.qt_compat import Qt, QRect, QPointF
 
 
-from PyQt5.QtGui import QFont, QColor, QPainter, QPen
+from gui.qt_compat import QFont, QColor, QPainter, QPen
 
 
 # =============================================================================

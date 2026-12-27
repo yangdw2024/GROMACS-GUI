@@ -305,7 +305,7 @@ class VersionManager:
 
             result = subprocess.run(
                 [str(gmx_exe), "--version"],
-                capture_output=True, text=True, timeout=15,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
                 startupinfo=startupinfo
             )
             if result.returncode != 0:
@@ -425,7 +425,7 @@ class VersionManager:
                 result = subprocess.run(
                     [str(gmx_exe), "mdrun", "-h"],
                     capture_output=True,
-                    text=True,
+                    text=True, encoding="utf-8", errors="replace",
                     timeout=10,
                     creationflags=subprocess.CREATE_NO_WINDOW
                 )
@@ -869,7 +869,7 @@ class VersionManager:
 
             result = subprocess.run(
                 [gmx_exe, "--version"],
-                capture_output=True, text=True, timeout=15,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
                 startupinfo=startupinfo
             )
             out = result.stdout + result.stderr

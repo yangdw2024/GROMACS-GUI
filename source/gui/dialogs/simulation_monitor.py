@@ -7,15 +7,15 @@
 from datetime import datetime
 import os
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import (
+from gui.qt_compat import Qt
+from gui.qt_compat import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QGroupBox,
     QSpinBox, QScrollArea, QFileDialog, QGridLayout, QMessageBox, QPlainTextEdit,
     QDialog, QSplitter
 )
 
 
-from PyQt5.QtGui import QFont, QColor
+from gui.qt_compat import QFont, QColor
 
 
 from gui.widgets.curve_widget import CurveWidget

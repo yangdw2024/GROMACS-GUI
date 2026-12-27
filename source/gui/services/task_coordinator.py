@@ -10,8 +10,9 @@ import os
 import time
 from typing import List
 
-from PyQt5.QtCore import QTimer
-from PyQt5.QtWidgets import QMessageBox
+from gui.qt_compat import exec_dialog
+from gui.qt_compat import QTimer
+from gui.qt_compat import QMessageBox
 
 from gui.dialogs.error_diagnosis import ErrorDiagnosisDialog
 from gui.workers.gromacs_worker import GromacsWorker
@@ -330,7 +331,7 @@ class TaskCoordinator:
         gui = self._gui
         if gui._last_diagnoses:
             dlg = ErrorDiagnosisDialog(gui, gui._last_diagnoses)
-            dlg.exec_()
+            exec_dialog(dlg)
 
     def show_error_diagnosis(self) -> None:
         gui = self._gui

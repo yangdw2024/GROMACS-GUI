@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-from PyQt5.QtCore import pyqtSignal, QThread
+from gui.qt_compat import pyqtSignal, QThread
 
 from core.io_safety import kill_process_tree
 
@@ -70,6 +70,27 @@ class GromacsWorker(QThread):
             self.outcome_status = "failed"
         self._close_job()
         self.finished_signal.emit(overall_success)
+
+    def _build_posix_mem_limit_preexec(self):
+        if sys.platform.startswith("win") or self.mem_limit_gb is None:
+            return None
+        try:
+            import resource
+            limit_bytes = int(float(self.mem_limit_gb) * (1024 ** 3))
+            if limit_bytes <= 0:
+                return None
+
+            def _apply_rlimit():
+                try:
+                    _soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+                    cap = limit_bytes if hard in (-1, resource.RLIM_INFINITY) else min(limit_bytes, hard)
+                    resource.setrlimit(resource.RLIMIT_AS, (cap, hard))
+                except Exception:
+                    pass
+
+            return _apply_rlimit
+        except Exception:
+            return None
 
     def _create_job_with_mem_limit(self):
         if not sys.platform.startswith("win") or self.mem_limit_gb is None:
@@ -208,6 +229,9 @@ class GromacsWorker(QThread):
                 if self._job_handle:
                     self._assign_process_to_job(self.process.pid)
             else:
+                posix_preexec = self._build_posix_mem_limit_preexec()
+                if posix_preexec is not None:
+                    self.log_signal.emit(f"POSIX 内存限制已启用 (RLIMIT_AS): {self.mem_limit_gb} GB", "info")
                 self.process = subprocess.Popen(
                     cmd,
                     cwd=self.work_dir,
@@ -219,6 +243,7 @@ class GromacsWorker(QThread):
                     errors='replace',
                     bufsize=1,
                     env=self.env,
+                    preexec_fn=posix_preexec,
                     shell=False
                 )
 

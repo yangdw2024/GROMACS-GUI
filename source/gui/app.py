@@ -14,16 +14,16 @@ from gui.app_context import VERSION_CONFIG
 from gui.qt_compat import QT_API, QT_LICENSE_SUMMARY, exec_app, exec_dialog
 
 
-from PyQt5.QtWidgets import (
+from gui.qt_compat import (
     QApplication, QVBoxLayout, QHBoxLayout, QPushButton, QTextEdit, QMessageBox,
     QDialog
 )
 
 
-from PyQt5.QtCore import Qt, QTimer
+from gui.qt_compat import Qt, QTimer
 
 
-from PyQt5.QtGui import QColor, QPalette
+from gui.qt_compat import QColor, QPalette
 
 
 from gui.main_window import GromacsGUI

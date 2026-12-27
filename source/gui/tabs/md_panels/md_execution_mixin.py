@@ -4,8 +4,8 @@
 import os
 from typing import Optional, List
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import (
+from gui.qt_compat import Qt
+from gui.qt_compat import (
     QInputDialog
 )
 

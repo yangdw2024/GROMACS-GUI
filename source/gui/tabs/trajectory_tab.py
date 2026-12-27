@@ -13,8 +13,8 @@ import os
 import subprocess
 from typing import Optional, Callable
 
-from PyQt5.QtCore import pyqtSignal
-from PyQt5.QtWidgets import (
+from gui.qt_compat import pyqtSignal
+from gui.qt_compat import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
     QPushButton, QComboBox, QDoubleSpinBox, QGroupBox, QScrollArea,
     QFileDialog, QMessageBox

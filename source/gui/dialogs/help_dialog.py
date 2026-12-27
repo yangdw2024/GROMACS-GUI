@@ -5,12 +5,12 @@
 """
 
 
-from PyQt5.QtWidgets import (
+from gui.qt_compat import (
     QWidget, QVBoxLayout, QPushButton, QTextEdit, QTabWidget, QDialog
 )
 
 
-from PyQt5.QtCore import Qt
+from gui.qt_compat import Qt
 
 
 # =============================================================================
@@ -34,7 +34,7 @@ class HelpDialog(QDialog):
         intro_text.setReadOnly(True)
         intro_text.setText("""GROMACS GUI 分子动力学模拟平台
 
-这是一个基于 PyQt5 的 GROMACS 可视化操作界面，帮助用户轻松完成分子动力学模拟的全流程。
+这是一个基于 PySide6 / PyQt5 双栈的 GROMACS 可视化工作台，帮助用户轻松完成分子动力学模拟的全流程。
 
 主要功能模块：
 1. 分子动力学模拟 - 能量最小化、NVT/NPT平衡、生产模拟

@@ -112,7 +112,7 @@ class ResourceMonitor:
             if sys.platform == "win32":
                 result = subprocess.run(
                     ["wmic", "cpu", "get", "NumberOfCores", "/format:list"],
-                    capture_output=True, text=True, timeout=5
+                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5
                 )
                 for line in result.stdout.split("\n"):
                     line = line.strip()
@@ -165,7 +165,7 @@ class ResourceMonitor:
             try:
                 result = subprocess.run(
                     ["wmic", "computersystem", "get", "totalphysicalmemory"],
-                    capture_output=True, text=True, timeout=10
+                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10
                 )
                 lines = result.stdout.strip().split("\n")
                 for line in lines[1:]:
@@ -175,7 +175,7 @@ class ResourceMonitor:
                         break
                 result2 = subprocess.run(
                     ["wmic", "os", "get", "freephysicalmemory"],
-                    capture_output=True, text=True, timeout=10
+                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10
                 )
                 lines2 = result2.stdout.strip().split("\n")
                 for line in lines2[1:]:
@@ -223,7 +223,7 @@ class ResourceMonitor:
         try:
             result = subprocess.run(
                 ["nvidia-smi", "-L"],
-                capture_output=True, text=True, timeout=2
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=2
             )
             return result.returncode == 0 and bool(result.stdout.strip())
         except Exception:
@@ -234,7 +234,7 @@ class ResourceMonitor:
             result = subprocess.run(
                 ["nvidia-smi", "--query-gpu=name,memory.total,memory.used,utilization.gpu",
                  "--format=csv,noheader,nounits"],
-                capture_output=True, text=True, timeout=2
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=2
             )
             if result.returncode == 0:
                 parts = result.stdout.strip().split(",")
@@ -356,7 +356,7 @@ class ResourceMonitor:
         try:
             result = subprocess.run(
                 ["wmic", "cpu", "get", "Name,NumberOfCores,NumberOfLogicalProcessors", "/format:list"],
-                capture_output=True, text=True, timeout=10
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10
             )
             for line in result.stdout.split("\n"):
                 line = line.strip()
@@ -446,7 +446,7 @@ class ResourceMonitor:
         try:
             result = subprocess.run(
                 ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"],
-                capture_output=True, text=True, timeout=2
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=2
             )
             if result.returncode == 0:
                 driver_version = result.stdout.strip()

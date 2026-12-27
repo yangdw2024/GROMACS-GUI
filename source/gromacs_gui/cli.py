@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Command-line entrypoints for `gromacs-gui`, `gromacs-gui-validate`, and `gromacs-gui-hpc-bundle`."""
+"""Command-line entrypoints for `gromacs-gui`, `gromacs-gui-validate`, `gromacs-gui-hpc-bundle`, and `gromacs-gui-import-bundle`."""
 
 from __future__ import annotations
 
@@ -26,7 +26,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             "Usage:\n"
             "  gromacs-gui [--smoke-test | --version | --help]\n"
             "  gromacs-gui-validate [--mdp FILE] [--stage STAGE] [--gro FILE] [--log FILE] [--json]\n"
-            "  gromacs-gui-hpc-bundle --work-dir DIR [--out ZIP] [--scheduler slurm|pbs|local]\n"
+            "  gromacs-gui-hpc-bundle --work-dir DIR [--out ZIP] [--remote-action push|status|pull]\n"
+            "  gromacs-gui-import-bundle --source DIR_OR_ZIP --work-dir DIR [--json]\n"
         )
         return 0
 
@@ -119,13 +120,13 @@ def validate_main(argv: Optional[List[str]] = None) -> int:
 
 
 def hpc_bundle_main(argv: Optional[List[str]] = None) -> int:
-    """Headless reproducible HPC job bundle exporter CLI."""
+    """Headless reproducible HPC job bundle exporter & OpenSSH sync CLI."""
     parser = argparse.ArgumentParser(
         prog="gromacs-gui-hpc-bundle",
-        description="Compile a physically validated, reproducible GROMACS HPC job bundle (Slurm/PBS/Local).",
+        description="Compile or sync a physically validated, reproducible GROMACS HPC job bundle (Slurm/PBS/Local + OpenSSH).",
     )
     parser.add_argument("--version", "-V", action="version", version=f"gromacs-gui-hpc-bundle {__version__}")
-    parser.add_argument("--work-dir", required=True, help="Simulation working directory containing .gro/.top/.mdp")
+    parser.add_argument("--work-dir", required=True, help="Simulation working directory")
     parser.add_argument("--out", default="", help="Output .zip path (defaults to <work-dir>/<name>_hpc_bundle.zip)")
     parser.add_argument(
         "--scheduler",
@@ -139,13 +140,28 @@ def hpc_bundle_main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--gpus", type=int, default=1, help="GPUs per node")
     parser.add_argument("--walltime", default="48:00:00", help="Job walltime limit (HH:MM:SS)")
     parser.add_argument("--allow-warn", action="store_true", help="Proceed when MDP validation reports warnings")
+    parser.add_argument("--remote-action", choices=["", "push", "status", "pull"], default="", help="Optional OpenSSH cluster sync action")
+    parser.add_argument("--remote-host", default="", help="SSH target user@cluster")
+    parser.add_argument("--remote-dir", default="", help="Remote cluster directory path")
+    parser.add_argument("--ssh-port", type=int, default=22, help="SSH port (default: 22)")
+    parser.add_argument("--dry-run", action="store_true", help="Print SSH/SCP commands without executing")
     parsed = parser.parse_args(argv)
 
-    try:
-        from simulation.hpc_bundle import HpcJobConfig, compile_reproducible_hpc_bundle
-    except ImportError as exc:
-        print(f"HPC bundle compiler unavailable: {exc}", file=sys.stderr)
-        return 1
+    from simulation.hpc_bundle import HpcJobConfig, compile_reproducible_hpc_bundle, sync_hpc_cluster_ssh
+
+    if parsed.remote_action in {"status", "pull"}:
+        if not parsed.remote_host or not parsed.remote_dir:
+            parser.error("--remote-host and --remote-dir are required for --remote-action status|pull")
+        sync_res = sync_hpc_cluster_ssh(
+            action=parsed.remote_action,
+            remote_host=parsed.remote_host,
+            remote_dir=parsed.remote_dir,
+            local_work_dir=parsed.work_dir,
+            ssh_port=parsed.ssh_port,
+            dry_run=parsed.dry_run,
+        )
+        print(json.dumps(sync_res, ensure_ascii=False, indent=2))
+        return 0 if sync_res.get("status") in {"OK", "DRY_RUN"} else 1
 
     cfg = HpcJobConfig(
         job_name=parsed.job_name,
@@ -160,9 +176,43 @@ def hpc_bundle_main(argv: Optional[List[str]] = None) -> int:
         output_zip=parsed.out or None,
         job_config=cfg,
         strict_warnings=not parsed.allow_warn,
+        gui_version=__version__,
     )
+    if result.get("status") == "OK" and parsed.remote_action == "push":
+        if not parsed.remote_host or not parsed.remote_dir:
+            parser.error("--remote-host and --remote-dir are required for --remote-action push")
+        sched = parsed.scheduler if parsed.scheduler in {"slurm", "pbs"} else "slurm"
+        result["remote_sync"] = sync_hpc_cluster_ssh(
+            action="push",
+            remote_host=parsed.remote_host,
+            remote_dir=parsed.remote_dir,
+            local_work_dir=parsed.work_dir,
+            bundle_zip=result["bundle_zip"],
+            scheduler=sched,
+            ssh_port=parsed.ssh_port,
+            dry_run=parsed.dry_run,
+        )
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if result.get("status") == "OK" else 1
+
+
+def import_bundle_main(argv: Optional[List[str]] = None) -> int:
+    """Headless first-mile organic `.itp`/`.gro` & `MolForge` bundle importer CLI."""
+    parser = argparse.ArgumentParser(
+        prog="gromacs-gui-import-bundle",
+        description="Import a MolForge run_bundle or Sobtop/ACPYPE/LigParGen organic (.gro + .itp) system with auto-hoisted [ atomtypes ].",
+    )
+    parser.add_argument("--version", "-V", action="version", version=f"gromacs-gui-import-bundle {__version__}")
+    parser.add_argument("--source", required=True, help="Source directory or .zip bundle")
+    parser.add_argument("--work-dir", required=True, help="Target GROMACS working directory")
+    parser.add_argument("--defaults", default="1 2 yes 0.5 0.833333", help="GROMACS [ defaults ] rule line")
+    parsed = parser.parse_args(argv)
+
+    from simulation.system_importer import import_organic_or_molforge_system
+
+    res = import_organic_or_molforge_system(parsed.source, parsed.work_dir, defaults_rule=parsed.defaults)
+    print(json.dumps(res.to_dict(), ensure_ascii=False, indent=2))
+    return 0 if res.status == "OK" else 1
 
 
 if __name__ == "__main__":

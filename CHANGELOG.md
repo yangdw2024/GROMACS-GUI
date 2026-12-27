@@ -4,6 +4,14 @@
 
 ---
 
+## [v4.4.6] - 2026-12-27
+
+- **100% `PySide6` (LGPL-3.0) Migration**: Migrated all 31 GUI modules to `gui.qt_compat` (`0` bare `PyQt5` imports outside `qt_compat.py`), promoted `PySide6>=6.8.0,<6.11.0` to primary dependency for native macOS Apple Silicon (`arm64`), Windows 10/11, and Linux support, and switched Windows Portable Release packaging to LGPL-3.0 `PySide6`.
+- **Non-Shadowing Namespace & Wheel Version Parity**: Replaced `sys.path` mutation in `gromacs_gui` with a tail `MetaPathFinder` (preventing `utils`/`core` shadowing) and fixed clean-room wheel `__version__` detection.
+- **Native `.xtc` Binary Trajectory Streamer & Vectorized 3D Viewport**: Added pure-Python GROMACS `3dfcoord` `.xtc` / multi-frame `.gro` sparse indexing & bit-exact decoding (`TrajectoryStreamReader`), topology `[ bonds ]` & spatial cell-list covalent bond rendering, Martini CG bead colors, NumPy-vectorized 3D projection, and timeline frame scrubbing.
+- **First-Mile Organic / `MolForge` System Importer**: Added `simulation.system_importer`, `StructureTab` import card, and `gromacs-gui-import-bundle` CLI to import `MolForge` (`dynamol.run_bundle.v1`) and Sobtop/ACPYPE/LigParGen `.itp`+`.gro` systems with automatic `[ atomtypes ]` hoisting and deduplication.
+- **Cross-Platform Process Hygiene & OpenSSH HPC Sync**: Enforced explicit UTF-8 subprocess decoding across 51 call sites (0 GBK thread warnings), added Linux POSIX `RLIMIT_AS` memory guard, and added `sync_hpc_cluster_ssh` (`push`/`status`/`pull`) to `gromacs-gui-hpc-bundle`.
+
 ## [Unreleased]
 
 ---

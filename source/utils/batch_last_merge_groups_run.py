@@ -25,7 +25,7 @@ def run_cmd(cmd, cwd=None, input_text=None, timeout=300):
         result = subprocess.run(
             cmd,
             input=input_text,
-            capture_output=True, text=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=timeout, cwd=cwd or WORKDIR
         )
         return result.returncode == 0, result.stdout, result.stderr

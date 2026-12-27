@@ -1,5 +1,5 @@
 {
-  "version": "4.4.5",
+  "version": "4.4.6",
   "channel": "stable",
   "release_date": "2026-12-27",
   "changelog": [
@@ -7,5 +7,8 @@
     "v4.4.4: 新增外挂式实时同步 3D 视口插件（内置交互 3D + MolNova GPU SSAO 预览/600 DPI 出图 + NDX 分组高亮 + OPV SA Z轴切割面双向调节 + 鉴权 WebSocket IPC）",
     "v4.4.3: 引入 PySide6 (LGPL-3.0) / PyQt5 双栈兼容层 qt_compat，拆解五大超千行模块至 <990 行模块化结构",
     "v4.4.2: 规范 gromacs_gui 独立 Python 打包命名空间与 CLI 入口，全面清退死代码与个人路径痕迹"
+  ],
+  "release_notes": [
+    "v4.4.6: 全量 31 个 GUI 模块接入 PySide6 (LGPL-3.0)/PyQt5 双栈、纯 Python 零误差 .xtc 轨迹解码与时间轴、有机分子/MolForge 体系一键导入、OpenSSH 超算推拉闭环及非遮蔽命名空间"
   ]
 }

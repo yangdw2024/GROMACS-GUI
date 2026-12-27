@@ -4,7 +4,7 @@
 错误诊断器与错误诊断对话框
 """
 
-from PyQt5.QtWidgets import (
+from gui.qt_compat import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QGroupBox,
     QScrollArea, QDialog
 )

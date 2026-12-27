@@ -8,8 +8,8 @@
 
 from __future__ import annotations
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+from gui.qt_compat import Qt
+from gui.qt_compat import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 
 class CapabilityNotice(QFrame):

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gromacs-gui"
-version = "4.4.5"
+version = "4.4.6"
 description = "GROMACS-GUI: Reproducible workbench for GROMACS & OPV molecular dynamics workflows"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -21,8 +21,8 @@ keywords = [
     "pyside6",
 ]
 dependencies = [
-    # Exclude PyQt5 5.15.12: QApplication(sys.argv) crashes natively (access violation/SIGSEGV/SIGABRT) across Windows/Linux/macOS
-    "PyQt5>=5.15.2,<5.15.12",
+    # Qt6 LGPL-3.0 primary runtime (<6.11 retains Windows 10 22H2 ABI alongside Windows 11, Linux & macOS Apple Silicon arm64)
+    "PySide6>=6.8.0,<6.11.0",
     "pyunpack>=0.3",
     "psutil>=5.9.0",
     "numpy>=1.24.0",
@@ -30,19 +30,24 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+pyqt5 = [
+    "PyQt5>=5.15.2,<5.15.12",
+]
 pyside6 = [
-    "PySide6>=6.6.0",
+    "PySide6>=6.8.0,<6.11.0",
 ]
 viewer = [
     "websockets>=12.0",
 ]
 test = [
     "pytest>=7.4",
+    "PyQt5>=5.15.2,<5.15.12",
 ]
 dev = [
     "pytest>=7.4",
     "ruff>=0.4",
     "build>=1.0",
+    "PyQt5>=5.15.2,<5.15.12",
 ]
 build = [
     "pyinstaller>=6.0",
@@ -52,6 +57,7 @@ build = [
 gromacs-gui = "gromacs_gui.cli:main"
 gromacs-gui-validate = "gromacs_gui.cli:validate_main"
 gromacs-gui-hpc-bundle = "gromacs_gui.cli:hpc_bundle_main"
+gromacs-gui-import-bundle = "gromacs_gui.cli:import_bundle_main"
 
 [tool.setuptools]
 packages = [

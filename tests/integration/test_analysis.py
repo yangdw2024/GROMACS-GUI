@@ -93,7 +93,7 @@ class TestTrajectoryPreprocessing:
             [gmx, "trjconv", "-f", str(test_dir / "ydw-md2.xtc"),
              "-s", str(test_dir / "ydw-md2.tpr"),
              "-o", step1_out, "-pbc", "mol", "-center"],
-            input="0\n0\n", capture_output=True, text=True, timeout=300, cwd=str(test_dir)
+            input="0\n0\n", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, cwd=str(test_dir)
         )
         assert result.returncode == 0, f"PBC 修复失败: {result.stderr[:200]}"
         assert os.path.exists(step1_out), "PBC 输出文件不存在"
@@ -104,7 +104,7 @@ class TestTrajectoryPreprocessing:
             [gmx, "trjconv", "-f", step1_out,
              "-s", str(test_dir / "ydw-md2.tpr"),
              "-o", step2_out, "-fit", "rot+trans"],
-            input="0\n0\n", capture_output=True, text=True, timeout=300, cwd=str(test_dir)
+            input="0\n0\n", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, cwd=str(test_dir)
         )
         assert result.returncode == 0, f"拟合失败: {result.stderr[:200]}"
         assert os.path.exists(step2_out), "拟合输出文件不存在"
@@ -115,7 +115,7 @@ class TestTrajectoryPreprocessing:
             [gmx, "trjconv", "-f", step2_out,
              "-s", str(test_dir / "ydw-md2.tpr"),
              "-o", final_out, "-b", "60000", "-e", "70000"],
-            input="0\n", capture_output=True, text=True, timeout=300, cwd=str(test_dir)
+            input="0\n", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, cwd=str(test_dir)
         )
         assert result.returncode == 0, f"截取失败: {result.stderr[:200]}"
         assert os.path.exists(final_out), "截取输出文件不存在"
@@ -123,7 +123,7 @@ class TestTrajectoryPreprocessing:
         # 验证帧数（GROMACS 2026+ 不接受 -s 参数）
         result = subprocess.run(
             [gmx, "check", "-f", final_out],
-            capture_output=True, text=True, timeout=60, cwd=str(test_dir)
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, cwd=str(test_dir)
         )
         # gmx check 可能因轨迹问题返回非零，但不应崩溃
         assert "check" in result.stdout.lower() or result.returncode in [0, 1], "轨迹检查异常"
@@ -183,7 +183,7 @@ class TestRDFAnalysis:
                  "-sel", f"mol_com of group {acceptor}",
                  "-bin", "0.01", "-b", "60000", "-e", "70000",
                  "-o", outfile],
-                capture_output=True, text=True, timeout=600, cwd=str(test_dir)
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600, cwd=str(test_dir)
             )
 
             if result.returncode == 0 and os.path.exists(outfile):
@@ -224,7 +224,7 @@ class TestEnergyAnalysis:
             result = subprocess.run(
                 [gmx, "energy", "-f", str(test_dir / "ydw-md2.edr"),
                  "-o", outfile, "-b", "60000", "-e", "70000"],
-                input=f"{term_id}\n0\n", capture_output=True, text=True, timeout=120, cwd=str(test_dir)
+                input=f"{term_id}\n0\n", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, cwd=str(test_dir)
             )
             if result.returncode == 0 and os.path.exists(outfile):
                 _, data = read_xvg(outfile)
@@ -252,7 +252,7 @@ class TestRMSDAnalysis:
             [gmx, "rms", "-f", str(test_dir / "md_clean.xtc"),
              "-s", str(test_dir / "ydw-md2.tpr"),
              "-o", outfile, "-b", "60000", "-e", "70000"],
-            input="0\n0\n", capture_output=True, text=True, timeout=120, cwd=str(test_dir)
+            input="0\n0\n", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, cwd=str(test_dir)
         )
         if result.returncode == 0 and os.path.exists(outfile):
             _, data = read_xvg(outfile)
@@ -282,7 +282,7 @@ class TestRSFAnalysis:
             [gmx, "rmsf", "-f", str(test_dir / "md_clean.xtc"),
              "-s", str(test_dir / "ydw-md2.tpr"),
              "-o", outfile, "-b", "60000", "-e", "70000", "-res"],
-            input="2\n", capture_output=True, text=True, timeout=120, cwd=str(test_dir)
+            input="2\n", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, cwd=str(test_dir)
         )
 
         if result.returncode == 0 and os.path.exists(outfile):
@@ -314,7 +314,7 @@ class TestMSDAnalysis:
              "-s", str(test_dir / "ydw-md2.tpr"),
              "-sel", "group DON", "-trestart", "100",
              "-o", outfile, "-b", "60000", "-e", "70000"],
-            capture_output=True, text=True, timeout=300, cwd=str(test_dir)
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, cwd=str(test_dir)
         )
 
         if result.returncode == 0 and os.path.exists(outfile):
@@ -349,7 +349,7 @@ class TestSASAAnalysis:
             [gmx, "sasa", "-f", str(test_dir / "md_clean.xtc"),
              "-s", str(test_dir / "ydw-md2.tpr"),
              "-o", outfile, "-b", "60000", "-e", "70000"],
-            input="0\n", capture_output=True, text=True, timeout=300, cwd=str(test_dir)
+            input="0\n", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, cwd=str(test_dir)
         )
 
         if result.returncode == 0 and os.path.exists(outfile):
@@ -380,7 +380,7 @@ class TestHBondAnalysis:
             [gmx, "hbond", "-f", str(test_dir / "md_clean.xtc"),
              "-s", str(test_dir / "ydw-md2.tpr"),
              "-num", outfile, "-b", "60000", "-e", "70000"],
-            input="2\n3\n", capture_output=True, text=True, timeout=300, cwd=str(test_dir)
+            input="2\n3\n", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, cwd=str(test_dir)
         )
 
         if result.returncode == 0 and os.path.exists(outfile):
@@ -414,7 +414,7 @@ class TestClusterAnalysis:
              "-sz", str(out_dir / "size.xvg"),
              "-method", "gromos", "-cutoff", "0.3", "-dista",
              "-b", "69900", "-e", "70000"],
-            input="2\n", capture_output=True, text=True, timeout=300, cwd=str(test_dir)
+            input="2\n", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, cwd=str(test_dir)
         )
 
         assert result.returncode == 0, f"团簇分析失败: {result.stderr[:200]}"
@@ -446,7 +446,7 @@ class TestPairdistAnalysis:
              "-type", "min",
              "-b", "69000", "-e", "70000",
              "-o", outfile],
-            capture_output=True, text=True, timeout=600, cwd=str(test_dir)
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600, cwd=str(test_dir)
         )
 
         if result.returncode == 0 and os.path.exists(outfile):
@@ -477,7 +477,7 @@ class TestGyrateAnalysis:
             [gmx, "gyrate", "-f", str(test_dir / "md_clean.xtc"),
              "-s", str(test_dir / "ydw-md2.tpr"),
              "-o", outfile, "-b", "60000", "-e", "70000"],
-            input="2\n", capture_output=True, text=True, timeout=120, cwd=str(test_dir)
+            input="2\n", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, cwd=str(test_dir)
         )
 
         if result.returncode == 0 and os.path.exists(outfile):

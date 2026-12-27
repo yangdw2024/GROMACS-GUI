@@ -6,7 +6,7 @@ import glob
 import shlex
 import subprocess
 
-from PyQt5.QtWidgets import (
+from gui.qt_compat import (
     QTableWidgetItem, QFileDialog, QMessageBox
 )
 

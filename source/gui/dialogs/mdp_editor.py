@@ -6,16 +6,16 @@
 
 import os
 
-from PyQt5.QtWidgets import (
+from gui.qt_compat import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QComboBox,
     QSpinBox, QDoubleSpinBox, QFileDialog, QSplitter, QTabWidget, QPlainTextEdit, QDialog, QFormLayout
 )
 
 
-from PyQt5.QtCore import Qt
+from gui.qt_compat import Qt
 
 
-from PyQt5.QtGui import QFont
+from gui.qt_compat import QFont
 
 
 from gui.dialogs.mdp_codec_mixin import MdpCodecMixin

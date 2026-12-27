@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-from PyQt5.QtCore import pyqtSignal, QThread
+from gui.qt_compat import pyqtSignal, QThread
 
 from core.io_safety import kill_process_tree, read_text_file_safe
 
@@ -104,7 +104,7 @@ class DataExtractorThread(QThread):
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
-                    text=True,
+                    text=True, encoding="utf-8", errors="replace",
                     startupinfo=startupinfo,
                     shell=False
                 )
@@ -115,7 +115,7 @@ class DataExtractorThread(QThread):
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
-                    text=True,
+                    text=True, encoding="utf-8", errors="replace",
                     shell=False
                 )
 

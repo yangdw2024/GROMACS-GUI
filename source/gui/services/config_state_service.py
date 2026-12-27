@@ -8,7 +8,8 @@
 import json
 import os
 
-from PyQt5.QtWidgets import QDialog, QFileDialog, QMessageBox
+from gui.qt_compat import exec_dialog
+from gui.qt_compat import QDialog, QFileDialog, QMessageBox
 
 from core.io_safety import validate_gmx_executable_path
 from gui.dialogs.mdp_editor import MdpEditorDialog
@@ -76,7 +77,7 @@ class ConfigStateService:
         gui = self._gui
         wd = gui._get_work_dir()
         dlg = SimulationMonitorDialog(gui, wd, gui.gmx_path)
-        dlg.exec_()
+        exec_dialog(dlg)
 
     def open_mdp_editor(self, mdp_type: str = "md") -> None:
         gui = self._gui
@@ -101,7 +102,7 @@ class ConfigStateService:
         dlg = MdpEditorDialog(gui, default_content)
         if wd:
             dlg.set_default_dir(wd)
-        if dlg.exec_() == QDialog.Accepted:
+        if exec_dialog(dlg) == QDialog.Accepted:
             dlg.get_mdp_content()
             gui.add_log("MDP编辑器已确认，可将内容保存为MDP文件", "success")
 

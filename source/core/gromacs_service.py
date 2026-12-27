@@ -100,7 +100,7 @@ class GromacsService:
                     startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
                 result = subprocess.run(
                     [str(gmx_exe), "mdrun", "-h"],
-                    capture_output=True, text=True, timeout=10,
+                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
                     startupinfo=startupinfo
                 )
                 output = result.stdout + result.stderr
@@ -168,7 +168,7 @@ class GromacsService:
 
             result = subprocess.run(
                 [gmx_exe, "--version"],
-                capture_output=True, text=True, timeout=15,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
                 startupinfo=startupinfo
             )
             out = result.stdout + result.stderr
@@ -296,7 +296,7 @@ class GromacsService:
                 stdin=subprocess.PIPE if input_text else None,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                text=True,
+                text=True, encoding="utf-8", errors="replace",
                 env={**os.environ, **(env or {})},
                 startupinfo=startupinfo,
                 shell=False

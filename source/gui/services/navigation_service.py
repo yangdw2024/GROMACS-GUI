@@ -7,8 +7,8 @@
 
 import re
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout
+from gui.qt_compat import Qt
+from gui.qt_compat import QFrame, QLabel, QPushButton, QVBoxLayout
 
 from gui.i18n import tr
 
