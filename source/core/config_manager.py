@@ -10,7 +10,7 @@ import os
 import sys
 import threading
 from pathlib import Path
-from typing import Any, Dict, Optional, Callable, List
+from typing import Any, Dict, Callable, List
 
 
 def _get_app_root() -> Path:
@@ -36,8 +36,15 @@ class ConfigManager:
             return
 
         if config_file is None:
-            base_dir = _get_app_root()
-            config_file = base_dir / "config" / "app_config.json"
+            env_cfg = os.environ.get("GROMACS_GUI_CONFIG_FILE", "").strip()
+            if env_cfg:
+                config_file = Path(env_cfg)
+            elif os.environ.get("PYTEST_CURRENT_TEST"):
+                import tempfile
+                config_file = Path(tempfile.gettempdir()) / f"gromacs_gui_pytest_{os.getpid()}.json"
+            else:
+                base_dir = _get_app_root()
+                config_file = base_dir / "config" / "app_config.json"
 
         self.config_file = Path(config_file)
         self.config_file.parent.mkdir(parents=True, exist_ok=True)
@@ -58,6 +65,14 @@ class ConfigManager:
                 "versions": {},
                 "auto_select_best": True,
                 "version_scan_paths": [],
+                "default_version": "auto",
+                "version_whitelist": [
+                    "gromacs-2025.1-AVX512-CUDA",
+                    "gromacs-2026.1-plumed-CUDA",
+                    "gromacs-2026.3-AVX2-CUDA",
+                    "gromacs-2026.3-AVX512-CUDA",
+                    "gromacs-2026.3-AVX512-CUDA-PLUMED",
+                ],
             },
             # 模拟参数默认值
             "simulation": {

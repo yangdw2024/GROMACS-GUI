@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-GMX=${GMX:-/d/YDW/Trae_Gromacs/gromacs/gromacs-2026.3-AVX512-CUDA-sm120-final2/bin/gmx.exe}
+GMX="${GMX:-${GMX_EXE:-gmx}}"
 
 # 输出格式：pdb 或 gro
 FMT="${1:-pdb}"

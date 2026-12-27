@@ -5,7 +5,6 @@
 前置条件：GROMACS 已安装，test/ClFFCl_analysis_test/ 目录有测试数据
 """
 import os
-import sys
 import subprocess
 from pathlib import Path
 import numpy as np

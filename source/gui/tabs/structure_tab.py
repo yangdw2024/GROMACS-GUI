@@ -13,7 +13,7 @@ Part 2: 结构处理工具独立页面组件
 import os
 from typing import Optional, Callable
 
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import pyqtSignal
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
     QPushButton, QGroupBox, QScrollArea, QFileDialog

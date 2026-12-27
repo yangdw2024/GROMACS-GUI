@@ -126,11 +126,10 @@ def main():
         default_ndx = os.path.join(TMPDIR, f"{base}_default.ndx")
         merged_ndx = os.path.join(TMPDIR, f"{base}_merged.ndx")
         make_ndx_log = os.path.join(LOGDIR, f"{base}_make_ndx.log")
-        merge_log = os.path.join(LOGDIR, f"{base}_merge_groups.log")
         trjconv_log = os.path.join(LOGDIR, f"{base}_trjconv.log")
 
         # Step 1: make_ndx
-        print(f"  Step1: make_ndx ...", end=" ")
+        print("  Step1: make_ndx ...", end=" ")
         sys.stdout.flush()
         ok, out, err = run_cmd(
             [GMX, "make_ndx", "-f", tpr_path, "-o", default_ndx],
@@ -148,7 +147,7 @@ def main():
             f.write(out + "\n" + err)
 
         # Step 2: merge groups
-        print(f"  Step2: merge groups ...", end=" ")
+        print("  Step2: merge groups ...", end=" ")
         sys.stdout.flush()
         success = merge_ndx_groups(default_ndx, merged_ndx, GROUPS)
         if not success:
@@ -159,7 +158,7 @@ def main():
         sys.stdout.flush()
 
         # Step 3: trjconv 提取最后一帧
-        print(f"  Step3: trjconv 提取最后一帧 ...", end=" ")
+        print("  Step3: trjconv 提取最后一帧 ...", end=" ")
         sys.stdout.flush()
         out_path = os.path.join(OUTDIR, f"{base}_{MERGED_NAME}_last.{FMT}")
         ok, out, err = run_cmd(

@@ -71,7 +71,7 @@ def build_analysis_command(
         ref_struct = ref or tpr
         cmd_base = [gmx, "rms", "-s", ref_struct, "-f", xtc, "-o", out, "-tu", "ns"]
         if sel and sel.startswith("-fit "):
-            fit_group = sel.replace("-fit ", "").strip()
+            _fit_group = sel.replace("-fit ", "").strip()
             cmd_base += ["-fit", "rot+trans"]
             if ndx:
                 cmd_base += ["-n", ndx]

@@ -159,7 +159,7 @@ def main():
         raise FileNotFoundError(f"Expected built executable missing: {exe_path}")
 
     # Copy readable top-level docs
-    for doc_name in ["README.md", "README_ZH.md", "LICENSE", "version.config", "说明书.md"]:
+    for doc_name in ["README.md", "README_ZH.md", "LICENSE", "version.config"]:
         src = repo_root / doc_name
         if src.exists():
             shutil.copy2(src, bundle_dir / doc_name)

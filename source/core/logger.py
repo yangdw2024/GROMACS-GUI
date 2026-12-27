@@ -265,7 +265,6 @@ Python版本: {sys.version}
             exc_info = sys.exc_info()
         exc_type, exc_value, exc_tb = exc_info
         if exc_type and exc_value:
-            message = f"{exc_type.__name__}: {exc_value}"
             formatted = traceback.format_exception(exc_type, exc_value, exc_tb)
             with self._lock:
                 if self._file_handle:

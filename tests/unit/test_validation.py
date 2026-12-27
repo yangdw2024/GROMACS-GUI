@@ -184,7 +184,7 @@ def test_worker_lifecycle_distinguishes_stopped_failed_success(tmp_path):
     from PyQt5.QtWidgets import QApplication
     from gui.workers.gromacs_worker import GromacsWorker
 
-    app = QApplication.instance() or QApplication(sys.argv)
+    _app = QApplication.instance() or QApplication(sys.argv)
 
     # 1. 成功命令
     w_ok = GromacsWorker([[sys.executable, "-c", "print('ok')"]], str(tmp_path))

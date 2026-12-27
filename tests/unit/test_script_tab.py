@@ -14,7 +14,6 @@ Part 7 自定义脚本独立组件 (ScriptTab) 专项单元测试与回归测试
 
 import os
 import sys
-import tempfile
 import pytest
 from PyQt5.QtWidgets import QApplication
 from PyQt5.QtCore import Qt
@@ -139,7 +138,7 @@ def test_main_window_script_tab_integration_and_run_script(qapp, tmp_path):
     from gui.main_window import GromacsGUI
 
     with mock.patch("PyQt5.QtWidgets.QMessageBox.warning") as mock_warn, \
-         mock.patch("PyQt5.QtWidgets.QMessageBox.information") as mock_info, \
+         mock.patch("PyQt5.QtWidgets.QMessageBox.information"), \
          mock.patch("PyQt5.QtWidgets.QMessageBox.critical") as mock_crit:
 
         win = GromacsGUI()

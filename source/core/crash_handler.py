@@ -6,13 +6,12 @@
 """
 
 import sys
-import os
 import traceback
 import json
 import threading
 from pathlib import Path
 from datetime import datetime
-from typing import Dict, List, Callable, Optional, Any
+from typing import Dict, List, Callable, Any
 from dataclasses import dataclass, asdict
 
 from .logger import AppLogger

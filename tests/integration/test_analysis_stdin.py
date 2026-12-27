@@ -6,7 +6,6 @@
          angle、covar、principal、rdf、hbond、saltbr、cluster、pairdist
 """
 import os
-import sys
 import subprocess
 import pytest
 
@@ -62,7 +61,7 @@ class TestAnalysisStdin:
         if not gmx:
             pytest.skip("GROMACS 不可用")
 
-        tpr_path = require_test_data(simple_test_dir)
+        _tpr_path = require_test_data(simple_test_dir)
         edr = str(simple_test_dir / "em.edr")
         if not os.path.exists(edr):
             pytest.skip("EDR 文件不存在")

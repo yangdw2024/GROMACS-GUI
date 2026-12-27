@@ -1,14 +1,19 @@
 # -*- coding: utf-8 -*-
 """pytest 公共 fixture 配置"""
-import sys
 import os
-import pytest
 from pathlib import Path
+import sys
+import tempfile
+import pytest
 
 os.environ.setdefault("MPLBACKEND", "Agg")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault(
+    "GROMACS_GUI_CONFIG_FILE",
+    str(Path(tempfile.gettempdir()) / f"gromacs_gui_test_cfg_{os.getpid()}.json"),
+)
 
-# 将 source 目录加入 Python 路径，使测试可以直接 import core 模块
+# 将 source 目录加入 Python 路径，使测试可以直接 import core / gromacs_gui 模块
 PROJECT_ROOT = Path(__file__).parent.parent
 SOURCE_DIR = PROJECT_ROOT / "source"
 

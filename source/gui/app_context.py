@@ -8,7 +8,6 @@ import sys
 import os
 import shutil
 import subprocess
-import platform
 import json
 from pathlib import Path
 

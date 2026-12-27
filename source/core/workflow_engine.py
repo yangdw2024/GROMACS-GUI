@@ -7,7 +7,6 @@
 
 import os
 import json
-import time
 import uuid
 import threading
 from pathlib import Path
@@ -17,8 +16,8 @@ from enum import Enum
 from datetime import datetime
 
 from .logger import AppLogger
-from .error_handler import ErrorHandler, GromacsError
-from .gromacs_service import GromacsService, CommandType
+from .error_handler import ErrorHandler
+from .gromacs_service import GromacsService
 
 
 class TaskStatus(Enum):

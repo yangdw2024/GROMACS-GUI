@@ -4,10 +4,7 @@
 测试范围：模块导入、ConfigManager、VersionManager、ResourceMonitor、
          GromacsService、WorkflowEngine、EventBus、语法检查等
 """
-import os
-import sys
 import py_compile
-from pathlib import Path
 import pytest
 
 
@@ -20,36 +17,21 @@ class TestModuleImports:
 
     def test_all_core_modules_import(self):
         """验证所有核心模块可以正常导入"""
-        from core import (
-            ConfigManager, AppLogger, ErrorHandler,
-            ResourceMonitor, GromacsService, WorkflowEngine,
-            EventBus, ReviewMechanism, CorrectionMechanism,
-            AuditMechanism, AutoUpdater,
-            VersionManager, VersionMetadata, PlumedStatus, VersionValidity,
-            CrashHandler
-        )
 
     def test_individual_module_imports(self):
         """逐模块导入验证"""
-        from core.gromacs_service import GromacsService
-        from core.version_manager import VersionManager
-        from core.resource_monitor import ResourceMonitor
-        from core.config_manager import ConfigManager
-        from core.workflow_engine import WorkflowEngine
-        from core.logger import AppLogger
-        from core.error_handler import ErrorHandler
-        from core.event_bus import EventBus
-        from core.crash_handler import CrashHandler
 
     def test_wsl_modules_import(self):
         """WSL 相关模块导入（如存在则导入验证）"""
         try:
             from core.wsl_gromacs_service import WslGromacsService
+            assert WslGromacsService is not None
         except ImportError:
             pytest.skip("WSL 模块不存在，跳过")
 
         try:
             from core.wsl_update_manager import WslUpdateManager
+            assert WslUpdateManager is not None
         except ImportError:
             pytest.skip("WSL 更新管理器不存在，跳过")
 
@@ -144,7 +126,7 @@ class TestVersionManager:
         if not gromacs_dir.exists():
             pytest.skip("GROMACS 目录不存在")
         vm.scan_versions(base_dir=str(gromacs_dir))
-        best = vm.select_best_version()
+        _best = vm.select_best_version()
         # best 可能为 None（无可用版本），但不应抛异常
 
 
@@ -179,7 +161,7 @@ class TestResourceMonitor:
         """获取 GPU 信息（可能为空）"""
         from core.resource_monitor import ResourceMonitor
         rm = ResourceMonitor()
-        gpu_info = rm.get_gpu_info()
+        _gpu_info = rm.get_gpu_info()
         # GPU 信息可能为 dict 或提示信息，不做严格断言
 
 

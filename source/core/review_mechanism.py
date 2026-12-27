@@ -6,17 +6,15 @@
 """
 
 import os
-import json
 import time
 import threading
-from pathlib import Path
-from typing import Dict, List, Any, Tuple
+from typing import Dict, List, Any
 from dataclasses import dataclass
 from enum import Enum
 
 from .config_manager import ConfigManager
 from .resource_monitor import ResourceMonitor
-from .gromacs_service import GromacsService, VersionInfo
+from .gromacs_service import GromacsService
 
 
 class ReviewLevel(Enum):
@@ -196,7 +194,7 @@ class ReviewMechanism:
                 status=ReviewStatus.WARNING,
                 message=f"内存限制{mem_limit}GB接近系统上限{total_mem}GB",
                 severity=5,
-                suggestion=f"建议降低内存限制",
+                suggestion="建议降低内存限制",
             ))
         else:
             items.append(ReviewItem(

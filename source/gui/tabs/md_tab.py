@@ -1475,7 +1475,7 @@ class MdTab(QWidget):
                     prev_gro = err.split(":", 1)[1]
                     self.log_requested.emit(f"错误: 断点续跑失败，未找到上一轮的GRO文件 - {prev_gro}", "error")
                 elif err == "missing_prev_top":
-                    self.log_requested.emit(f"错误: 断点续跑失败，未找到可用拓扑文件", "error")
+                    self.log_requested.emit("错误: 断点续跑失败，未找到可用拓扑文件", "error")
                     self.log_requested.emit("已查找: " + ", ".join(file_info["possible_tops"]), "error")
                 return
 

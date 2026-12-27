@@ -30,7 +30,7 @@ test_output/
 temp/
 zip/
 build/
-config/
+/config/
 TestApp/
 last_pdb_MERGED/
 merge_logs/

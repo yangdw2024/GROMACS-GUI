@@ -5,7 +5,6 @@ analysis.py 单元测试：验证三类 GROMACS 命令构建器输出与原 GUI 
 """
 import os
 import sys
-import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "source"))
 

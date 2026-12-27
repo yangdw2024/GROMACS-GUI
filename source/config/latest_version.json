@@ -1,13 +1,10 @@
 {
-  "version": "4.4.1",
+  "version": "4.4.2",
   "channel": "stable",
-  "release_date": "2026-12-22",
+  "release_date": "2026-12-27",
   "changelog": [
-    "加固安全基线：消除 analysis_tab/trajectory_tab 中的 shell=True、防御 Zip Slip 与自动更新 Fail-Closed 校验、校验 gmx_path 与输出路径越界",
-    "修复批量分析与片段 RDF 同步发射信号导致的并发丢任务问题，改为串行队列执行",
-    "WSL2 桥接支持 bash -s stdin 传参、双引号包裹 PATH 与超时杀进程树；新增统一 UTF-16/UTF-8/GBK 解码与流式 SHA-256",
-    "UI/UX 升级至 9 套深浅色主题、字号等比缩放、可持久化 QSplitter、单行折叠 CapabilityNotice 与长任务阶段心跳",
-    "出版级绘图新增透明黑字/暗色汇报预设、成对 X/Y 反轴开关及 CSV/LaTeX/JSON 数据导出",
-    "修复 docs/index.html 在 Windows 下的字体抗锯齿发虚问题"
+    "规范 Python 打包命名空间为 gromacs_gui，新增 gromacs-gui / gromacs-gui-validate / gromacs-gui-hpc-bundle 标准 CLI 入口，消除顶级包名冲突",
+    "彻底清理零引用历史遗留脚本、硬编码个人工作站路径与根目录中文运维杂项，测试运行自动隔离临时配置文件",
+    "收紧 ruff 静态检查门禁（E9/F/W）并保持跨平台 CI 全绿"
   ]
 }

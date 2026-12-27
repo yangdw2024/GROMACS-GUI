@@ -8,11 +8,11 @@
 import os
 import time
 import threading
-from typing import Dict, List, Any, Optional
+from typing import Dict, Any
 from dataclasses import dataclass
 from enum import Enum
 
-from .error_handler import GromacsError, ErrorCategory, ErrorSeverity
+from .error_handler import GromacsError, ErrorCategory
 from .resource_monitor import ResourceMonitor
 from .gromacs_service import GromacsService
 from .event_bus import EventBus

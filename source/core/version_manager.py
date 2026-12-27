@@ -14,7 +14,7 @@ import subprocess
 import threading
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Any, Set
+from typing import Dict, List, Optional, Tuple, Any
 from dataclasses import dataclass, asdict, field
 from enum import Enum
 
@@ -367,7 +367,6 @@ class VersionManager:
                 return
 
         # 检查6: 核心依赖DLL完整性（Windows通用）
-        bin_dir = path / "bin"
         # 检查gmx.exe本身是否完整（大小异常小可能为损坏）
         gmx_size = gmx_exe.stat().st_size
         if gmx_size < 1024 * 1024:  # 小于1MB几乎不可能为正常gmx.exe
@@ -383,8 +382,7 @@ class VersionManager:
 
     def _validate_plumed_detailed(self, meta: VersionMetadata):
         """精细化PLUMED校验，区分三种场景"""
-        path = Path(meta.path)
-        bin_dir = path / "bin"
+        bin_dir = Path(meta.path) / "bin"
 
         # 检查PLUMED是否声称支持
         claims_plumed = meta.plumed.lower() in ("yes", "enabled", "是", "true")
@@ -666,7 +664,6 @@ class VersionManager:
     def import_versions(self, zip_paths: List[str], target_base_dir: str = None) -> Tuple[int, List[str]]:
         """批量导入外部版本压缩包，自动校验版本有效性，冲突版本返回提示"""
         import zipfile
-        import tempfile
 
         if target_base_dir is None:
             # 默认导入到gromacs目录

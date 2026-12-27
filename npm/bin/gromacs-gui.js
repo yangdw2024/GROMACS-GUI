@@ -28,7 +28,7 @@ if (args.includes("--help") || args.includes("-h")) {
 
 const candidates = process.platform === "win32" ? ["python", "py"] : ["python3", "python"];
 for (const cmd of candidates) {
-  const probe = spawnSync(cmd, ["-m", "gui.app", ...args], { stdio: "inherit" });
+  const probe = spawnSync(cmd, ["-m", "gromacs_gui.cli", ...args], { stdio: "inherit" });
   if (probe.error && probe.error.code === "ENOENT") {
     continue;
   }

@@ -15,7 +15,6 @@ import pathlib
 import subprocess
 import sys
 import unittest.mock as mock
-import pytest
 
 from simulation.md_runner import resolve_path
 from simulation.validation import validate_gro_structure
@@ -26,7 +25,7 @@ def test_unicode_and_spaces_path_handling(tmp_path):
     from PyQt5.QtWidgets import QApplication
     from gui.tabs.script_tab import ScriptTab
 
-    app = QApplication.instance() or QApplication(sys.argv)
+    _app = QApplication.instance() or QApplication(sys.argv)
 
     unicode_space_dir = tmp_path / "科研项目 测试目录 with spaces"
     unicode_space_dir.mkdir(parents=True, exist_ok=True)

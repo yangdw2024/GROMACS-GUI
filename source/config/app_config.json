@@ -4,21 +4,19 @@
     "versions": {},
     "auto_select_best": true,
     "version_scan_paths": [],
-    "default_version": "gromacs-2026.3-AVX512-CUDA-sm120-final2",
+    "default_version": "auto",
     "version_whitelist": [
-      "gromacs-2025.1-SM120-AVX512",
+      "gromacs-2025.1-AVX512-CUDA",
       "gromacs-2026.1-plumed-CUDA",
       "gromacs-2026.3-AVX2-CUDA",
       "gromacs-2026.3-AVX512-CUDA",
-      "gromacs-2026.3-AVX512-CUDA-PLUMED",
-      "gromacs-2026.3-AVX512-CUDA-PLUMED-sm120",
-      "gromacs-2026.3-AVX512-CUDA-sm120-final2"
+      "gromacs-2026.3-AVX512-CUDA-PLUMED"
     ]
   },
   "simulation": {
-    "nt": 8,
+    "nt": 4,
     "mem_limit_gb": 8.0,
-    "mem_limit_enabled": true,
+    "mem_limit_enabled": false,
     "use_gpu": false,
     "gpu_id": 0,
     "pin": "on",
@@ -51,5 +49,15 @@
     "recent_projects": [],
     "max_recent": 10,
     "command_history": []
+  },
+  "ui": {
+    "main_h_splitter_sizes": [
+      228,
+      1052
+    ],
+    "center_right_splitter_sizes": [
+      540,
+      220
+    ]
   }
 }

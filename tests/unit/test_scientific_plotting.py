@@ -23,10 +23,7 @@ from gui.themes import (
     list_themes,
 )
 from simulation.scientific_plotting import (
-    JOURNAL_PRESETS,
-    SCIENTIFIC_PALETTES,
     apply_publication_rcparams,
-    list_journal_presets,
     list_scientific_palettes,
     parse_xvg_dataset,
     render_publication_multipanel,

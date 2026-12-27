@@ -11,8 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "source"))
 
 from simulation.md_runner import (
     build_md_step_command, build_mdrun_command,
-    build_grompp_command, build_editconf_command,
-    build_annealing_commands, build_evap_loop_commands,
+    build_grompp_command, build_annealing_commands, build_evap_loop_commands,
     build_full_md_pipeline,
     detect_existing_loops, check_evap_permissions, resolve_path,
     write_delete_script, setup_evap_work_files

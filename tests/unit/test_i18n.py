@@ -96,7 +96,6 @@ def test_full_gui_language_switch_and_state_preservation(qapp, tmp_path):
 def test_command_invariance_across_languages(qapp, tmp_path):
     """测试 3: 验证切换中英文后生成的 GROMACS 命令、盒子参数与脚本模板 100% 等价"""
     from gui.main_window import GromacsGUI
-    from simulation.md_runner import build_md_step_command
 
     fake_gmx = tmp_path / "gmx.exe"
     fake_gmx.write_text("dummy", encoding="utf-8")

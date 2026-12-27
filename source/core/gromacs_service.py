@@ -7,19 +7,17 @@ GROMACS服务层 - 封装所有gmx命令调用
 
 import os
 import sys
-import re
-import json
 import subprocess
 import threading
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Any, Callable
+from typing import Dict, List, Optional, Tuple, Any
 from dataclasses import dataclass, asdict
 from enum import Enum
 
 from .error_handler import ErrorHandler, GromacsError, ErrorCategory, ErrorSeverity
 from .io_safety import kill_process_tree
-from .logger import AppLogger, LogLevel
+from .logger import AppLogger
 
 
 class CommandType(Enum):

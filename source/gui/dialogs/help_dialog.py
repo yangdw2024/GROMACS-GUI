@@ -4,7 +4,6 @@
 帮助对话框
 """
 
-import json
 
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QPushButton, QTextEdit, QTabWidget, QDialog

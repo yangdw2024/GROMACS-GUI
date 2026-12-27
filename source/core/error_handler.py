@@ -180,7 +180,6 @@ class ErrorHandler:
 
     def _classify_error(self, exception: Exception, context: Dict = None) -> GromacsError:
         message = str(exception)
-        exc_type = type(exception).__name__
         context = context or {}
 
         # 根据异常类型和消息内容分类

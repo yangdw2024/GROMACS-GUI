@@ -8,7 +8,7 @@
 import threading
 import time
 import weakref
-from typing import Dict, List, Callable, Any, Optional
+from typing import Dict, List, Callable, Any
 from dataclasses import dataclass
 from enum import Enum
 

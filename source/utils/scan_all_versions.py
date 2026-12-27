@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """全面检测所有 GROMACS 版本（独立运维脚本，导入不执行）"""
-import os, subprocess, sys
+import os, subprocess
 from pathlib import Path
 
 
@@ -17,13 +17,13 @@ def main():
 
     # 用户要求保留的版本
     KEEP = {
-        "gromacs-2025.1-SM120-AVX512",
+        "gromacs-2025.1-AVX512-CUDA",
         "gromacs-2026.1-plumed-CUDA",
         "gromacs-2026.3-AVX2-CUDA",
         "gromacs-2026.3-AVX512-CUDA",
         "gromacs-2026.3-AVX512-CUDA-PLUMED",
-        "gromacs-2026.3-AVX512-CUDA-PLUMED-sm120",
-        "gromacs-2026.3-AVX512-CUDA-sm120-final2",
+        "gromacs-2026.3-AVX512-CUDA-PLUMED",
+        
     }
 
     versions = []
@@ -42,10 +42,10 @@ def main():
             startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
             r = subprocess.run([str(gmx), "--version"], capture_output=True, text=True, timeout=15, startupinfo=startupinfo)
             exe_ok = r.returncode == 0
-            version_out = r.stdout + r.stderr
-        except Exception as e:
+            _version_out = r.stdout + r.stderr
+        except Exception:
             exe_ok = False
-            version_out = ""
+            _version_out = ""
 
         # 检查PLUMED支持（运行mdrun -h检测，而非仅检查文件）
         plumed_status = "N/A"
@@ -119,7 +119,7 @@ def main():
     # 检查是否有不在KEEP列表中的版本
     extra = [v for v in versions if v['name'] not in KEEP]
     if extra:
-        print(f"\n注意: 以下版本不在保留列表中，建议删除:")
+        print("\n注意: 以下版本不在保留列表中，建议删除:")
         for v in extra:
             print(f"  - {v['name']}")
 

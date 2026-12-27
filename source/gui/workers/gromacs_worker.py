@@ -76,7 +76,6 @@ class GromacsWorker(QThread):
             return None
         try:
             import ctypes
-            from ctypes import wintypes
 
             kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
 
@@ -260,7 +259,7 @@ class GromacsWorker(QThread):
                 self.log_signal.emit("[ERROR] 无法确认进程退出状态 (returncode=None)", "error")
                 return False
             if return_code == 0:
-                self.log_signal.emit(f"[OK] 命令执行成功 (returncode=0)", "success")
+                self.log_signal.emit("[OK] 命令执行成功 (returncode=0)", "success")
                 return True
             else:
                 self.outcome_status = "failed"

@@ -5,18 +5,14 @@
 实现：版本检查、自动下载、静默安装、版本回滚
 """
 
-import os
 import sys
 import json
 import time
-import hashlib
 import threading
 import shutil
 import zipfile
-import subprocess
-import glob as glob_mod
 from pathlib import Path
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass, asdict
 from enum import Enum
 

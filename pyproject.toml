@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gromacs-gui"
-version = "4.4.1"
-description = "GROMACS-GUI: Reproducible PyQt5 workbench for GROMACS & OPV molecular dynamics workflows"
+version = "4.4.2"
+description = "GROMACS-GUI: Reproducible workbench for GROMACS & OPV molecular dynamics workflows"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -18,6 +18,7 @@ keywords = [
     "plumed",
     "mmpbsa",
     "pyqt5",
+    "pyside6",
 ]
 dependencies = [
     # Exclude PyQt5 5.15.12: QApplication(sys.argv) crashes natively (access violation/SIGSEGV/SIGABRT) across Windows/Linux/macOS
@@ -29,20 +30,63 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+pyside6 = [
+    "PySide6>=6.6.0",
+]
+viewer = [
+    "websockets>=12.0",
+]
 test = [
     "pytest>=7.4",
 ]
 dev = [
     "pytest>=7.4",
     "ruff>=0.4",
+    "build>=1.0",
 ]
 build = [
     "pyinstaller>=6.0",
 ]
 
-[tool.setuptools.packages.find]
-where = ["source"]
-include = ["core*", "gui*", "simulation*", "utils*"]
+[project.scripts]
+gromacs-gui = "gromacs_gui.cli:main"
+gromacs-gui-validate = "gromacs_gui.cli:validate_main"
+gromacs-gui-hpc-bundle = "gromacs_gui.cli:hpc_bundle_main"
+
+[tool.setuptools]
+packages = [
+    "gromacs_gui",
+    "gromacs_gui.core",
+    "gromacs_gui.config",
+    "gromacs_gui.gui",
+    "gromacs_gui.gui.dialogs",
+    "gromacs_gui.gui.services",
+    "gromacs_gui.gui.tabs",
+    "gromacs_gui.gui.themes",
+    "gromacs_gui.gui.widgets",
+    "gromacs_gui.gui.workers",
+    "gromacs_gui.simulation",
+    "gromacs_gui.utils",
+    "gromacs_gui.plugins",
+]
+
+[tool.setuptools.package-dir]
+"gromacs_gui" = "source/gromacs_gui"
+"gromacs_gui.core" = "source/core"
+"gromacs_gui.config" = "source/config"
+"gromacs_gui.gui" = "source/gui"
+"gromacs_gui.gui.dialogs" = "source/gui/dialogs"
+"gromacs_gui.gui.services" = "source/gui/services"
+"gromacs_gui.gui.tabs" = "source/gui/tabs"
+"gromacs_gui.gui.themes" = "source/gui/themes"
+"gromacs_gui.gui.widgets" = "source/gui/widgets"
+"gromacs_gui.gui.workers" = "source/gui/workers"
+"gromacs_gui.simulation" = "source/simulation"
+"gromacs_gui.utils" = "source/utils"
+"gromacs_gui.plugins" = "source/plugins"
+
+[tool.setuptools.package-data]
+"gromacs_gui.config" = ["*.json"]
 
 [tool.ruff]
 target-version = "py311"
@@ -50,4 +94,5 @@ line-length = 120
 src = ["source", "tests"]
 
 [tool.ruff.lint]
-select = ["E9", "F63", "F7", "F82"]
+select = ["E9", "F", "W"]
+ignore = ["W291", "W293"]

@@ -6,7 +6,6 @@
 前置条件：GROMACS 已安装，test/test_simple/ 目录有测试数据
 """
 import os
-import sys
 import subprocess
 import numpy as np
 import pytest

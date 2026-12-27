@@ -432,7 +432,6 @@ class ErrorDiagnosisDialog(QDialog):
 
     def _on_copy(self):
         text = self._generate_summary_text()
-        from PyQt5.QtWidgets import QApplication
         QApplication.clipboard().setText(text)
         self.parent().add_log("诊断信息已复制到剪贴板", "success")
 
