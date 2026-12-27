@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gromacs-gui"
-version = "4.4.3"
+version = "4.4.4"
 description = "GROMACS-GUI: Reproducible workbench for GROMACS & OPV molecular dynamics workflows"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -70,6 +70,7 @@ packages = [
     "gromacs_gui.simulation",
     "gromacs_gui.utils",
     "gromacs_gui.plugins",
+    "gromacs_gui.plugins.viewport",
 ]
 
 [tool.setuptools.package-dir]
@@ -88,6 +89,7 @@ packages = [
 "gromacs_gui.simulation" = "source/simulation"
 "gromacs_gui.utils" = "source/utils"
 "gromacs_gui.plugins" = "source/plugins"
+"gromacs_gui.plugins.viewport" = "source/plugins/viewport"
 
 [tool.setuptools.package-data]
 "gromacs_gui.config" = ["*.json"]

@@ -36,6 +36,7 @@ def build_spec_text(app_name: str, icon_path: Path, repo_root: Path) -> str:
         (str(repo_root / "source" / "gui"), "gui"),
         (str(repo_root / "source" / "simulation"), "simulation"),
         (str(repo_root / "source" / "utils"), "utils"),
+        (str(repo_root / "source" / "plugins"), "plugins"),
         (str(repo_root / "source" / "config"), "config"),
         (str(repo_root / "resources"), "resources"),
     ]
@@ -69,7 +70,7 @@ a = Analysis(
         'gui.services.task_coordinator', 'gui.services.config_state_service',
         'gui.services.system_maintenance_service',
         'simulation.md_runner', 'simulation.mdp_builder',
-        'simulation.analysis', 'simulation.scientific_plotting', 'simulation.validation',
+        'simulation.analysis', 'simulation.scientific_plotting', 'simulation.validation', 'plugins.viewport', 'plugins.viewport.protocol', 'plugins.viewport.ipc_bridge', 'plugins.viewport.molnova_plugin', 'plugins.viewport.viewport_dock',
     ] + collect_submodules('PyQt5'),
     hookspath=[],
     hooksconfig={{}},

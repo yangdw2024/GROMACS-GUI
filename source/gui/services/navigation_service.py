@@ -134,6 +134,12 @@ class NavigationService:
         gui.sys_sec_lbl.setProperty("role", "navSectionHeader")
         vbox.addWidget(gui.sys_sec_lbl)
 
+        gui.viewport_nav_btn = QPushButton("🧊 3D 实时视口")
+        gui.viewport_nav_btn.setProperty("role", "secondaryTool")
+        gui.viewport_nav_btn.setToolTip("展开或收起右侧外挂式实时同步 3D 视口插件 (支持 MolNova / NDX 高亮 / SA Z切割面)")
+        gui.viewport_nav_btn.clicked.connect(lambda: gui.toggle_viewport_dock())
+        vbox.addWidget(gui.viewport_nav_btn)
+
         gui.cleanup_btn = QPushButton("系统清理")
         gui.cleanup_btn.setProperty("role", "secondaryTool")
         gui.cleanup_btn.clicked.connect(gui._on_system_cleanup)

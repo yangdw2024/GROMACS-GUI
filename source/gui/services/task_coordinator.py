@@ -223,6 +223,8 @@ class TaskCoordinator:
             self._active_step_name = step_name or "任务"
             self._heartbeat_timer.start()
             gui._set_running_state(True)
+            if hasattr(gui, 'viewport_dock'):
+                gui.viewport_dock.watcher.start_watching(work_dir)
             gui.worker.start()
         except Exception as e:
             gui.add_log(f"启动命令执行时发生错误: {str(e)}", "error")
@@ -232,12 +234,18 @@ class TaskCoordinator:
         gui = self._gui
         if success:
             gui.add_log(f"[步骤完成] {step_name}", "success")
+            if hasattr(gui, 'viewport_dock') and gui.viewport_dock.isVisible():
+                gui.viewport_dock.refresh_from_workdir()
         else:
             gui.add_log(f"[步骤失败] {step_name}", "error")
 
     def on_finished(self, success: bool) -> None:
         gui = self._gui
         self._heartbeat_timer.stop()
+        if hasattr(gui, 'viewport_dock'):
+            gui.viewport_dock.watcher.stop_watching()
+            if gui.viewport_dock.isVisible():
+                gui.viewport_dock.refresh_from_workdir()
         gui.add_log(f"{'='*60}", "cmd")
         outcome = getattr(gui.worker, "outcome_status", "success" if success else "failed")
         if success and outcome == "success":

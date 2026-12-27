@@ -521,3 +521,58 @@ class WindowAssemblyMixin:
     # -------------------------------------------------------------------------
     # 日志操作与通用文件选择
     # -------------------------------------------------------------------------
+
+    # -------------------------------------------------------------------------
+    # 外挂式实时同步 3D 视口插件联动 (v4.4.4)
+    # -------------------------------------------------------------------------
+    def _wire_viewport_sa_bindings(self):
+        if not hasattr(self, "md_tab"):
+            return
+        self.md_tab.evap_delete_num.valueChanged.connect(lambda _v: self._sync_sa_to_viewport())
+        self.md_tab.evap_atoms_per_mol.valueChanged.connect(lambda _v: self._sync_sa_to_viewport())
+        self.md_tab.evap_resname.textChanged.connect(lambda _s: self._sync_sa_to_viewport())
+        self.md_tab.evap_source.currentIndexChanged.connect(lambda _i: self._sync_sa_to_viewport())
+        self.md_tab.evap_mode.currentIndexChanged.connect(lambda _i: self._sync_sa_to_viewport())
+
+    def _resolve_sa_mode_token(self) -> str:
+        if not hasattr(self, "md_tab"):
+            return "z_top"
+        data = self.md_tab.evap_source.currentData()
+        if isinstance(data, str) and data in {"z_top", "z_bottom", "top", "bottom"}:
+            return data
+        return "z_top"
+
+    def _sync_sa_to_viewport(self):
+        if not hasattr(self, "viewport_dock") or not hasattr(self, "md_tab"):
+            return
+        self.viewport_dock.sync_sa_parameters(
+            resname=self.md_tab.evap_resname.text(),
+            atoms_per_mol=self.md_tab.evap_atoms_per_mol.value(),
+            delete_num=self.md_tab.evap_delete_num.value(),
+            mode=self._resolve_sa_mode_token(),
+        )
+
+    def _on_viewport_sa_delete_synced(self, new_count: int):
+        if hasattr(self, "md_tab"):
+            spin = self.md_tab.evap_delete_num
+            spin.blockSignals(True)
+            spin.setValue(max(spin.minimum(), min(spin.maximum(), int(new_count))))
+            spin.blockSignals(False)
+
+    def _on_workdir_text_changed(self, text: str):
+        if hasattr(self, "viewport_dock") and (not self.viewport_dock.isHidden()) and text.strip():
+            self.viewport_dock.refresh_from_workdir()
+
+    def toggle_viewport_dock(self, force_visible=None):
+        if not hasattr(self, "viewport_dock"):
+            return
+        target = self.viewport_dock.isHidden() if force_visible is None else bool(force_visible)
+        self.viewport_dock.setVisible(target)
+        if hasattr(self, "viewport_toggle_action"):
+            self.viewport_toggle_action.setChecked(target)
+        if target:
+            self.viewport_dock.ensure_ipc_started()
+            self._sync_sa_to_viewport()
+            self.viewport_dock.refresh_from_workdir()
+            total_w = max(700, self.work_viewport_splitter.width())
+            self.work_viewport_splitter.setSizes([int(total_w * 0.58), int(total_w * 0.42)])

@@ -40,6 +40,7 @@ from gui.services import (
 from gui.themes import list_themes
 
 from gui.services.window_assembly_mixin import WindowAssemblyMixin
+from plugins.viewport.viewport_dock import ViewportDockPanel
 
 
 # =============================================================================
@@ -297,7 +298,23 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         self.tab_widget.addTab(self.script_tab, "Part 7: 自定义脚本")
         self.tab_widget.tabBar().setVisible(False)
         self.tab_widget.currentChanged.connect(self._sync_nav_selection)
-        left_layout.addWidget(self.tab_widget)
+        self.work_viewport_splitter = QSplitter(Qt.Horizontal)
+        self.work_viewport_splitter.setHandleWidth(2)
+        self.work_viewport_splitter.addWidget(self.tab_widget)
+        self.viewport_dock = ViewportDockPanel(
+            get_work_dir=lambda: self.path_edit.text().strip() if hasattr(self, 'path_edit') else None,
+            gui_version=VERSION_CONFIG.get('version_string', '4.4.4'),
+            configured_molnova_exe=str(self.config.get('plugins.molnova_exe', '') or ''),
+            parent=self,
+        )
+        self.viewport_dock.setVisible(False)
+        self.viewport_dock.log_requested.connect(self.add_log)
+        self.viewport_dock.sa_delete_count_synced.connect(self._on_viewport_sa_delete_synced)
+        self.work_viewport_splitter.addWidget(self.viewport_dock)
+        self.work_viewport_splitter.setStretchFactor(0, 3)
+        self.work_viewport_splitter.setStretchFactor(1, 2)
+        left_layout.addWidget(self.work_viewport_splitter)
+        self._wire_viewport_sa_bindings()
         self.center_right_splitter.addWidget(left_panel)
 
         self.right_panel = self.create_right_panel()
@@ -431,6 +448,8 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         self.more_tools_menu = QMenu(self)
         self.more_tools_menu.addAction("⚙ 高级 MDP 参数编辑器", self.open_mdp_editor)
         self.more_tools_menu.addAction("📈 实时曲线监控面板", self.open_monitor)
+        self.viewport_toggle_action = self.more_tools_menu.addAction("🧊 实时 3D 视口插件 (MolNova)", self.toggle_viewport_dock)
+        self.viewport_toggle_action.setCheckable(True)
         self.more_tools_menu.addSeparator()
         self.theme_menu = self.more_tools_menu.addMenu(tr("theme_menu_title"))
         self.theme_action_group = QActionGroup(self)
@@ -482,6 +501,7 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         self.path_edit = QLineEdit()
         self.path_edit.setPlaceholderText("请选择或输入模拟工作目录路径...")
         self.path_edit.setMinimumWidth(140)
+        self.path_edit.textChanged.connect(self._on_workdir_text_changed)
         self.browse_btn = QPushButton("浏览...")
         self.browse_btn.setProperty("role", "secondaryTool")
         self.browse_btn.clicked.connect(self.browse_directory)
@@ -795,6 +815,14 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
                 self.worker.wait(3000)
         except Exception:
             pass
+        if hasattr(self, 'viewport_dock'):
+            try:
+                exe = self.viewport_dock.molnova._configured_exe
+                if exe:
+                    self.config.set('plugins.molnova_exe', exe, auto_save=False)
+                self.viewport_dock.shutdown()
+            except Exception:
+                pass
         self._save_persistent_config()
         super().closeEvent(event)
 
