@@ -2,7 +2,7 @@
 """
 分析模块集成测试
 测试范围：轨迹预处理、RDF、能量、RMSD、RMSF、MSD、SASA、氢键、团簇、pairdist、回转半径
-前置条件：GROMACS 已安装，test/ClFFCl_analysis_test/ 目录有测试数据
+前置条件：GROMACS 已安装，test/NFA-A_analysis_test/ 目录有测试数据
 """
 import os
 import subprocess
@@ -160,12 +160,12 @@ class TestRDFAnalysis:
         ref_candidates.append(project_root.parent / "Calculation")
         ref_dir = None
         for cand in ref_candidates:
-            p = cand / "Gromacs_simulation" / "ClFFCl" / "MD-2" / "Analysis"
+            p = cand / "Gromacs_simulation" / "NFA-A" / "MD-2" / "Analysis"
             if (p / "fragment_RDF").is_dir():
                 ref_dir = p
                 break
         if ref_dir is None:
-            pytest.skip("参考数据目录不存在（Gromacs_simulation/ClFFCl/MD-2/Analysis）")
+            pytest.skip("参考数据目录不存在（Gromacs_simulation/NFA-A/MD-2/Analysis）")
         results = {}
 
         for donor, acceptor in test_pairs:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-溶剂删除脚本 (examples/FClFCl/SA/Process/delete_solvent.py & examples/ClFFCl/delete_solvent.py)
+溶剂删除脚本 (examples/NFA-C/SA/Process/delete_solvent.py & examples/NFA-A/delete_solvent.py)
 单元测试与回归测试
 """
 
@@ -16,8 +16,8 @@ import uuid
 import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-FCLFCL_SCRIPT = REPO_ROOT / "examples" / "FClFCl" / "SA" / "Process" / "delete_solvent.py"
-CLFFCL_SCRIPT = REPO_ROOT / "examples" / "ClFFCl" / "delete_solvent.py"
+NFA_C_SCRIPT = REPO_ROOT / "examples" / "NFA-C" / "SA" / "Process" / "delete_solvent.py"
+NFA_A_SCRIPT = REPO_ROOT / "examples" / "NFA-A" / "delete_solvent.py"
 
 
 @pytest.fixture
@@ -136,10 +136,10 @@ def _legacy_delete_and_update(gro_text: str, top_text: str, solvent: str, delete
 
 
 def test_two_scripts_are_byte_identical():
-    assert FCLFCL_SCRIPT.read_bytes() == CLFFCL_SCRIPT.read_bytes()
+    assert NFA_C_SCRIPT.read_bytes() == NFA_A_SCRIPT.read_bytes()
 
 
-@pytest.mark.parametrize("script_path", [FCLFCL_SCRIPT, CLFFCL_SCRIPT])
+@pytest.mark.parametrize("script_path", [NFA_C_SCRIPT, NFA_A_SCRIPT])
 @pytest.mark.parametrize("delete_num", [0, 1, 4, 10])
 def test_normal_input_byte_equivalence_and_order(tmp_path, script_path, delete_num):
     mod = _load_module(script_path, f"ds_{delete_num}")
@@ -167,7 +167,7 @@ def test_normal_input_byte_equivalence_and_order(tmp_path, script_path, delete_n
         assert int(cf_lines[0][:5].strip()) == 10 + delete_num
 
 
-@pytest.mark.parametrize("script_path", [FCLFCL_SCRIPT, CLFFCL_SCRIPT])
+@pytest.mark.parametrize("script_path", [NFA_C_SCRIPT, NFA_A_SCRIPT])
 def test_over_delete_raises_and_prevents_negative_top(tmp_path, script_path):
     mod = _load_module(script_path, "ds_over")
     in_gro = tmp_path / "in.gro"
@@ -183,7 +183,7 @@ def test_over_delete_raises_and_prevents_negative_top(tmp_path, script_path):
         mod.update_topology(str(in_top), str(out_top), "CF", 6)
 
 
-@pytest.mark.parametrize("script_path", [FCLFCL_SCRIPT, CLFFCL_SCRIPT])
+@pytest.mark.parametrize("script_path", [NFA_C_SCRIPT, NFA_A_SCRIPT])
 def test_wrong_solvent_name_raises_no_false_success(tmp_path, script_path):
     in_gro = tmp_path / "in.gro"
     in_top = tmp_path / "in.top"
@@ -212,7 +212,7 @@ def test_wrong_solvent_name_raises_no_false_success(tmp_path, script_path):
     assert not out_top.exists()
 
 
-@pytest.mark.parametrize("script_path", [FCLFCL_SCRIPT, CLFFCL_SCRIPT])
+@pytest.mark.parametrize("script_path", [NFA_C_SCRIPT, NFA_A_SCRIPT])
 def test_gro_corruptions_rejected(tmp_path, script_path):
     mod = _load_module(script_path, "ds_corrupt")
     in_gro = tmp_path / "in.gro"
@@ -258,7 +258,7 @@ def test_gro_corruptions_rejected(tmp_path, script_path):
         mod.delete_solvent_molecules(str(frag_gro), str(out_gro), "CF", 1, 5)
 
 
-@pytest.mark.parametrize("script_path", [FCLFCL_SCRIPT, CLFFCL_SCRIPT])
+@pytest.mark.parametrize("script_path", [NFA_C_SCRIPT, NFA_A_SCRIPT])
 def test_cli_flags_and_env_fallback_and_rollback_on_top_error(tmp_path, script_path, monkeypatch):
     in_gro = tmp_path / "in.gro"
     in_top = tmp_path / "in.top"
@@ -342,27 +342,27 @@ def os_environ_copy():
 
 
 def test_shell_and_ps1_scripts_defensive_guards():
-    fclfcl_sh = (REPO_ROOT / "examples" / "FClFCl" / "SA" / "Process" / "run_solvent_evap_fclfcl.sh").read_bytes()
-    clffcl_sh = (REPO_ROOT / "examples" / "ClFFCl" / "run_solvent_evap_clffcl.sh").read_bytes()
-    fclfcl_legacy = REPO_ROOT / "examples" / "FClFCl" / "SA" / "Process" / "run_solvent_evap_fclfcl_legacy.sh"
-    clffcl_legacy = REPO_ROOT / "examples" / "ClFFCl" / "run_solvent_evap_clffcl_legacy.sh"
-    ps1_text = (REPO_ROOT / "examples" / "ClFFCl" / "run_sa_windows.ps1").read_text(encoding="utf-8-sig")
+    nfa_c_sh = (REPO_ROOT / "examples" / "NFA-C" / "SA" / "Process" / "run_solvent_evap_nfa_c.sh").read_bytes()
+    nfa_a_sh = (REPO_ROOT / "examples" / "NFA-A" / "run_solvent_evap_nfa_a.sh").read_bytes()
+    nfa_c_legacy = REPO_ROOT / "examples" / "NFA-C" / "SA" / "Process" / "run_solvent_evap_nfa_c_legacy.sh"
+    nfa_a_legacy = REPO_ROOT / "examples" / "NFA-A" / "run_solvent_evap_nfa_a_legacy.sh"
+    ps1_text = (REPO_ROOT / "examples" / "NFA-A" / "run_sa_windows.ps1").read_text(encoding="utf-8-sig")
 
     # 0. Legacy 备份脚本必须保留
-    assert fclfcl_legacy.is_file()
-    assert clffcl_legacy.is_file()
-    assert b"\r" not in fclfcl_legacy.read_bytes()
-    assert b"\r" not in clffcl_legacy.read_bytes()
+    assert nfa_c_legacy.is_file()
+    assert nfa_a_legacy.is_file()
+    assert b"\r" not in nfa_c_legacy.read_bytes()
+    assert b"\r" not in nfa_a_legacy.read_bytes()
 
     # 1. Shell 脚本必须保持 LF 换行，不含 CR
-    assert b"\r" not in fclfcl_sh
-    assert b"\r" not in clffcl_sh
+    assert b"\r" not in nfa_c_sh
+    assert b"\r" not in nfa_a_sh
 
-    fclfcl_text = fclfcl_sh.decode("utf-8")
-    clffcl_text = clffcl_sh.decode("utf-8")
+    nfa_c_text = nfa_c_sh.decode("utf-8")
+    nfa_a_text = nfa_a_sh.decode("utf-8")
 
     # 2. Corrected Shell 脚本必须具备逐轮结构继承、分轮拓扑保存、同轮CPT恢复不重删、GRO完整性校验与状态记录
-    for text in (fclfcl_text, clffcl_text):
+    for text in (nfa_c_text, nfa_a_text):
         assert '--atoms-per-mol "$ATOMS_PER_SOLVENT"' in text
         assert "read_top_solvent_count()" in text
         assert "count_gro_solvent_atoms()" in text
@@ -376,9 +376,9 @@ def test_shell_and_ps1_scripts_defensive_guards():
         assert '"workflow_version": "Corrected"' in text
         assert "_sa_state.json" in text
 
-    # 3. ClFFCl Shell 帮助信息中默认 MDP 必须与实际变量 ydw-npt-sa.mdp 一致
-    assert "默认: ydw-npt-sa.mdp" in clffcl_text
-    assert "mdrun (10ps NPT)" in clffcl_text
+    # 3. NFA-A Shell 帮助信息中默认 MDP 必须与实际变量 ydw-npt-sa.mdp 一致
+    assert "默认: ydw-npt-sa.mdp" in nfa_a_text
+    assert "mdrun (10ps NPT)" in nfa_a_text
 
     # 4. PowerShell 脚本必须包含剩余溶剂截断、GRO/TOP 对账与状态记录
     assert "Get-TopSolventCount" in ps1_text

@@ -111,11 +111,11 @@ class HelpDialog(QDialog):
 9. NPT - 恒压平衡模拟
 10. MD - 生产模拟
 
-ClFFCl专用模板：
-11. ClFFCl EM+NPT - ClFFCl体系专用EM+NPT流程
-12. ClFFCl SA蒸发 - ClFFCl体系溶剂蒸发流程
-13. ClFFCl MD-1 - ClFFCl体系MD-1生产模拟（10ns）
-14. ClFFCl evapDIO - ClFFCl体系蒸发动力学分析
+NFA-A专用模板：
+11. NFA-A EM+NPT - NFA-A体系专用EM+NPT流程
+12. NFA-A SA蒸发 - NFA-A体系溶剂蒸发流程
+13. NFA-A MD-1 - NFA-A体系MD-1生产模拟（10ns）
+14. NFA-A evapDIO - NFA-A体系蒸发动力学分析
 
 管理自定义模板：
 - 添加：创建新的自定义脚本模板

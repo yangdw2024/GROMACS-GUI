@@ -82,12 +82,12 @@ flowchart TD
     "confidence": 0.96
   },
   "molecule": {
-    "name": "BTP-ClFFCl",
+    "name": "NFA-A",
     "role": "acceptor",
     "smiles": "CCCCCCCC...",
     "charge": 0,
     "multiplicity": 1,
-    "geometry_xyz": "BTP-ClFFCl.xyz"
+    "geometry_xyz": "NFA-A.xyz"
   },
   "device_metrics": {
     "blend_partner": "PM6",
@@ -136,7 +136,7 @@ run_bundle/
 ```json
 {
   "schema": "molnova.scene.v1",
-  "title": "PM6:BTP-ClFFCl Active Layer Morphology & IGMH",
+  "title": "PM6:NFA-A Active Layer Morphology & IGMH",
   "preset": "journal-glossy-cpk",
   "background": "transparent",
   "projection": "orthographic",

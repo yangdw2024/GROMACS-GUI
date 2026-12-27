@@ -2,12 +2,12 @@
 set -euo pipefail
 
 echo "======================================"
-echo "  FClFCl 溶剂蒸发脚本 (循环删除 CF) [Corrected]"
+echo "  NFA-C 溶剂蒸发脚本 (循环删除 CF) [Corrected]"
 echo "======================================"
 
 # 用法说明
 usage() {
-    echo "用法: bash run_solvent_evap_fclfcl.sh [选项]"
+    echo "用法: bash run_solvent_evap_nfa_c.sh [选项]"
     echo ""
     echo "选项:"
     echo "  --solvent        溶剂名称 (默认: CF)"
@@ -15,14 +15,14 @@ usage() {
     echo "  --atoms-per-solvent  每个溶剂分子原子数 (默认: 5)"
     echo "  --loops          删除轮数 (默认: auto 自动计算)"
     echo "  --start-loop     起始循环号 (默认: 1)"
-    echo "  --input-gro      输入 gro 文件 (默认: FClFCl_npt2.gro)"
-    echo "  --prefix         输出前缀 (默认: FClFCl_npt)"
-    echo "  --top            拓扑文件 (默认: p4PM6-FClFCl-mix.top)"
+    echo "  --input-gro      输入 gro 文件 (默认: NFA-C_npt2.gro)"
+    echo "  --prefix         输出前缀 (默认: NFA-C_npt)"
+    echo "  --top            拓扑文件 (默认: p4PM6-NFA-C-mix.top)"
     echo "  --mdp            MDP 文件 (默认: ydw-npt-remove.mdp)"
     echo ""
     echo "完整示例:"
-    echo "  bash run_solvent_evap_fclfcl.sh --solvent CF --delete-num 100 --atoms-per-solvent 5 --loops 500"
-    echo "  bash run_solvent_evap_fclfcl.sh --input-gro FClFCl_npt2.gro --prefix FClFCl_npt --top p4PM6-FClFCl-mix.top"
+    echo "  bash run_solvent_evap_nfa_c.sh --solvent CF --delete-num 100 --atoms-per-solvent 5 --loops 500"
+    echo "  bash run_solvent_evap_nfa_c.sh --input-gro NFA-C_npt2.gro --prefix NFA-C_npt --top p4PM6-NFA-C-mix.top"
     echo ""
 }
 
@@ -32,9 +32,9 @@ DELETE_NUM=100
 ATOMS_PER_SOLVENT=5
 LOOPS="auto"
 START_LOOP=1
-INPUT_GRO="FClFCl_npt2.gro"
-PREFIX="FClFCl_npt"
-TOP_FILE="p4PM6-FClFCl-mix.top"
+INPUT_GRO="NFA-C_npt2.gro"
+PREFIX="NFA-C_npt"
+TOP_FILE="p4PM6-NFA-C-mix.top"
 MDP_FILE="ydw-npt-remove.mdp"
 
 GMX="${GMX:-gmx}"

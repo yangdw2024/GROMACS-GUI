@@ -1,15 +1,15 @@
-﻿# ClFFCl SA溶剂蒸发流程 (Windows PowerShell版)
+﻿# NFA-A SA溶剂蒸发流程 (Windows PowerShell版)
 # 注意：运行前请确保已安装Python和GROMACS
 
 # 设置参数
 $GMX = "gmx"          # GROMACS命令（如果不在PATH中，需要完整路径如 "C:\Program Files\GROMACS\bin\gmx.exe"）
 $PYTHON = "python"    # Python命令
 $WORK_DIR = Get-Location
-$PREFIX = "ClFFCl"
+$PREFIX = "NFA-A"
 
 # 初始文件
 $INIT_GRO = "${PREFIX}_npt2.gro"
-$INIT_TOP = "p4PM6-ClFFCl-mix.top"
+$INIT_TOP = "p4PM6-NFA-A-mix.top"
 $MDP_FILE = "ydw-npt-sa.mdp"
 
 # 参数设置
@@ -80,7 +80,7 @@ if ($GRO_SOLVENT_ATOMS -ne $EXPECTED_SOLVENT_ATOMS) {
 }
 
 Write-Host "============================================" -ForegroundColor Cyan
-Write-Host "  ClFFCl SA溶剂蒸发流程 (Windows PowerShell)" -ForegroundColor Cyan
+Write-Host "  NFA-A SA溶剂蒸发流程 (Windows PowerShell)" -ForegroundColor Cyan
 Write-Host "============================================" -ForegroundColor Cyan
 Write-Host "工作目录: $WORK_DIR"
 Write-Host "当前 $SOLVENT_NAME 分子数: $CURRENT_SOLVENT_COUNT"

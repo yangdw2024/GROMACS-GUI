@@ -53,7 +53,7 @@ def test_script_tab_template_loading_equivalence(script_tab):
     from gui.script_templates import get_script_template
     keys = [
         "em", "full_md", "rmsd", "rdf", "hbond", "sasa", "pca", "nvt", "npt", "md",
-        "clffcl_em_npt", "clffcl_sa", "clffcl_md1", "clffcl_evapdio"
+        "nfa_a_em_npt", "nfa_a_sa", "nfa_a_md1", "nfa_a_evapdio"
     ]
     for st_name in ["PowerShell (.ps1)", "Batch (.bat)", "Shell 命令"]:
         script_tab.script_type.setCurrentText(st_name)

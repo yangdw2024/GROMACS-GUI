@@ -41,8 +41,8 @@ def gromacs_base():
 
 @pytest.fixture
 def test_dir():
-    """测试数据目录（ClFFCl 体系）"""
-    return PROJECT_ROOT / "test" / "ClFFCl_analysis_test"
+    """测试数据目录（NFA-A 体系）"""
+    return PROJECT_ROOT / "test" / "NFA-A_analysis_test"
 
 
 @pytest.fixture

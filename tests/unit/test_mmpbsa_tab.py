@@ -254,7 +254,7 @@ def test_main_window_mmpbsa_integration_aliases_and_no_double_dispatch(qapp, tmp
             win.mmpbsa_tab._detect_runner = lambda: (["gmx_MMPBSA"], "mocked")
 
             win.path_edit.setText(str(tmp_path))
-            win.mmpbsa_tpr.setText("fclfcl.tpr")
+            win.mmpbsa_tpr.setText("nfa_c.tpr")
 
             win.mmpbsa_run_btn.click()
             qapp.processEvents()

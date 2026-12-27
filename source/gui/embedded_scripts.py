@@ -7,7 +7,7 @@
 各自必须自包含（含各自的 import 与 gro 读写函数），不做共享导入。
 """
 
-# === 溶剂/添加剂删除脚本（由 ClFFCl/delete_solvent.py 与 delete_additive_all.py 嵌入）===
+# === 溶剂/添加剂删除脚本（由 NFA-A/delete_solvent.py 与 delete_additive_all.py 嵌入）===
 DELETE_SOLVENT_SCRIPT = r'''#!/usr/bin/env python3
 
 import argparse
