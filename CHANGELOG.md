@@ -8,6 +8,21 @@
 
 ---
 
+## [v4.4.5] - 2026-12-27 (4.4 系列封板版：实时同步 3D 视口插件、HPC 可复现作业包、PySide6 兼容与标准打包)
+
+### 外挂式实时同步 3D 视口插件 (`source/plugins/viewport/` · v4.4.4)
+- **双轨 3D 渲染与 `molnova.scene.v1` 原生联动**：内置零外部依赖交互式 3D 画布（`NativeQt3DCanvas`，支持正交/透视旋转缩放、晶胞框与离屏快照），并通过 `MolNovaSidecarPlugin` 原生输出 `molnova.scene.v1` 清单驱动外部 `MolNova v4.4+` 伴生 GPU 视口及 600 DPI 透明底 SSAO 出版级渲染。
+- **四大科研实时同步场景**：支持 `.ndx` 索引组实时高亮、OPV 溶剂蒸发（SA）空间 `z_top`/`z_bottom` 切割面可视化与滑块↔`MdTab` 删除数双向联动、`mdrun`/SA 运行期 `LiveTrajectoryWatcher` 节流帧同步，以及 `127.0.0.1` 随机端口 + Bearer Token 鉴权 WebSocket/JSONL 本地 IPC 总线。
+
+### 可复现 HPC 作业包导出器 (`source/simulation/hpc_bundle.py` · v4.4.5)
+- **前置物理护栏与路径防穿越打包**：一键校验 `.mdp`/`.gro`/SA 参数并递归解析本地 `.itp`（拦截 `..` 越界引用），自动打包输入结构/拓扑、`simulation_manifest.json`、`molnova_scene.v1.json`、`SHA256SUMS.txt` 以及严格 POSIX `LF` 换行的 `submit.slurm`、`submit.pbs` 与 `run_local.sh`（内置 `-cpi` 续跑与 OPV SA 循环）。
+
+### 架构解耦、PySide6 双栈兼容与标准命名空间打包 (v4.4.2 – v4.4.3)
+- **标准 `gromacs_gui` Wheel 命名空间与 CLI**：消除 `site-packages` 顶级目录污染，提供 `gromacs-gui`、`gromacs-gui-validate` 与 `gromacs-gui-hpc-bundle` 三个命令行入口；隔离 `pytest` 临时配置文件并清除全部零引用历史脚本与硬编码路径。
+- **`qt_compat` 双栈运行时与巨石文件拆解**：支持 `PySide6`（LGPL-3.0）与 `PyQt5` 自动适配，并将 `md_tab.py`、`analysis_tab.py`、`main_window.py`、`mdp_editor.py`、`system_maintenance_service.py` 全部拆解为高内聚子模块（全库单文件 `< 990` 行）。
+
+---
+
 ## [v4.4.1] - 2026-12-22 (WaveCraft 生态规范升级、安全加固与真实 GROMACS 2026.3 回归版)
 
 ### 安全加固与静默错误修复 (Security & Correctness)

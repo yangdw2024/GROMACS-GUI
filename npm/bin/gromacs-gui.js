@@ -18,7 +18,7 @@ if (args.includes("--help") || args.includes("-h")) {
       "  gromacs-gui [--smoke-test | --version | --help]",
       "",
       "Requires Python >= 3.11 with `gromacs-gui` installed:",
-      "  pip install git+https://github.com/yangdw2024/GROMACS-GUI.git",
+      "  pip install gromacs-gui",
       "Portable Windows builds:",
       "  https://github.com/yangdw2024/GROMACS-GUI/releases",
     ].join("\n")
@@ -38,7 +38,7 @@ for (const cmd of candidates) {
   if (probe.status !== null) {
     console.error(
       "\n[gromacs-gui] If Python package `gromacs-gui` is not installed, run:\n" +
-        "  pip install git+https://github.com/yangdw2024/GROMACS-GUI.git\n" +
+        "  pip install gromacs-gui\n" +
         "Or download the Windows portable ZIP from:\n" +
         "  https://github.com/yangdw2024/GROMACS-GUI/releases"
     );

@@ -80,19 +80,19 @@ def validate_main(argv: Optional[List[str]] = None) -> int:
             res = validate_mdp_parameters(mdp_path.read_text(encoding="utf-8", errors="replace"), stage=parsed.stage)
             checks["mdp"] = res.to_dict()
             overall_error = overall_error or res.has_errors
-            overall_warn = overall_warn or (res.status == "WARN")
+            overall_warn = overall_warn or (res.status in {"WARN", "WARNING"})
 
     if parsed.gro:
         res = validate_gro_structure(str(parsed.gro))
         checks["gro"] = res.to_dict()
         overall_error = overall_error or res.has_errors
-        overall_warn = overall_warn or (res.status == "WARN")
+        overall_warn = overall_warn or (res.status in {"WARN", "WARNING"})
 
     if parsed.log:
         res = validate_md_log(str(parsed.log))
         checks["log"] = res.to_dict()
         overall_error = overall_error or res.has_errors
-        overall_warn = overall_warn or (res.status == "WARN")
+        overall_warn = overall_warn or (res.status in {"WARN", "WARNING"})
 
     overall_status = "ERROR" if overall_error else ("WARN" if overall_warn else "PASS")
     payload = {

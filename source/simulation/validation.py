@@ -48,6 +48,25 @@ class ValidationResult:
         elif severity == "WARNING" and self.status == "PASS":
             self.status = "WARNING"
 
+    @property
+    def has_errors(self) -> bool:
+        return self.status == "BLOCKED" or any(i.severity in {"BLOCKED", "ERROR"} for i in self.issues)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "status": self.status,
+            "summary": self.summary,
+            "issues": [
+                {
+                    "code": i.code,
+                    "severity": i.severity,
+                    "message": i.message,
+                    "recommendation": i.recommendation,
+                }
+                for i in self.issues
+            ],
+        }
+
 
 def validate_gro_structure(gro_path: str) -> ValidationResult:
     """校验 GRO 结构文件物理完整性：原子数对账、坐标有限性 (NaN/Inf)、正定盒子矢量"""

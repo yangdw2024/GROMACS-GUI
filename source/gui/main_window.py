@@ -463,6 +463,7 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
             self.theme_action_group.addAction(act)
             self.theme_actions[t_key] = act
         self.more_tools_menu.addSeparator()
+        self.more_tools_menu.addAction("📦 导出可复现 HPC 作业包 (Slurm/PBS)", self.export_hpc_bundle)
         self.more_tools_menu.addAction("💾 保存当前配置到 JSON", self.save_config)
         self.more_tools_menu.addAction("📂 从 JSON 加载配置", self.load_config)
         self.more_tools_menu.addSeparator()

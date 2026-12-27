@@ -39,7 +39,7 @@ class ConfigManager:
             env_cfg = os.environ.get("GROMACS_GUI_CONFIG_FILE", "").strip()
             if env_cfg:
                 config_file = Path(env_cfg)
-            elif os.environ.get("PYTEST_CURRENT_TEST"):
+            elif os.environ.get("PYTEST_CURRENT_TEST") or "--smoke-test" in sys.argv:
                 import tempfile
                 config_file = Path(tempfile.gettempdir()) / f"gromacs_gui_pytest_{os.getpid()}.json"
             else:

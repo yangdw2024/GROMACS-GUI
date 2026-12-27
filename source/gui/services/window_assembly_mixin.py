@@ -576,3 +576,24 @@ class WindowAssemblyMixin:
             self.viewport_dock.refresh_from_workdir()
             total_w = max(700, self.work_viewport_splitter.width())
             self.work_viewport_splitter.setSizes([int(total_w * 0.58), int(total_w * 0.42)])
+
+    def export_hpc_bundle(self):
+        from PyQt5.QtWidgets import QFileDialog, QMessageBox
+        from simulation.hpc_bundle import HpcJobConfig, compile_reproducible_hpc_bundle
+        wd = self._get_work_dir()
+        if not wd:
+            return
+        default_zip = str(__import__("pathlib").Path(wd) / "gmx_opv_hpc_bundle.zip")
+        out_zip, _ = QFileDialog.getSaveFileName(self, "导出可复现 HPC 作业包", default_zip, "ZIP Archive (*.zip)")
+        if not out_zip:
+            return
+        nt = self.cfg_nt.value() if hasattr(self, "cfg_nt") else 8
+        gpus = 1 if (hasattr(self, "cfg_gpu") and self.cfg_gpu.isChecked()) else 0
+        cfg = HpcJobConfig(cpus_per_task=nt, gpus_per_node=gpus)
+        res = compile_reproducible_hpc_bundle(work_dir=wd, output_zip=out_zip, job_config=cfg)
+        if res.get("status") == "OK":
+            self.add_log(f"[HPC作业包] 导出成功 ({len(res.get('files', []))} 个文件): {res['bundle_zip']}", "success")
+            QMessageBox.information(self, "导出成功", f"可复现 HPC 作业包已生成:\n{res['bundle_zip']}")
+        else:
+            self.add_log(f"[HPC作业包] 导出被物理/安全护栏拦截: {res.get('error')}", "error")
+            QMessageBox.warning(self, "导出拦截", str(res.get("error")))

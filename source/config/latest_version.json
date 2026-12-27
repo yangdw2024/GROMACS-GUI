@@ -1,10 +1,11 @@
 {
-  "version": "4.4.4",
+  "version": "4.4.5",
   "channel": "stable",
   "release_date": "2026-12-27",
   "changelog": [
-    "规范 Python 打包命名空间为 gromacs_gui，新增 gromacs-gui / gromacs-gui-validate / gromacs-gui-hpc-bundle 标准 CLI 入口，消除顶级包名冲突",
-    "彻底清理零引用历史遗留脚本、硬编码个人工作站路径与根目录中文运维杂项，测试运行自动隔离临时配置文件",
-    "收紧 ruff 静态检查门禁（E9/F/W）并保持跨平台 CI 全绿"
+    "v4.4.5: 新增可复现 HPC 作业包导出器（Slurm / PBS / POSIX Shell + 前置物理校验 + SHA-256 清单 + molnova.scene.v1 联合打包）",
+    "v4.4.4: 新增外挂式实时同步 3D 视口插件（内置交互 3D + MolNova GPU SSAO 预览/600 DPI 出图 + NDX 分组高亮 + OPV SA Z轴切割面双向调节 + 鉴权 WebSocket IPC）",
+    "v4.4.3: 引入 PySide6 (LGPL-3.0) / PyQt5 双栈兼容层 qt_compat，拆解五大超千行模块至 <990 行模块化结构",
+    "v4.4.2: 规范 gromacs_gui 独立 Python 打包命名空间与 CLI 入口，全面清退死代码与个人路径痕迹"
   ]
 }
