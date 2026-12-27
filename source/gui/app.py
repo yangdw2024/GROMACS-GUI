@@ -11,6 +11,7 @@ import platform
 import sys
 
 from gui.app_context import VERSION_CONFIG
+from gui.qt_compat import QT_API, QT_LICENSE_SUMMARY, exec_app, exec_dialog
 
 
 from PyQt5.QtWidgets import (
@@ -88,9 +89,7 @@ Copyright (c) 2024-2026 YangDewu (阳德武, yangdw2024)
    - GROMACS 分子动力学引擎遵循 GNU Lesser General Public License (LGPL v2.1+)。
      本软件不修改 GROMACS 源代码，也不在发布包中捆绑重分发 GROMACS 二进制程序，
      仅作为独立图形化工作台调用用户本地或远端已安装的 GROMACS。
-   - 本软件桌面图形界面依赖 PyQt5（Riverbank Computing, GNU GPL v3.0）。
-     GROMACS-GUI 自身源码遵循与 GPL-3.0 兼容的 MIT 协议；包含 PyQt5 运行时库
-     的预编译独立二进制分发包（如 PyInstaller 便携版）整体遵循 GPL-3.0 条款。
+   - {QT_LICENSE_SUMMARY}
 
 点击"我同意"表示您已知悉并同意以上开源许可与科研免责声明。"""
 
@@ -120,7 +119,7 @@ Copyright (c) 2024-2026 YangDewu (阳德武, yangdw2024)
     agree_btn.clicked.connect(lambda: dialog.done(1))
     refuse_btn.clicked.connect(lambda: dialog.done(0))
 
-    result = dialog.exec_() == 1
+    result = exec_dialog(dialog) == 1
     if result:
         config["license_accepted"] = True
         config["license_accepted_date"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -220,7 +219,7 @@ def run_main():
                 window = GromacsGUI()
                 window.setAttribute(Qt.WA_DontShowOnScreen, True)
                 assert window.tab_widget.count() == 7
-                print(f"SMOKE_TEST_OK version={VERSION_CONFIG.get('version_string')} tabs={window.tab_widget.count()}", flush=True)
+                print(f"SMOKE_TEST_OK version={VERSION_CONFIG.get('version_string')} qt={QT_API} tabs={window.tab_widget.count()}", flush=True)
                 window.close()
                 return 0
             except Exception as exc:
@@ -234,7 +233,7 @@ def run_main():
             msg.setIcon(QMessageBox.Warning)
             msg.setWindowTitle("程序已运行")
             msg.setText("GROMACS GUI 已经在运行中！\n\n请先关闭已有的实例，再重新启动。")
-            msg.exec_()
+            exec_dialog(msg)
             sys.exit(0)
 
         # 检查使用协议
@@ -259,7 +258,7 @@ def run_main():
         try:
             window = GromacsGUI()
             QTimer.singleShot(100, window.show)
-            sys.exit(app.exec_())
+            sys.exit(exec_app(app))
         except Exception as e:
             import traceback
             print(f"程序启动失败: {e}")

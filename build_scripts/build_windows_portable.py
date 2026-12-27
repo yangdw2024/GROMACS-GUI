@@ -62,7 +62,7 @@ a = Analysis(
         'numpy', 'psutil', 'matplotlib', 'matplotlib.pyplot',
         'matplotlib.backends.backend_agg',
         'gui.i18n', 'gui.themes', 'gui.themes.theme_tokens',
-        'gui.tabs', 'gui.tabs.md_tab', 'gui.tabs.structure_tab',
+        'gui.tabs', 'gui.qt_compat', 'gui.tabs.md_tab', 'gui.tabs.md_panels', 'gui.tabs.md_panels.step_cards_mixin', 'gui.tabs.md_panels.sa_anneal_mixin', 'gui.tabs.md_panels.md_execution_mixin', 'gui.tabs.analysis_panels', 'gui.tabs.analysis_panels.fragment_batch_mixin', 'gui.tabs.analysis_panels.plotting_state_mixin', 'gui.services.window_assembly_mixin', 'gui.services.diagnostics_cleanup_mixin', 'gui.dialogs.mdp_templates_data', 'gui.dialogs.mdp_codec_mixin', 'gui.tabs.structure_tab',
         'gui.tabs.advanced_tab', 'gui.tabs.trajectory_tab',
         'gui.tabs.analysis_tab', 'gui.tabs.mmpbsa_tab', 'gui.tabs.script_tab',
         'gui.services', 'gui.services.navigation_service',
