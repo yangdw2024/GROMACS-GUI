@@ -1,24 +1,41 @@
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "gromacs-gui"
 version = "4.4.6"
-description = "GROMACS-GUI: Reproducible workbench for GROMACS & OPV molecular dynamics workflows"
+description = "GROMACS-GUI: Reproducible PySide6/Qt6 (LGPL) workbench for GROMACS & OPV molecular dynamics workflows"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "YangDewu" }]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
 keywords = [
     "gromacs",
     "molecular-dynamics",
     "opv",
+    "organic-electronics",
     "solvent-evaporation",
     "plumed",
     "mmpbsa",
-    "pyqt5",
+    "hpc",
+    "slurm",
+    "xtc",
     "pyside6",
+    "qt6",
 ]
 dependencies = [
     # Qt6 LGPL-3.0 primary runtime (<6.11 retains Windows 10 22H2 ABI alongside Windows 11, Linux & macOS Apple Silicon arm64)
@@ -28,6 +45,13 @@ dependencies = [
     "numpy>=1.24.0",
     "matplotlib>=3.7.0",
 ]
+
+[project.urls]
+Homepage = "https://yangdw2024.github.io/GROMACS-GUI/"
+Repository = "https://github.com/yangdw2024/GROMACS-GUI"
+Documentation = "https://github.com/yangdw2024/GROMACS-GUI/blob/master/docs/USER_GUIDE.md"
+Changelog = "https://github.com/yangdw2024/GROMACS-GUI/blob/master/CHANGELOG.md"
+Issues = "https://github.com/yangdw2024/GROMACS-GUI/issues"
 
 [project.optional-dependencies]
 pyqt5 = [
