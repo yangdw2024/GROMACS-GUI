@@ -1,14 +1,14 @@
 {
-  "version": "4.4.6",
+  "version": "4.4.7",
   "channel": "stable",
-  "release_date": "2026-12-27",
+  "release_date": "2026-12-28",
   "changelog": [
+    "v4.4.7: 新增可选 chemfiles/mdtraj C 扩展 .xtc 加速探测、3D 视口 3 万原子自动 LOD 保护与 MolNova GPU 引导、双 5 分钟零门槛端到端 Demo 数据包、JOSS 论文骨架及完整 PyPI/网站元数据对齐",
+    "v4.4.6: 全量 31 个 GUI 模块接入 PySide6 (LGPL-3.0)/PyQt5 双栈、纯 Python 零误差 .xtc 轨迹解码与时间轴、有机分子/MolForge 体系一键导入、OpenSSH 超算推拉闭环及非遮蔽命名空间",
     "v4.4.5: 新增可复现 HPC 作业包导出器（Slurm / PBS / POSIX Shell + 前置物理校验 + SHA-256 清单 + molnova.scene.v1 联合打包）",
-    "v4.4.4: 新增外挂式实时同步 3D 视口插件（内置交互 3D + MolNova GPU SSAO 预览/600 DPI 出图 + NDX 分组高亮 + OPV SA Z轴切割面双向调节 + 鉴权 WebSocket IPC）",
-    "v4.4.3: 引入 PySide6 (LGPL-3.0) / PyQt5 双栈兼容层 qt_compat，拆解五大超千行模块至 <990 行模块化结构",
-    "v4.4.2: 规范 gromacs_gui 独立 Python 打包命名空间与 CLI 入口，全面清退死代码与个人路径痕迹"
+    "v4.4.4: 新增外挂式实时同步 3D 视口插件（内置交互 3D + MolNova GPU SSAO 预览/600 DPI 出图 + NDX 分组高亮 + OPV SA Z轴切割面双向调节 + 鉴权 WebSocket IPC）"
   ],
   "release_notes": [
-    "v4.4.6: 全量 31 个 GUI 模块接入 PySide6 (LGPL-3.0)/PyQt5 双栈、纯 Python 零误差 .xtc 轨迹解码与时间轴、有机分子/MolForge 体系一键导入、OpenSSH 超算推拉闭环及非遮蔽命名空间"
+    "v4.4.7: 新增可选 chemfiles/mdtraj .xtc C 扩展加速探测、3D 视口大体系自动 LOD 保护、2 个 5 分钟端到端 Demo 数据包、JOSS 论文初稿，并补全 PyPI URL/分类器与 GitHub Pages/README 全链路 v4.4.7 对齐"
   ]
 }

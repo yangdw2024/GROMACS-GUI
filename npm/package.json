@@ -1,8 +1,8 @@
 {
   "name": "@yangdw2024/gromacs-gui",
-  "version": "4.4.6",
-  "description": "CLI launcher wrapper for GROMACS-GUI (Reproducible Workbench for GROMACS & OPV Molecular Dynamics)",
-  "license": "SEE LICENSE IN LICENSE",
+  "version": "4.4.7",
+  "description": "CLI launcher wrapper for GROMACS-GUI (Reproducible PySide6/Qt6 Workbench for GROMACS & OPV Molecular Dynamics)",
+  "license": "MIT",
   "bin": {
     "gromacs-gui": "bin/gromacs-gui.js"
   },

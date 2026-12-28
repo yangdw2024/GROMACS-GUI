@@ -4,6 +4,12 @@
 
 ---
 
+## [v4.4.7] - 2026-12-28
+
+- **Optional `.xtc` C-Extension Acceleration & Large-System 3D LOD Guard**: Added `detect_xtc_accelerator()` (`chemfiles` > `mdtraj` > bit-exact pure-Python `3dfcoord` fallback) in `TrajectoryStreamReader` with live backend tags in `ViewportDockPanel`, plus automatic large-system LOD decimation (`>= 30,000` atoms), drag-time anti-aliasing suspension, and a non-intrusive `Launch MolNova GPU` badge in `NativeQt3DCanvas`.
+- **Two 5-Minute End-to-End Demo Workspaces (`examples/demos/`)**: Added self-contained `01_quick_solution_md` (SPC water validation, HPC bundle & plotting) and `02_opv_solvent_evap` (anonymized `DON`+`NFA`+`CF` multi-`.itp` `[ atomtypes ]` hoisting, `z_top` SA cutting plane, Slurm/PBS bundle & OPV RDF plotting), covered by automated E2E tests (`test_p1_accel_lod_and_demos.py`).
+- **JOSS Paper Draft & Full-Chain Storefront Metadata**: Added JOSS-ready `paper/paper.md` + `paper/paper.bib`, upgraded `pyproject.toml` to PEP 639 `license = "MIT"` + `Project-URL`s + PyPI classifiers (0 setuptools deprecation warnings), and aligned `docs/index.html`, `README.md`, and `README_ZH.md` with `PySide6/Qt6 LGPL` & PyPI installation.
+
 ## [v4.4.6] - 2026-12-27
 
 - **100% `PySide6` (LGPL-3.0) Migration**: Migrated all 31 GUI modules to `gui.qt_compat` (`0` bare `PyQt5` imports outside `qt_compat.py`), promoted `PySide6>=6.8.0,<6.11.0` to primary dependency for native macOS Apple Silicon (`arm64`), Windows 10/11, and Linux support, and switched Windows Portable Release packaging to LGPL-3.0 `PySide6`.
