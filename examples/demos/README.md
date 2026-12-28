@@ -1,6 +1,6 @@
 # 5-Minute End-to-End Demos (`examples/demos/`)
 
-Two self-contained, zero-download demo workspaces designed so any new user can verify the full **GROMACS-GUI v4.4.7** workflow in under 5 minutes (via GUI or CLI), even before installing a local GROMACS binary:
+Two self-contained, zero-download demo workspaces designed so any new user can verify the full **GROMACS-GUI v4.4.8** workflow in under 5 minutes (via GUI or CLI), even before installing a local GROMACS binary:
 
 1. **[`01_quick_solution_md/`](01_quick_solution_md/README.md)** — Standard condensed-phase solution setup (`water_box.gro`, `topol.top`, `em.mdp`, `npt.mdp`, `rmsd_sample.xvg`):
    - Pre-run MDP & GRO physical validation (`gromacs-gui-validate`)

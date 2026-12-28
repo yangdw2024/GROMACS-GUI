@@ -4,6 +4,12 @@
 
 ---
 
+## [v4.4.8] - 2026-12-28
+
+- **Dual-Engine `MdEngineAdapter` (`GROMACS (gmx)` | `DynaMol (dynamol)`)**: Added `simulation/engine_adapter.py` with dynamic `DYNAMOL_BIN`/`PATH` probing, fail-closed executable validation (blocking workspace binaries), `dynamol.run_bundle.v1` manifest writer, and one-click GPU-resident in-situ solvent evaporation (`dynamol run --evap-z`) wired directly into `GromacsGUI` (`engine_backend_combo`) and `MdTab`.
+- **Live `outputs/telemetry.jsonl` Heartbeat Monitoring**: Added incremental byte-offset `TelemetryStreamTailer` (safe against partial writes and file truncation) wired into `TaskCoordinator._update_heartbeat()` to stream live `step`, `t`, `T`, `Epot`, `ns/day`, `VRAM`, and `evap_count` directly to the status bar.
+- **Full `ecofig.style.v1` Top-Journal Plotting Contract**: Added WaveCraft-aligned `okabe_ito` and `classic_br` colorblind-safe palettes, `acs_bold`, `nature_clean`, `transparent_pub`, and `cn_thesis` presets, and `export_ecofig_style_v1()` JSON serialization in `simulation/scientific_plotting.py`.
+
 ## [v4.4.7] - 2026-12-28
 
 - **Optional `.xtc` C-Extension Acceleration & Large-System 3D LOD Guard**: Added `detect_xtc_accelerator()` (`chemfiles` > `mdtraj` > bit-exact pure-Python `3dfcoord` fallback) in `TrajectoryStreamReader` with live backend tags in `ViewportDockPanel`, plus automatic large-system LOD decimation (`>= 30,000` atoms), drag-time anti-aliasing suspension, and a non-intrusive `Launch MolNova GPU` badge in `NativeQt3DCanvas`.

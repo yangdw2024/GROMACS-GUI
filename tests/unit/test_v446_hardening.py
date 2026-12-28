@@ -58,7 +58,7 @@ def test_pillar1_zero_bare_pyqt5_imports_and_standalone_pyside6_gate():
             timeout=45,
         )
         assert res.returncode == 0, f"Standalone PySide6 probe failed: {res.stdout}\n{res.stderr}"
-        assert "SMOKE_TEST_OK version=4.4.7 qt=PySide6 tabs=7" in res.stdout
+        assert "SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7" in res.stdout
 
 
 def test_pillar2_cleanroom_wheel_version_and_non_shadowing_meta_finder(tmp_path):
@@ -86,7 +86,7 @@ def test_pillar2_cleanroom_wheel_version_and_non_shadowing_meta_finder(tmp_path)
         "from simulation.validation import validate_mdp_parameters; "
         "print('VER=' + gromacs_gui.__version__); "
         "print('SENTINEL=' + utils.USER_SENTINEL); "
-        "assert gromacs_gui.__version__ == '4.4.7', f'Got {gromacs_gui.__version__}'; "
+        "assert gromacs_gui.__version__ == '4.4.8', f'Got {gromacs_gui.__version__}'; "
         "assert utils.USER_SENTINEL == 'external_user_utils_intact'"
     )
     res = subprocess.run(
@@ -99,7 +99,7 @@ def test_pillar2_cleanroom_wheel_version_and_non_shadowing_meta_finder(tmp_path)
         timeout=20,
     )
     assert res.returncode == 0, f"Clean-room namespace probe failed: {res.stdout}\n{res.stderr}"
-    assert "VER=4.4.7" in res.stdout
+    assert "VER=4.4.8" in res.stdout
     assert "SENTINEL=external_user_utils_intact" in res.stdout
 
 

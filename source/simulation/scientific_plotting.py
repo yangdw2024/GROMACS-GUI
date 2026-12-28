@@ -27,6 +27,16 @@ from core.io_safety import read_text_file_safe
 PUBLICATION_FONT_SANS: List[str] = ["Arial", "Microsoft YaHei", "DejaVu Sans"]
 
 SCIENTIFIC_PALETTES: Dict[str, Dict[str, Any]] = {
+    "okabe_ito": {
+        "label_zh": "Okabe-Ito 顶刊色盲友好 (ecofig 默认)",
+        "label_en": "Okabe-Ito Colorblind-Safe (ecofig default)",
+        "colors": ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#334155"],
+    },
+    "classic_br": {
+        "label_zh": "Classic Blue-Red (ecofig 对比色)",
+        "label_en": "Classic Blue-Red (ecofig)",
+        "colors": ["#0284C7", "#E11D48", "#10B981", "#F59E0B", "#6366F1", "#334155"],
+    },
     "opv_binary": {
         "label_zh": "OPV 二元体系 (Donor / Acceptor)",
         "label_en": "OPV Binary (Donor / Acceptor)",
@@ -60,6 +70,62 @@ SCIENTIFIC_PALETTES: Dict[str, Dict[str, Any]] = {
 }
 
 JOURNAL_PRESETS: Dict[str, Dict[str, Any]] = {
+    "acs_bold": {
+        "label_zh": "ACS Bold 顶刊闭合四轴 (ecofig 默认)",
+        "label_en": "ACS Bold Closed Box (ecofig)",
+        "closed_box": True,
+        "tick_direction": "in",
+        "top_right_ticks": True,
+        "minor_ticks": True,
+        "spine_width": 1.65,
+        "line_width": 2.15,
+        "figsize": (6.4, 4.4),
+        "bg": "#FFFFFF",
+        "fg": "#000000",
+        "transparent": False,
+    },
+    "nature_clean": {
+        "label_zh": "Nature Minimal 极简开放轴 (ecofig)",
+        "label_en": "Nature Minimal Open Spines (ecofig)",
+        "closed_box": False,
+        "tick_direction": "out",
+        "top_right_ticks": False,
+        "minor_ticks": True,
+        "spine_width": 1.4,
+        "line_width": 2.0,
+        "figsize": (6.4, 4.4),
+        "bg": "#FFFFFF",
+        "fg": "#0F172A",
+        "transparent": False,
+    },
+    "transparent_pub": {
+        "label_zh": "Transparent Pub 透明出版底 (ecofig)",
+        "label_en": "Transparent Publication (ecofig)",
+        "closed_box": True,
+        "tick_direction": "in",
+        "top_right_ticks": True,
+        "minor_ticks": True,
+        "spine_width": 1.7,
+        "line_width": 2.15,
+        "figsize": (6.4, 4.4),
+        "bg": "none",
+        "fg": "#000000",
+        "transparent": True,
+    },
+    "cn_thesis": {
+        "label_zh": "中文硕博论文标准 (宋体 + Times)",
+        "label_en": "Chinese Thesis (SimSun + Times)",
+        "closed_box": True,
+        "tick_direction": "in",
+        "top_right_ticks": True,
+        "minor_ticks": True,
+        "spine_width": 1.5,
+        "line_width": 2.0,
+        "figsize": (6.4, 4.4),
+        "bg": "#FFFFFF",
+        "fg": "#000000",
+        "transparent": False,
+    },
     "origin_box": {
         "label_zh": "Origin 经典四轴内刻度 (Closed Box)",
         "label_en": "Origin 4-Spine Inward Ticks",
@@ -117,6 +183,39 @@ JOURNAL_PRESETS: Dict[str, Dict[str, Any]] = {
 
 _XVG_LEGEND_RE = re.compile(r'^@\s*s(\d+)\s+legend\s+"([^"]*)"', re.IGNORECASE)
 _XVG_META_QUOTED_RE = re.compile(r'"([^"]*)"')
+
+
+def export_ecofig_style_v1(
+    palette_key: str = "okabe_ito",
+    preset_key: str = "acs_bold",
+    dpi: int = 600,
+    output_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Serialize active publication plotting style to the cross-repo `ecofig.style.v1` JSON contract."""
+    pal_key = palette_key if palette_key in SCIENTIFIC_PALETTES else "okabe_ito"
+    pre_key = preset_key if preset_key in JOURNAL_PRESETS else "acs_bold"
+    pal = SCIENTIFIC_PALETTES[pal_key]
+    pre = JOURNAL_PRESETS[pre_key]
+    payload: Dict[str, Any] = {
+        "schema": "ecofig.style.v1",
+        "preset": pre_key,
+        "palette": pal_key,
+        "colors": list(pal["colors"]),
+        "font_sans": list(PUBLICATION_FONT_SANS),
+        "dpi": int(dpi),
+        "background": "transparent" if pre.get("transparent", False) else str(pre.get("bg", "#FFFFFF")),
+        "foreground": str(pre.get("fg", "#000000")),
+        "closed_box": bool(pre.get("closed_box", True)),
+        "tick_direction": str(pre.get("tick_direction", "in")),
+        "spine_width_pt": float(pre.get("spine_width", 1.65)),
+        "line_width_pt": float(pre.get("line_width", 2.1)),
+        "figsize_in": list(pre.get("figsize", (6.4, 4.4))),
+    }
+    if output_path:
+        out = Path(output_path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return payload
 
 
 def list_scientific_palettes() -> List[Tuple[str, str, str, List[str]]]:

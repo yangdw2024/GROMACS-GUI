@@ -9,6 +9,11 @@ from gui.qt_compat import (
     QTableWidgetItem
 )
 
+from simulation.engine_adapter import (
+    ENGINE_DYNAMOL,
+    MdEngineAdapter,
+    validate_dynamol_executable_path,
+)
 from simulation.mdp_builder import (
     build_annealing_mdp
 )
@@ -45,6 +50,54 @@ class MdSaAnnealMixin:
             wd = self._get_work_dir()
             if not wd:
                 self.log_requested.emit("错误: 工作目录未设置", "error")
+                return
+
+            engine_backend = (self._get_engine_backend() or "gromacs").strip().lower()
+            if engine_backend == ENGINE_DYNAMOL:
+                input_gro = self.evap_gro_edit.text().strip()
+                top_file = self.evap_top_edit.text().strip()
+                mdp_file = self.evap_mdp_edit.text().strip()
+                resname = self.evap_resname.text().strip()
+                prefix = self.evap_prefix.text().strip() or "evap_film"
+                if not all((input_gro, top_file, mdp_file, resname)):
+                    self.log_requested.emit("错误: DynaMol 原位蒸发模式需填写 GRO / TOP / MDP 与溶剂残基名", "error")
+                    return
+                for label, p in [("输入GRO", input_gro), ("拓扑TOP", top_file), ("MDP", mdp_file)]:
+                    if not os.path.isfile(resolve_path(wd, p)):
+                        self.log_requested.emit(f"错误: {label}文件不存在 - {p}", "error")
+                        return
+                dynamol_exe = self._get_dynamol_path()
+                ok_bin, reason = validate_dynamol_executable_path(dynamol_exe, work_dir=wd)
+                if not ok_bin:
+                    self.log_requested.emit(f"错误: {reason}（请配置 DYNAMOL_BIN 或切换回 GROMACS 引擎）", "error")
+                    return
+                mode_val = str(self.evap_source.currentData() or "z_top")
+                del_num = self.evap_delete_num.value()
+                loops = self.evap_loops.value()
+                use_gpu = bool((self._get_sys_gpu_info() or {}).get("available", False))
+                bundle_path = MdEngineAdapter.build_run_bundle_manifest(
+                    work_dir=wd,
+                    gro_file=input_gro,
+                    top_file=top_file,
+                    mdp_file=mdp_file,
+                    engine=ENGINE_DYNAMOL,
+                    stage="solvent_evaporation",
+                    extra_meta={"resname": resname, "delete_per_loop": del_num, "total_loops": loops, "mode": mode_val},
+                )
+                cmd = MdEngineAdapter.build_dynamol_evap_command(
+                    dynamol_exe=dynamol_exe,
+                    gro_file=input_gro,
+                    top_file=top_file,
+                    mdp_file=mdp_file,
+                    resname=resname,
+                    delete_per_loop=del_num,
+                    total_loops=loops,
+                    mode=mode_val,
+                    output_prefix=prefix,
+                    use_gpu=use_gpu,
+                )
+                self.log_requested.emit(f"[DynaMol 原位蒸发] 已生成 {bundle_path.name}，单次 GPU 驻留蒸发启动", "info")
+                self.run_requested.emit([cmd], wd, "DynaMol 原位溶剂蒸发")
                 return
 
             gmx = self._get_gmx_path()

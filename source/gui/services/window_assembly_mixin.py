@@ -24,6 +24,8 @@ class WindowAssemblyMixin:
             get_sys_gpu_info=lambda: self.sys_gpu_info,
             open_mdp_editor=self.open_mdp_editor,
             get_last_grompp_warnings=lambda: getattr(self, "_last_grompp_warnings", []),
+            get_engine_backend=lambda: self.get_engine_backend() if hasattr(self, "get_engine_backend") else "gromacs",
+            get_dynamol_path=lambda: self.get_dynamol_path() if hasattr(self, "get_dynamol_path") else "",
             parent=self,
         )
         tab.run_requested.connect(self.run_command)

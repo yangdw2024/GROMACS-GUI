@@ -44,6 +44,8 @@ def test_scientific_palettes_and_rcparams():
     palettes = list_scientific_palettes()
     keys = [p[0] for p in palettes]
     assert keys == [
+        "okabe_ito",
+        "classic_br",
         "opv_binary",
         "opv_ternary",
         "nature_npg",

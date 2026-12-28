@@ -39,6 +39,11 @@ from gui.services import (
 )
 from gui.themes import list_themes
 
+from simulation.engine_adapter import (
+    ENGINE_DYNAMOL,
+    ENGINE_GROMACS,
+    probe_dynamol_executable,
+)
 from gui.services.window_assembly_mixin import WindowAssemblyMixin
 from plugins.viewport.viewport_dock import ViewportDockPanel
 
@@ -368,6 +373,30 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
     def _format_gpu_badge_text(self, compact: bool = False):
         return self._navigation_service.format_gpu_badge_text(compact=compact)
 
+    def get_engine_backend(self) -> str:
+        if hasattr(self, "engine_backend_combo"):
+            return str(self.engine_backend_combo.currentData() or ENGINE_GROMACS)
+        return ENGINE_GROMACS
+
+    def get_dynamol_path(self) -> str:
+        info = getattr(self, "dynamol_info", None) or {}
+        if info.get("available") and info.get("path"):
+            return str(info["path"])
+        probed = probe_dynamol_executable(work_dir=self._get_work_dir() or None)
+        self.dynamol_info = probed
+        return str(probed.get("path") or "")
+
+    def _on_engine_backend_changed(self, _index: int = 0) -> None:
+        backend = self.get_engine_backend()
+        if backend == ENGINE_DYNAMOL:
+            self.dynamol_info = probe_dynamol_executable(work_dir=self._get_work_dir() or None)
+            if self.dynamol_info.get("available"):
+                self.add_log(f"[双引擎] 已切换至 DynaMol: {self.dynamol_info['path']}", "info")
+            else:
+                self.add_log(f"[双引擎] {self.dynamol_info['detail']}", "warning")
+        else:
+            self.add_log("[双引擎] 已切换至 GROMACS (gmx)", "info")
+
     def _toggle_sys_config_drawer(self):
         self._navigation_service.toggle_sys_config_drawer()
 
@@ -535,6 +564,15 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         ver_row = QHBoxLayout()
         ver_row.setSpacing(6)
 
+        self.dynamol_info = probe_dynamol_executable()
+        self.engine_backend_combo = QComboBox()
+        self.engine_backend_combo.addItem("GROMACS (gmx)", ENGINE_GROMACS)
+        self.engine_backend_combo.addItem("DynaMol (dynamol)", ENGINE_DYNAMOL)
+        self.engine_backend_combo.setToolTip(
+            "切换底层 MD 引擎：GROMACS (gmx) 或 DynaMol (dynamol CPU/CUDA 原位蒸发)"
+        )
+        self.engine_backend_combo.currentIndexChanged.connect(self._on_engine_backend_changed)
+
         self.ver_combo = QComboBox()
         default_idx = 0
         if self.sys_gmx_versions:
@@ -566,6 +604,8 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         self.open_update_pkg_btn.setProperty("role", "secondaryTool")
         self.open_update_pkg_btn.clicked.connect(self._on_open_update_packages)
 
+        ver_row.addWidget(QLabel("引擎:"))
+        ver_row.addWidget(self.engine_backend_combo)
         ver_row.addWidget(QLabel("内核版本:"))
         ver_row.addWidget(self.ver_combo, stretch=1)
         ver_row.addWidget(self.gmx_browse_btn)

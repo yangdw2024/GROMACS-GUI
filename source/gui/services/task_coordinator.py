@@ -16,6 +16,11 @@ from gui.qt_compat import QMessageBox
 
 from gui.dialogs.error_diagnosis import ErrorDiagnosisDialog
 from gui.workers.gromacs_worker import GromacsWorker
+from simulation.engine_adapter import (
+    ENGINE_DYNAMOL,
+    TelemetryStreamTailer,
+    validate_dynamol_executable_path,
+)
 from simulation.validation import extract_grompp_warnings, validate_md_log
 
 
@@ -26,6 +31,7 @@ class TaskCoordinator:
         self._gui = gui
         self._task_started_at = 0.0
         self._active_step_name = ""
+        self._telemetry_tailer = None
         self._heartbeat_timer = QTimer(gui)
         self._heartbeat_timer.setInterval(1000)
         self._heartbeat_timer.timeout.connect(self._update_heartbeat)
@@ -39,7 +45,12 @@ class TaskCoordinator:
         stage = self._active_step_name or "运行中"
         idx = getattr(gui.worker, "current_cmd_index", 0) + 1
         total = max(1, len(getattr(gui.worker, "cmd_list", []) or []))
-        gui.statusBar().showMessage(f"[{stage}] 步骤 {idx}/{total} · 已运行 {elapsed}s")
+        msg = f"[{stage}] 步骤 {idx}/{total} · 已运行 {elapsed}s"
+        if self._telemetry_tailer is not None:
+            self._telemetry_tailer.poll_new_samples()
+            if self._telemetry_tailer.latest is not None:
+                msg += f" · {self._telemetry_tailer.latest.format_compact()}"
+        gui.statusBar().showMessage(msg)
 
     def global_pre_check(self, check_type: str = "run") -> bool:
         """全局前置预检：在关键操作前检查所有风险项。"""
@@ -47,11 +58,18 @@ class TaskCoordinator:
         issues = []
 
         if check_type in ("run", "startup"):
-            gmx_path = gui.gmx_path
-            if not gmx_path or not os.path.isfile(gmx_path):
-                issues.append(f"GROMACS可执行文件不存在: {gmx_path}")
-            elif os.path.getsize(gmx_path) < 1024:
-                issues.append(f"GROMACS可执行文件异常（文件过小）: {gmx_path}")
+            backend = gui.get_engine_backend() if hasattr(gui, "get_engine_backend") else "gromacs"
+            if backend == ENGINE_DYNAMOL and check_type == "run":
+                dyn_path = gui.get_dynamol_path() if hasattr(gui, "get_dynamol_path") else ""
+                ok_dyn, dyn_msg = validate_dynamol_executable_path(dyn_path, work_dir=gui._get_work_dir() or None)
+                if not ok_dyn:
+                    issues.append(dyn_msg)
+            else:
+                gmx_path = gui.gmx_path
+                if not gmx_path or not os.path.isfile(gmx_path):
+                    issues.append(f"GROMACS可执行文件不存在: {gmx_path}")
+                elif os.path.getsize(gmx_path) < 1024:
+                    issues.append(f"GROMACS可执行文件异常（文件过小）: {gmx_path}")
 
             if check_type == "run":
                 work_dir = gui._get_work_dir()
@@ -222,6 +240,11 @@ class TaskCoordinator:
             gui.worker.step_finished_signal.connect(gui.on_step_finished)
             self._task_started_at = time.monotonic()
             self._active_step_name = step_name or "任务"
+            self._telemetry_tailer = (
+                TelemetryStreamTailer(os.path.join(work_dir, "outputs", "telemetry.jsonl"))
+                if work_dir
+                else None
+            )
             self._heartbeat_timer.start()
             gui._set_running_state(True)
             if hasattr(gui, 'viewport_dock'):

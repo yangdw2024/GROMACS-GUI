@@ -1,8 +1,9 @@
 {
-  "version": "4.4.7",
+  "version": "4.4.8",
   "channel": "stable",
   "release_date": "2026-12-28",
   "changelog": [
+    "v4.4.8: 新增 GROMACS (gmx) | DynaMol (dynamol) 双引擎适配器 MdEngineAdapter（原位 GPU 蒸发 + dynamol.run_bundle.v1 + telemetry.jsonl 实时遥测心跳）与 ecofig.style.v1 顶刊出图契约（okabe_ito / classic_br / acs_bold / nature_clean / transparent_pub / cn_thesis）",
     "v4.4.7: 新增可选 chemfiles/mdtraj C 扩展 .xtc 加速探测、3D 视口 3 万原子自动 LOD 保护与 MolNova GPU 引导、双 5 分钟零门槛端到端 Demo 数据包、JOSS 论文骨架及完整 PyPI/网站元数据对齐",
     "v4.4.6: 全量 31 个 GUI 模块接入 PySide6 (LGPL-3.0)/PyQt5 双栈、纯 Python 零误差 .xtc 轨迹解码与时间轴、有机分子/MolForge 体系一键导入、OpenSSH 超算推拉闭环及非遮蔽命名空间",
     "v4.4.5: 新增可复现 HPC 作业包导出器（Slurm / PBS / POSIX Shell + 前置物理校验 + SHA-256 清单 + molnova.scene.v1 联合打包）",

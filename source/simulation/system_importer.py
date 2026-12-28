@@ -258,7 +258,7 @@ def import_organic_or_molforge_system(
         merged_at_rel = ""
         if global_atomtypes:
             merged_at_rel = "itp/merged_atomtypes.itp"
-            at_lines = ["; Auto-hoisted & deduplicated [ atomtypes ] by GROMACS-GUI v4.4.7", "[ atomtypes ]"]
+            at_lines = ["; Auto-hoisted & deduplicated [ atomtypes ] by GROMACS-GUI v4.4.8", "[ atomtypes ]"]
             for at_name in sorted(global_atomtypes.keys()):
                 params, src_tag = global_atomtypes[at_name]
                 at_lines.append(f"  {at_name:<10s} {params} ; from {src_tag}")
@@ -311,7 +311,7 @@ def import_organic_or_molforge_system(
 
         # Emit clean GROMACS-compliant system.top with [ defaults ] -> [ atomtypes ] -> [ moleculetype ] -> [ molecules ]
         top_lines = [
-            "; Auto-assembled organic/OPV topology by GROMACS-GUI v4.4.7",
+            "; Auto-assembled organic/OPV topology by GROMACS-GUI v4.4.8",
             "[ defaults ]",
             "; nbfunc  comb-rule  gen-pairs  fudgeLJ  fudgeQQ",
             f"  {defaults_rule}",

@@ -418,7 +418,7 @@ class ViewportDockPanel(QtWidgets.QFrame):
     def __init__(
         self,
         get_work_dir: Callable[[], Optional[str]],
-        gui_version: str = "4.4.7",
+        gui_version: str = "4.4.8",
         configured_molnova_exe: str = "",
         parent: Optional[QtWidgets.QWidget] = None,
     ) -> None:

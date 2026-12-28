@@ -51,6 +51,8 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
         get_sys_gpu_info: Optional[Callable[[], dict]] = None,
         open_mdp_editor: Optional[Callable[[str], None]] = None,
         get_last_grompp_warnings: Optional[Callable[[], List[str]]] = None,
+        get_engine_backend: Optional[Callable[[], str]] = None,
+        get_dynamol_path: Optional[Callable[[], str]] = None,
         parent: Optional[QWidget] = None
     ):
         super().__init__(parent)
@@ -61,6 +63,8 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
         self._get_sys_gpu_info = get_sys_gpu_info or (lambda: {"available": False})
         self._open_mdp_editor = open_mdp_editor or (lambda t: None)
         self._get_last_grompp_warnings = get_last_grompp_warnings or (lambda: [])
+        self._get_engine_backend = get_engine_backend or (lambda: "gromacs")
+        self._get_dynamol_path = get_dynamol_path or (lambda: "")
         self._maxwarn_override_reason: Optional[str] = None
         self.md_step_btns = {}
 
