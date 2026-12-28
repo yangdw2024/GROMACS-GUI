@@ -1,0 +1,22 @@
+; Demo 02 Anonymized OPV Donor Fragment (DON)
+[ atomtypes ]
+ca   6   12.0110   0.000   A   0.339967   0.359824
+s1  16   32.0600   0.000   A   0.356359   1.046000
+
+[ moleculetype ]
+; Name            nrexcl
+DON               3
+
+[ atoms ]
+; nr  type  resnr  residue  atom  cgnr  charge    mass
+   1  ca        1  DON      C1       1   0.0500  12.0110
+   2  ca        1  DON      C2       1  -0.0500  12.0110
+   3  ca        1  DON      C3       1   0.0500  12.0110
+   4  s1        1  DON      S1       1  -0.0500  32.0600
+
+[ bonds ]
+; ai  aj  funct   r0(nm)   kb
+   1   2      1   0.1400   392459.2
+   2   3      1   0.1400   392459.2
+   3   4      1   0.1720   251040.0
+   4   1      1   0.1720   251040.0

@@ -76,6 +76,9 @@ class _MolNovaRenderWorker(QtCore.QThread):
 class NativeQt3DCanvas(QtWidgets.QWidget):
     """NumPy-vectorized interactive 3D molecular, covalent-bond & SA Z-cutting-plane canvas."""
 
+    LARGE_SYSTEM_ATOM_THRESHOLD: int = 30_000
+    VERY_LARGE_SYSTEM_ATOM_THRESHOLD: int = 80_000
+
     def __init__(self, parent: Optional[QtWidgets.QWidget] = None) -> None:
         super().__init__(parent)
         self.setMinimumSize(260, 220)
@@ -86,6 +89,8 @@ class NativeQt3DCanvas(QtWidgets.QWidget):
         self._sa_preview: Optional[SaSlicePreview] = None
         self._gpu_pixmap: Optional[QtGui.QPixmap] = None
         self._use_gpu_pixmap: bool = False
+        self.last_lod_stride: int = 1
+        self.is_large_system: bool = False
 
         self.yaw_deg: float = -32.0
         self.pitch_deg: float = 18.0
@@ -174,7 +179,12 @@ class NativeQt3DCanvas(QtWidgets.QWidget):
 
     def paintEvent(self, _event: QtGui.QPaintEvent) -> None:
         painter = QtGui.QPainter(self)
-        painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+        use_aa = not (
+            self._is_dragging
+            and self._frame is not None
+            and len(self._frame.atoms) >= self.LARGE_SYSTEM_ATOM_THRESHOLD
+        )
+        painter.setRenderHint(QtGui.QPainter.Antialiasing, use_aa)
         self._paint_scene(painter, max(1, self.width()), max(1, self.height()))
         painter.end()
 
@@ -221,8 +231,13 @@ class NativeQt3DCanvas(QtWidgets.QWidget):
 
         atoms = frame.atoms
         n_total = len(atoms)
-        max_budget = 6000 if self._is_dragging else 18000
+        if self._is_dragging:
+            max_budget = 4000 if n_total >= self.VERY_LARGE_SYSTEM_ATOM_THRESHOLD else 6000
+        else:
+            max_budget = 18000
         stride = max(1, n_total // max_budget)
+        self.last_lod_stride = stride
+        self.is_large_system = n_total >= self.LARGE_SYSTEM_ATOM_THRESHOLD
 
         bx, by, bz = frame.box_nm
         if bx > 0 and by > 0 and bz > 0:
@@ -328,6 +343,17 @@ class NativeQt3DCanvas(QtWidgets.QWidget):
         if sa is not None:
             hud += f" | SA {sa.mode}: {sa.delete_molecules}/{sa.total_solvent_molecules} {sa.solvent_resname} @ Z={sa.z_cut_nm:.2f} nm"
         painter.drawText(10, h - 10, hud)
+
+        if self.is_large_system:
+            badge_text = f"Large system ({n_total:,} atoms · 1:{stride} LOD) — Launch MolNova GPU"
+            fm = painter.fontMetrics()
+            tw = fm.horizontalAdvance(badge_text) + 16
+            rect = QtCore.QRectF(max(8.0, w - tw - 10.0), 8.0, min(float(w - 16), float(tw)), 22.0)
+            painter.setBrush(QtGui.QColor(217, 119, 6, 190))
+            painter.setPen(QtGui.QPen(QtGui.QColor("#FBBF24"), 1.0))
+            painter.drawRoundedRect(rect, 5.0, 5.0)
+            painter.setPen(QtGui.QColor("#FFFBEB"))
+            painter.drawText(rect, Qt.AlignCenter, badge_text)
 
 
 class LiveTrajectoryWatcher(QtCore.QObject):
@@ -688,7 +714,13 @@ class ViewportDockPanel(QtWidgets.QFrame):
         self.next_frame_btn.setEnabled(has_multi and self._current_frame_idx < n_frames - 1)
         if has_multi and self._traj_reader is not None:
             meta = self._traj_reader.frames[self._current_frame_idx]
-            self.traj_info_lbl.setText(f"帧 {self._current_frame_idx + 1}/{n_frames} · {meta.time_ps:.2f} ps")
+            backend_tag = {
+                "chemfiles": "chemfiles",
+                "mdtraj": "mdtraj",
+                "pure_python": "py-xtc",
+                "gro_text": "gro",
+            }.get(self._traj_reader.active_backend, self._traj_reader.active_backend)
+            self.traj_info_lbl.setText(f"帧 {self._current_frame_idx + 1}/{n_frames} · {meta.time_ps:.2f} ps [{backend_tag}]")
         else:
             self.traj_info_lbl.setText("单帧结构")
 

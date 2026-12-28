@@ -1,0 +1,22 @@
+; Demo 02 Anonymized OPV Non-Fullerene Acceptor Fragment (NFA)
+; Intentionally shares atomtype `ca` with donor_don.itp to demonstrate auto-hoisting & deduplication.
+[ atomtypes ]
+ca   6   12.0110   0.000   A   0.339967   0.359824
+f1   9   18.9984   0.000   A   0.311815   0.255224
+
+[ moleculetype ]
+; Name            nrexcl
+NFA               3
+
+[ atoms ]
+; nr  type  resnr  residue  atom  cgnr  charge    mass
+   1  ca        1  NFA      C1       1   0.1200  12.0110
+   2  ca        1  NFA      C2       1   0.0000  12.0110
+   3  ca        1  NFA      C3       1   0.0000  12.0110
+   4  f1        1  NFA      F1       1  -0.1200  18.9984
+
+[ bonds ]
+; ai  aj  funct   r0(nm)   kb
+   1   2      1   0.1400   392459.2
+   2   3      1   0.1400   392459.2
+   1   4      1   0.1350   304595.2

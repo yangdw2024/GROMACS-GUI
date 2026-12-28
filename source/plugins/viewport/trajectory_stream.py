@@ -12,6 +12,7 @@ Provides:
 from __future__ import annotations
 
 from dataclasses import dataclass
+import importlib.util
 import os
 from pathlib import Path
 import re
@@ -237,15 +238,76 @@ def _decode_xtc_3dfcoord(
     return (out_int.astype(np.float32) * np.float32(inv_prec))
 
 
+def detect_xtc_accelerator() -> str:
+    """Detect optional native C/C++ XTC trajectory accelerator (`chemfiles` > `mdtraj` > `pure_python`)."""
+    for mod_name in ("chemfiles", "mdtraj"):
+        try:
+            if importlib.util.find_spec(mod_name) is not None:
+                return mod_name
+        except (ImportError, ValueError):
+            continue
+    return "pure_python"
+
+
 class TrajectoryStreamReader:
     """Sparse-indexed multi-frame reader for `.xtc` and multi-frame `.gro` trajectories."""
 
-    def __init__(self, traj_path: str | Path, template_frame: Optional[GroFrame] = None) -> None:
+    def __init__(
+        self,
+        traj_path: str | Path,
+        template_frame: Optional[GroFrame] = None,
+        backend: str = "auto",
+    ) -> None:
         self.path = Path(traj_path)
         self.ext = self.path.suffix.lower()
         self.template_frame = template_frame
         self.frames: List[TrajectoryFrameMeta] = []
+        if self.ext == ".gro":
+            self.active_backend = "gro_text"
+        else:
+            req = (backend or "auto").strip().lower()
+            if req in ("chemfiles", "mdtraj", "pure_python"):
+                self.active_backend = req
+            else:
+                self.active_backend = detect_xtc_accelerator()
         self._index_file()
+
+    def _read_xtc_frame_accelerated(
+        self, frame_index: int
+    ) -> Optional[Tuple[np.ndarray, Tuple[float, float, float]]]:
+        """Try native C-extension (`chemfiles` or `mdtraj`) decoding; return None to fall back to pure Python."""
+        if self.active_backend == "chemfiles":
+            try:
+                import chemfiles  # type: ignore
+
+                with chemfiles.Trajectory(str(self.path)) as traj:
+                    cf_frame = traj.read_step(frame_index)
+                    coords_nm = np.asarray(cf_frame.positions, dtype=np.float32) * np.float32(0.1)
+                    lengths = cf_frame.cell.lengths
+                    box_nm = (float(lengths[0]) * 0.1, float(lengths[1]) * 0.1, float(lengths[2]) * 0.1)
+                    return coords_nm, box_nm
+            except Exception:
+                return None
+        if self.active_backend == "mdtraj":
+            try:
+                from mdtraj.formats import XTCTrajectoryFile  # type: ignore
+
+                with XTCTrajectoryFile(str(self.path), "r") as xtc_fh:
+                    if frame_index > 0:
+                        xtc_fh.seek(frame_index)
+                    xyz, _time, _step, box = xtc_fh.read(1)
+                    if xyz is None or len(xyz) == 0:
+                        return None
+                    coords_nm = np.asarray(xyz[0], dtype=np.float32)
+                    box_nm = (
+                        (float(box[0, 0, 0]), float(box[0, 1, 1]), float(box[0, 2, 2]))
+                        if box is not None and len(box) > 0
+                        else (0.0, 0.0, 0.0)
+                    )
+                    return coords_nm, box_nm
+            except Exception:
+                return None
+        return None
 
     @property
     def frame_count(self) -> int:
@@ -370,25 +432,33 @@ class TrajectoryStreamReader:
                 chunk = fh.read(meta.byte_length).decode("utf-8", errors="replace")
             return _parse_gro_text_chunk(chunk, source_path=str(self.path))
 
-        # Binary .xtc frame decode
-        with self.path.open("rb") as fh:
-            fh.seek(meta.byte_offset)
-            hdr = fh.read(56)
-            magic, natoms, step, time_ps = struct.unpack(">iiif", hdr[:16])
-            box = struct.unpack(">9f", hdr[16:52])
-            lsize = struct.unpack(">i", hdr[52:56])[0]
-            if lsize <= 9:
-                raw_floats = struct.unpack(f">{3 * lsize}f", fh.read(12 * lsize))
-                coords = np.asarray(raw_floats, dtype=np.float32).reshape((lsize, 3))
-            else:
-                comp_hdr = fh.read(32)
-                precision = struct.unpack(">f", comp_hdr[:4])[0]
-                minint = struct.unpack(">3i", comp_hdr[4:16])
-                maxint = struct.unpack(">3i", comp_hdr[16:28])
-                smallidx = struct.unpack(">i", comp_hdr[28:32])[0]
-                cnt = struct.unpack(">Q", fh.read(8))[0] if magic == 2023 else struct.unpack(">I", fh.read(4))[0]
-                payload = fh.read(int(cnt))
-                coords = _decode_xtc_3dfcoord(payload, lsize, precision, minint, maxint, smallidx)
+        # Binary .xtc frame decode (optional C accelerator -> bit-exact pure-Python fallback)
+        accel = self._read_xtc_frame_accelerated(clamped)
+        if accel is not None:
+            coords, box_nm = accel
+            natoms = int(coords.shape[0])
+            step = meta.step
+            time_ps = meta.time_ps
+        else:
+            with self.path.open("rb") as fh:
+                fh.seek(meta.byte_offset)
+                hdr = fh.read(56)
+                magic, natoms, step, time_ps = struct.unpack(">iiif", hdr[:16])
+                box = struct.unpack(">9f", hdr[16:52])
+                lsize = struct.unpack(">i", hdr[52:56])[0]
+                if lsize <= 9:
+                    raw_floats = struct.unpack(f">{3 * lsize}f", fh.read(12 * lsize))
+                    coords = np.asarray(raw_floats, dtype=np.float32).reshape((lsize, 3))
+                else:
+                    comp_hdr = fh.read(32)
+                    precision = struct.unpack(">f", comp_hdr[:4])[0]
+                    minint = struct.unpack(">3i", comp_hdr[4:16])
+                    maxint = struct.unpack(">3i", comp_hdr[16:28])
+                    smallidx = struct.unpack(">i", comp_hdr[28:32])[0]
+                    cnt = struct.unpack(">Q", fh.read(8))[0] if magic == 2023 else struct.unpack(">I", fh.read(4))[0]
+                    payload = fh.read(int(cnt))
+                    coords = _decode_xtc_3dfcoord(payload, lsize, precision, minint, maxint, smallidx)
+            box_nm = (float(box[0]), float(box[4]), float(box[8]))
 
         tpl_atoms = self.template_frame.atoms if (self.template_frame and len(self.template_frame.atoms) == natoms) else None
         atoms: List[GroAtom] = []
@@ -424,7 +494,7 @@ class TrajectoryStreamReader:
         return GroFrame(
             title=f"{self.path.name} frame={clamped} step={step} t={time_ps:.3f} ps",
             atoms=atoms,
-            box_nm=(float(box[0]), float(box[4]), float(box[8])),
+            box_nm=box_nm,
             source_path=str(self.path),
         )
 

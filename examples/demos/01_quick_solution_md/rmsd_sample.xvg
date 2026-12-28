@@ -1,0 +1,16 @@
+# Sample RMSD XVG for Demo 01 publication plotting
+@    title "Backbone RMSD"
+@    xaxis  label "Time (ns)"
+@    yaxis  label "RMSD (nm)"
+@TYPE xy
+0.000   0.000
+0.500   0.082
+1.000   0.118
+1.500   0.135
+2.000   0.144
+2.500   0.149
+3.000   0.151
+3.500   0.148
+4.000   0.153
+4.500   0.150
+5.000   0.152

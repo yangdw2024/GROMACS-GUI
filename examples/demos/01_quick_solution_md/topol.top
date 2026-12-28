@@ -1,0 +1,9 @@
+; Demo 01 minimal SPC water topology
+#include "amber99sb-ildn.ff/forcefield.itp"
+#include "amber99sb-ildn.ff/spc.itp"
+
+[ system ]
+Demo 01 SPC Water Box
+
+[ molecules ]
+SOL                 3

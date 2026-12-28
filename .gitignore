@@ -9,6 +9,8 @@ release_package/
 release/
 archives/
 examples/*
+!examples/demos/
+!examples/demos/**
 !examples/NFA-A/
 examples/NFA-A/*
 !examples/NFA-A/delete_solvent.py

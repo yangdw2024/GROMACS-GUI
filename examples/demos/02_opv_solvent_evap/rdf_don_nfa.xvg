@@ -1,0 +1,16 @@
+# Sample Donor-Acceptor pi-pi Fragment RDF for Demo 02 OPV publication plotting
+@    title "DON-NFA Fragment RDF"
+@    xaxis  label "r (nm)"
+@    yaxis  label "g(r)"
+@TYPE xy
+0.250   0.000
+0.300   0.180
+0.340   1.420
+0.360   2.680
+0.380   2.350
+0.420   1.120
+0.500   0.860
+0.600   0.980
+0.750   1.040
+0.900   1.010
+1.100   1.000
