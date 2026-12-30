@@ -12,6 +12,7 @@ from gui.qt_compat import (
 
 from core.io_safety import resolve_within_dir
 from simulation.analysis import build_analysis_command
+from gui.i18n import tr
 
 
 
@@ -32,7 +33,7 @@ class AnalysisFragmentBatchMixin:
             self.batch_table.removeRow(row)
 
     def load_batch_from_directory(self):
-        base_dir = QFileDialog.getExistingDirectory(self, "选择包含多个模拟的父目录")
+        base_dir = QFileDialog.getExistingDirectory(self, tr("fd_batch_parent_dir"))
         if not base_dir:
             return
 
@@ -187,8 +188,8 @@ class AnalysisFragmentBatchMixin:
         if not wd:
             return
         file_path, _ = QFileDialog.getOpenFileName(
-            self, "选择片段定义文件", wd,
-            "文本文件 (*.txt *.dat);;所有文件 (*.*)"
+            self, tr("fd_txt_title"), wd,
+            tr("fd_txt_filter")
         )
         if not file_path:
             return

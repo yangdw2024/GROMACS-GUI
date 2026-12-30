@@ -8,6 +8,7 @@ Part 2: 结构处理工具独立页面组件
 3. 结构转换与验证：格式转换/盒子编辑、gmx check 结构校验、gmx dump 信息查看
 4. 显式接口解耦：通过 get_md_ff 注入获取力场参数，不跨层直接访问父对象
 5. 命令构建并通过统一信号 run_requested 上抛至主窗口任务调度器
+6. 国际化：全部可见文案通过 gui.i18n_bind 声明式绑定，retranslate_ui 一键刷新
 """
 
 import os
@@ -21,6 +22,7 @@ from gui.qt_compat import (
 
 from simulation.analysis import build_structure_tool_command
 from gui.i18n import tr
+from gui.i18n_bind import bind_placeholder, bind_text, bind_tooltip, retranslate_tree
 
 class StructureTab(QWidget):
     """Part 2: 结构处理工具独立页面组件
@@ -48,27 +50,42 @@ class StructureTab(QWidget):
 
         self._init_ui()
 
-    def _browse_file(self, line_edit: QLineEdit, title: str = "选择文件", file_filter: str = "所有文件 (*.*)"):
+    def _browse_file(self, line_edit: QLineEdit, title_key: str = "fd_select_file", filter_key: str = "fd_all_files"):
+        """通用文件浏览对话框（标题 / 过滤器按点击时的当前语言解析）"""
         wd = self._get_work_dir() or os.getcwd()
-        fname, _ = QFileDialog.getOpenFileName(self, title, wd, file_filter)
+        fname, _ = QFileDialog.getOpenFileName(self, tr(title_key), wd, tr(filter_key))
         if fname:
             if fname.startswith(wd + os.sep) or fname.startswith(wd + "/"):
                 line_edit.setText(os.path.basename(fname))
             else:
                 line_edit.setText(fname)
 
-    def _create_file_input(self, placeholder: str, default: str = "", filter_str: str = "所有文件 (*.*)", dialog_title: str = "选择文件"):
+    def _create_file_input(
+        self,
+        placeholder: str = "",
+        default: str = "",
+        filter_key: str = "fd_all_files",
+        dialog_title_key: str = "fd_select_file",
+        placeholder_key: str = None,
+    ):
+        """创建 输入框+浏览按钮 的水平布局组件, 返回 (line_edit, layout)
+
+        placeholder: 字面占位符（文件名提示，永不翻译）；placeholder_key: 需随语言切换的占位符 i18n 键。
+        """
         layout = QHBoxLayout()
         layout.setSpacing(4)
         line_edit = QLineEdit()
-        line_edit.setPlaceholderText(placeholder)
+        if placeholder_key:
+            bind_placeholder(line_edit, placeholder_key)
+        elif placeholder:
+            line_edit.setPlaceholderText(placeholder)
         if default:
             line_edit.setText(default)
-        btn = QPushButton("浏览")
+        btn = bind_text(QPushButton(), "browse_short")
         btn.setFixedWidth(55)
-        btn.setToolTip("浏览文件")
+        bind_tooltip(btn, "fd_browse_tip")
         btn.setProperty("role", "browseBtn")
-        btn.clicked.connect(lambda: self._browse_file(line_edit, dialog_title, filter_str))
+        btn.clicked.connect(lambda: self._browse_file(line_edit, dialog_title_key, filter_key))
         layout.addWidget(line_edit, stretch=1)
         layout.addWidget(btn)
         return line_edit, layout
@@ -88,39 +105,39 @@ class StructureTab(QWidget):
         vbox.setContentsMargins(8, 10, 8, 10)
 
         # 通用参数
-        self.common_group = QGroupBox(tr("struc_common_group"))
+        self.common_group = bind_text(QGroupBox(), "struc_common_group")
         cgrid = QGridLayout(self.common_group)
 
         self.struc_input, struc_input_layout = self._create_file_input(
-            "protein.pdb", "protein.pdb", "结构文件 (*.gro *.pdb);;所有文件 (*.*)", "选择输入结构"
+            "protein.pdb", "protein.pdb", "fd_pdb_filter", "fd_select_input_struct"
         )
         self.struc_index, struc_idx_layout = self._create_file_input(
-            "index.ndx (可选)", "", "索引文件 (*.ndx);;所有文件 (*.*)", "选择索引文件"
+            "", "", "fd_ndx_filter", "fd_ndx_title", placeholder_key="ph_index_optional"
         )
 
-        cgrid.addWidget(QLabel("输入结构:"), 0, 0)
+        cgrid.addWidget(bind_text(QLabel(), "struc_lbl_input_struct"), 0, 0)
         cgrid.addLayout(struc_input_layout, 0, 1)
-        cgrid.addWidget(QLabel("索引文件:"), 0, 2)
+        cgrid.addWidget(bind_text(QLabel(), "lbl_index_file"), 0, 2)
         cgrid.addLayout(struc_idx_layout, 0, 3)
 
         vbox.addWidget(self.common_group)
 
         # === 第零组: 有机光电分子 / MolForge / Sobtop / ACPYPE 体系包一键导入 ===
-        self.bundle_import_group = QGroupBox("📦 一键导入有机分子 / MolForge 体系包 (自动提权去重 [ atomtypes ])")
+        self.bundle_import_group = bind_text(QGroupBox(), "struc_bundle_group")
         self.bundle_import_group.setProperty("role", "phaseGroup")
         bgrid = QGridLayout(self.bundle_import_group)
         self.bundle_src_edit = QLineEdit()
-        self.bundle_src_edit.setPlaceholderText("选择 MolForge run_bundle (.zip/目录) 或 Sobtop/ACPYPE (.gro + .itp) 目录")
-        b_dir_btn = QPushButton("选目录")
+        bind_placeholder(self.bundle_src_edit, "struc_ph_bundle_src")
+        b_dir_btn = bind_text(QPushButton(), "struc_btn_pick_dir")
         b_dir_btn.setProperty("role", "browseBtn")
         b_dir_btn.clicked.connect(self._browse_bundle_dir)
-        b_zip_btn = QPushButton("选ZIP")
+        b_zip_btn = bind_text(QPushButton(), "struc_btn_pick_zip")
         b_zip_btn.setProperty("role", "browseBtn")
         b_zip_btn.clicked.connect(self._browse_bundle_zip)
-        self.import_bundle_btn = QPushButton("导入并标准化拓扑")
+        self.import_bundle_btn = bind_text(QPushButton(), "struc_btn_import_bundle")
         self.import_bundle_btn.setProperty("role", "primaryRun")
         self.import_bundle_btn.clicked.connect(self._run_import_bundle)
-        bgrid.addWidget(QLabel("体系来源:"), 0, 0)
+        bgrid.addWidget(bind_text(QLabel(), "struc_lbl_bundle_src"), 0, 0)
         bgrid.addWidget(self.bundle_src_edit, 0, 1)
         bgrid.addWidget(b_dir_btn, 0, 2)
         bgrid.addWidget(b_zip_btn, 0, 3)
@@ -130,59 +147,59 @@ class StructureTab(QWidget):
         self.struc_widgets = {}
 
         # === 第一组: 核心结构准备 ===
-        self.prep_group = QGroupBox(tr("struc_prep_group"))
+        self.prep_group = bind_text(QGroupBox(), "struc_prep_group")
         self.prep_group.setProperty("role", "phaseGroup")
         prep_layout = QVBoxLayout(self.prep_group)
         prep_layout.setSpacing(8)
 
         # 创建索引 (gmx make_ndx)
-        ndx_grp = QGroupBox("📌 创建索引文件 (gmx make_ndx)")
+        ndx_grp = bind_text(QGroupBox(), "struc_ndx_group")
         ndx_grp.setProperty("role", "toolCard")
         ndx_g = QGridLayout(ndx_grp)
-        ndx_g.addWidget(QLabel("创建索引文件，用于后续模拟和分析中选择特定原子组"), 0, 0, 1, 4)
+        ndx_g.addWidget(bind_text(QLabel(), "struc_ndx_desc"), 0, 0, 1, 4)
 
         ndx_out_edit = QLineEdit("index.ndx")
         ndx_opt_edit = QLineEdit()
-        ndx_opt_edit.setPlaceholderText("如 -select 'resname ALA'")
+        bind_placeholder(ndx_opt_edit, "ph_select_resname")
 
-        ndx_run_btn = QPushButton("运行创建索引")
+        ndx_run_btn = bind_text(QPushButton(), "struc_btn_run_ndx")
         ndx_run_btn.setProperty("role", "primaryRun")
 
         ndx_struc_edit, ndx_struc_layout = self._create_file_input(
-            "input.gro", "", "结构文件 (*.gro *.pdb);;所有文件 (*.*)", "选择输入结构"
+            "input.gro", "", "fd_gro_filter", "fd_gro_title"
         )
-        ndx_g.addWidget(QLabel("输入结构:"), 1, 0)
+        ndx_g.addWidget(bind_text(QLabel(), "struc_lbl_input_struct"), 1, 0)
         ndx_g.addLayout(ndx_struc_layout, 1, 1)
-        ndx_g.addWidget(QLabel("输出文件:"), 1, 2)
+        ndx_g.addWidget(bind_text(QLabel(), "lbl_output_file"), 1, 2)
         ndx_g.addWidget(ndx_out_edit, 1, 3)
 
-        ndx_g.addWidget(QLabel("快捷选择:"), 2, 0)
+        ndx_g.addWidget(bind_text(QLabel(), "struc_lbl_quick_select"), 2, 0)
         ndx_btn_layout = QHBoxLayout()
         ndx_btns = [
-            ("蛋白质", "-select 'protein'"),
-            ("配体", "-select 'resname LIG'"),
-            ("水", "-select 'resname SOL'"),
-            ("离子", "-select 'resname NA CL'"),
-            ("主链", "-select 'backbone'"),
-            ("侧链", "-select 'sidechain'"),
+            ("struc_ndx_quick_protein", "-select 'protein'"),
+            ("struc_ndx_quick_ligand", "-select 'resname LIG'"),
+            ("struc_ndx_quick_water", "-select 'resname SOL'"),
+            ("struc_ndx_quick_ion", "-select 'resname NA CL'"),
+            ("struc_ndx_quick_backbone", "-select 'backbone'"),
+            ("struc_ndx_quick_sidechain", "-select 'sidechain'"),
         ]
-        for btn_name, select_expr in ndx_btns:
-            btn = QPushButton(btn_name)
+        for btn_key, select_expr in ndx_btns:
+            btn = bind_text(QPushButton(), btn_key)
             btn.setProperty("role", "secondaryTool")
             btn.clicked.connect(lambda checked=False, expr=select_expr: ndx_opt_edit.setText(expr))
             ndx_btn_layout.addWidget(btn)
         ndx_g.addLayout(ndx_btn_layout, 2, 1, 1, 3)
 
-        ndx_g.addWidget(QLabel("自定义选择:"), 3, 0)
+        ndx_g.addWidget(bind_text(QLabel(), "struc_lbl_custom_select"), 3, 0)
         ndx_custom_edit = QLineEdit()
-        ndx_custom_edit.setPlaceholderText("如 -select 'resname ALA' 或 -select 'index 0'")
-        ndx_apply_btn = QPushButton("应用")
+        bind_placeholder(ndx_custom_edit, "struc_ph_ndx_custom")
+        ndx_apply_btn = bind_text(QPushButton(), "struc_btn_apply")
         ndx_apply_btn.setProperty("role", "secondaryTool")
         ndx_apply_btn.clicked.connect(lambda: ndx_opt_edit.setText(ndx_custom_edit.text()))
         ndx_g.addWidget(ndx_custom_edit, 3, 1, 1, 2)
         ndx_g.addWidget(ndx_apply_btn, 3, 3)
 
-        ndx_g.addWidget(QLabel("额外选项:"), 4, 0)
+        ndx_g.addWidget(bind_text(QLabel(), "lbl_extra_options"), 4, 0)
         ndx_g.addWidget(ndx_opt_edit, 4, 1, 1, 2)
         ndx_g.addWidget(ndx_run_btn, 4, 3)
 
@@ -196,29 +213,30 @@ class StructureTab(QWidget):
         ndx_run_btn.clicked.connect(lambda: self.run_structure_tool("gmx make_ndx"))
         prep_layout.addWidget(ndx_grp)
 
+        # (工具键, 标题 i18n 键, 描述 i18n 键, 默认输出文件, 主题色)
         prep_tools = [
-            ("editconf", "编辑结构 (editconf)", "修改盒子参数、旋转、平移、居中对齐等", "protein_edit.gro", "#00897B"),
-            ("pdb2gmx", "生成拓扑 (pdb2gmx)", "从PDB结构生成GROMACS拓扑文件", "protein.gro", "#00897B"),
-            ("gmx genrestr", "生成位置限制 (genrestr)", "生成位置限制文件 (posre.itp)", "posre.itp", "#00897B"),
-            ("genconf", "生成构象 (genconf)", "生成多个结构副本或旋转构象", "protein_multi.gro", "#00897B"),
+            ("editconf", "struc_tool_editconf_title", "struc_tool_editconf_desc", "protein_edit.gro", "#00897B"),
+            ("pdb2gmx", "struc_tool_pdb2gmx_title", "struc_tool_pdb2gmx_desc", "protein.gro", "#00897B"),
+            ("gmx genrestr", "struc_tool_genrestr_title", "struc_tool_genrestr_desc", "posre.itp", "#00897B"),
+            ("genconf", "struc_tool_genconf_title", "struc_tool_genconf_desc", "protein_multi.gro", "#00897B"),
         ]
 
-        for key, name, desc, default_out, color in prep_tools:
-            grp = QGroupBox(name)
+        for key, title_key, desc_key, default_out, color in prep_tools:
+            grp = bind_text(QGroupBox(), title_key)
             grp.setProperty("role", "toolCard")
             g = QGridLayout(grp)
-            g.addWidget(QLabel(desc), 0, 0, 1, 4)
+            g.addWidget(bind_text(QLabel(), desc_key), 0, 0, 1, 4)
 
             out_edit = QLineEdit(default_out)
             opt_edit = QLineEdit()
-            opt_edit.setPlaceholderText("额外命令行选项 (可选)")
+            bind_placeholder(opt_edit, "ph_extra_opts_optional")
 
-            run_btn = QPushButton("运行")
+            run_btn = bind_text(QPushButton(), "run_tool")
             run_btn.setProperty("role", "actionBtn")
 
-            g.addWidget(QLabel("输出文件:"), 1, 0)
+            g.addWidget(bind_text(QLabel(), "lbl_output_file"), 1, 0)
             g.addWidget(out_edit, 1, 1)
-            g.addWidget(QLabel("额外选项:"), 1, 2)
+            g.addWidget(bind_text(QLabel(), "lbl_extra_options"), 1, 2)
             g.addWidget(opt_edit, 1, 3)
             g.addWidget(run_btn, 2, 0, 1, 4)
 
@@ -233,34 +251,34 @@ class StructureTab(QWidget):
         vbox.addWidget(self.prep_group)
 
         # === 第二组: 结构转换与验证 ===
-        self.convert_group = QGroupBox(tr("struc_convert_group"))
+        self.convert_group = bind_text(QGroupBox(), "struc_convert_group")
         self.convert_group.setProperty("role", "phaseGroup")
         convert_layout = QVBoxLayout(self.convert_group)
         convert_layout.setSpacing(8)
 
         convert_tools = [
-            ("editconf", "格式转换/盒子编辑", "PDB↔GRO转换、修改盒子、居中、旋转平移等", "output.gro", "#1976D2"),
-            ("gmx check", "结构验证 (check)", "检查结构文件的完整性和合理性", "check_report.txt", "#1565C0"),
-            ("gmx dump", "文件信息查看 (dump)", "查看GRO/TPR等文件的详细信息", "dump_output.txt", "#0D47A1"),
+            ("editconf", "struc_tool_convert_title", "struc_tool_convert_desc", "output.gro", "#1976D2"),
+            ("gmx check", "struc_tool_check_title", "struc_tool_check_desc", "check_report.txt", "#1565C0"),
+            ("gmx dump", "struc_tool_dump_title", "struc_tool_dump_desc", "dump_output.txt", "#0D47A1"),
         ]
 
-        for key, name, desc, default_out, color in convert_tools:
-            grp = QGroupBox(name)
+        for key, title_key, desc_key, default_out, color in convert_tools:
+            grp = bind_text(QGroupBox(), title_key)
             grp.setProperty("role", "toolCard")
             g = QGridLayout(grp)
-            g.addWidget(QLabel(desc), 0, 0, 1, 4)
+            g.addWidget(bind_text(QLabel(), desc_key), 0, 0, 1, 4)
 
             out_edit = QLineEdit(default_out)
             opt_edit = QLineEdit()
-            opt_edit.setPlaceholderText("额外命令行选项，如 -box 10 10 10 -center 0 0 0")
-            opt_edit.setToolTip("高级用户可在此添加额外的GROMACS命令行参数\n例如：-box 10 10 10 设置盒子边长\n-rotate 90 0 0 旋转结构\n-translate 1 1 1 平移结构\n-center 居中结构")
+            bind_placeholder(opt_edit, "struc_ph_extra_opts_conv")
+            bind_tooltip(opt_edit, "struc_tip_extra_opts")
 
-            run_btn = QPushButton("运行")
+            run_btn = bind_text(QPushButton(), "run_tool")
             run_btn.setProperty("role", "actionBtn")
 
-            g.addWidget(QLabel("输出文件:"), 1, 0)
+            g.addWidget(bind_text(QLabel(), "lbl_output_file"), 1, 0)
             g.addWidget(out_edit, 1, 1)
-            g.addWidget(QLabel("额外选项:"), 1, 2)
+            g.addWidget(bind_text(QLabel(), "lbl_extra_options"), 1, 2)
             g.addWidget(opt_edit, 1, 3)
             g.addWidget(run_btn, 2, 0, 1, 4)
 
@@ -275,7 +293,7 @@ class StructureTab(QWidget):
         vbox.addWidget(self.convert_group)
 
         # 提示信息
-        self.tip_label = QLabel(tr("struc_tip"))
+        self.tip_label = bind_text(QLabel(), "struc_tip")
         self.tip_label.setProperty("role", "warningBanner")
         vbox.addWidget(self.tip_label)
         vbox.addStretch()
@@ -356,23 +374,18 @@ class StructureTab(QWidget):
                         self.struc_widgets[k]["custom"].setText(str(tool_data["custom"]))
 
     def retranslate_ui(self, lang: str):
-        self.common_group.setTitle(tr("struc_common_group", lang=lang))
-        self.prep_group.setTitle(tr("struc_prep_group", lang=lang))
-        self.convert_group.setTitle(tr("struc_convert_group", lang=lang))
-        self.tip_label.setText(tr("struc_tip", lang=lang))
-        for k, w in self.struc_widgets.items():
-            if k != "gmx make_ndx":
-                w["run_btn"].setText(tr("run_tool", lang=lang))
+        """刷新本页全部可见文案（标签 / 按钮 / 分组标题 / 占位符 / tooltip）。"""
+        retranslate_tree(self, lang)
 
     def _browse_bundle_dir(self):
         wd = self._get_work_dir() or os.getcwd()
-        d = QFileDialog.getExistingDirectory(self, "选择 MolForge 或有机分子 (.gro + .itp) 目录", wd)
+        d = QFileDialog.getExistingDirectory(self, tr("struc_dlg_pick_bundle_dir"), wd)
         if d:
             self.bundle_src_edit.setText(d)
 
     def _browse_bundle_zip(self):
         wd = self._get_work_dir() or os.getcwd()
-        f, _ = QFileDialog.getOpenFileName(self, "选择体系包 (.zip)", wd, "ZIP Bundle (*.zip);;所有文件 (*.*)")
+        f, _ = QFileDialog.getOpenFileName(self, tr("struc_dlg_pick_bundle_zip"), wd, tr("fd_zip_filter"))
         if f:
             self.bundle_src_edit.setText(f)
 

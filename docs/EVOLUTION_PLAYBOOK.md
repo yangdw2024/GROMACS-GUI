@@ -32,3 +32,19 @@ Append-only log of autonomous evolution rounds.
   - `test_sprint1_fixes.py` + `test_sprint2_i18n_and_workflow.py`: **34 passed in 10.02s**
 - **Pattern Learned**: Running multiple heavy Qt `local_run_command` pytest calls in parallel can trigger transient `502 Bad Gateway` on the Local Agent Bridge tunnel, and `test_gui_modern.py` uses a function-scoped `GromacsGUI()` fixture (~8s per test × 9). Always run Qt test batches sequentially in small 1–3 file groups (or split via `-k`).
 - **Next Candidate (Round 3 / Priority 3)**: Migrate remaining hardcoded Chinese strings in Part 2–Part 7 (Structure, Advanced, Trajectory, Analysis, MM/PBSA, Custom Script tabs) into `gui.i18n`, and add an automated EN zero-Chinese-leak test across all 7 tabs.
+
+## Round 3 — 2026-12-30 (Priority 3: Part 2–Part 7 Full EN/ZH i18n Zero-Leak)
+- **Scope**: Closed all 244 leaked Chinese widget strings across Part 2–Part 7 tabs (Structure 45, Advanced 22, Trajectory 35, Analysis 118, MM/PBSA 16, Custom Scripts 8) in English mode, including `QGroupBox`, `QLabel`, `QPushButton`, `QCheckBox`, `QRadioButton`, `QComboBox` item display text (preserving internal `data`), and dynamic file-dialog titles/filters.
+- **Doubao CLI Collaboration**: Dispatched `task_355d61df0573` via `doubao.cmd -C D:\YDW\Trae_Gromacs --permission-mode always_allow --output-format stream-json -p -` using UTF-8 prompt file `_tmp_round3_doubao_prompt.txt`. Wrapper hit 900s wall-clock limit right at wrap-up, while inner CLI task completed with `code: ok` and clean diff on disk.
+- **Changes**:
+  - Modified: `source/gui/i18n.py`, `source/gui/tabs/structure_tab.py`, `source/gui/tabs/advanced_tab.py`, `source/gui/tabs/trajectory_tab.py`, `source/gui/tabs/analysis_tab.py`, `source/gui/tabs/analysis_panels/plotting_state_mixin.py`, `source/gui/tabs/analysis_panels/fragment_batch_mixin.py`, `source/gui/tabs/mmpbsa_tab.py`, `source/gui/tabs/script_tab.py`
+  - Added: `source/gui/i18n_bind.py`, `tests/unit/test_sprint3_all_tabs_i18n.py` (13 cases incl. zero-Chinese scan across all 7 tabs, widget-type checks, ZH round-trip preservation, dropdown stability, dictionary completeness)
+  - Cleanup: Restored unrelated offscreen splitter-size change in `source/config/app_config.json`; deleted `_tmp_round3_doubao_prompt.txt`.
+- **Independent Gate Results (`D:\\YDW\\Trae_Gromacs\\miniconda3\\python.exe`)**:
+  - `ruff check source tests`: PASS (`All checks passed!`, 142 ms)
+  - `source/gromacs_gui_v4.py --smoke-test`: PASS (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`, 3050 ms)
+  - `test_sprint3_all_tabs_i18n.py` + `test_i18n.py` + `test_sprint2_i18n_and_workflow.py`: **31 passed, 0 failed** (40.35s)
+  - `test_structure_tab.py` + `test_advanced_tab.py` + `test_trajectory_tab.py`: **16 passed, 0 failed** (10.80s)
+  - `test_analysis_tab.py` + `test_mmpbsa_tab.py` + `test_script_tab.py`: **21 passed, 0 failed** (12.21s)
+- **Pattern Learned**: Even when `agent_dispatch_task` reports `timed_out` at 900s, always check `tailOutput` and `git status` before discarding — heavy multi-file Doubao CLI tasks often emit `cli_task_finished code: ok` right near the boundary with a complete, valid diff. Always restore `source/config/app_config.json` if offscreen tests modify splitter sizes.
+- **Next Candidate (Round 4 / Priority 4)**: Enhance OPV/organic thin-film main flow UX — strengthen one-click built-in Demo 02 (OPV solvent evaporation) guidance and live status echo on the main screen, and optimize SA annealing cycle state display. (Optional follow-up: translate runtime log lines and `QMessageBox` popups in EN mode.)

@@ -24,7 +24,7 @@ from simulation.mdp_builder import (
     build_plumed_metad,
     build_plumed_abf
 )
-from gui.i18n import tr
+from gui.i18n_bind import bind_text, retranslate_tree
 
 
 class AdvancedTab(QWidget):
@@ -66,13 +66,13 @@ class AdvancedTab(QWidget):
         vbox.setSpacing(12)
         vbox.setContentsMargins(8, 10, 8, 10)
 
-        self.info_label = QLabel(tr("adv_info"))
+        self.info_label = bind_text(QLabel(), "adv_info")
         self.info_label.setWordWrap(True)
         self.info_label.setProperty("role", "desc")
         vbox.addWidget(self.info_label)
 
         # 1. 伞形采样
-        self.umbrella_group = QGroupBox(tr("adv_umb_group"))
+        self.umbrella_group = bind_text(QGroupBox(), "adv_umb_group")
         self.umbrella_group.setProperty("role", "phaseGroup")
         ugrid = QGridLayout(self.umbrella_group)
 
@@ -98,30 +98,30 @@ class AdvancedTab(QWidget):
         self.umb_pull_nwindows.setRange(2, 50)
         self.umb_pull_nwindows.setValue(10)
 
-        ugrid.addWidget(QLabel("输入TPR:"), 0, 0)
+        ugrid.addWidget(bind_text(QLabel(), "md_lbl_tpr_in"), 0, 0)
         ugrid.addWidget(self.umb_tpr, 0, 1)
-        ugrid.addWidget(QLabel("轨迹文件:"), 0, 2)
+        ugrid.addWidget(bind_text(QLabel(), "lbl_traj_file"), 0, 2)
         ugrid.addWidget(self.umb_xtc, 0, 3)
 
-        ugrid.addWidget(QLabel("拉动类型:"), 1, 0)
+        ugrid.addWidget(bind_text(QLabel(), "adv_lbl_pull_type"), 1, 0)
         ugrid.addWidget(self.umb_pull_coord, 1, 1)
-        ugrid.addWidget(QLabel("组1:"), 1, 2)
+        ugrid.addWidget(bind_text(QLabel(), "adv_lbl_group1"), 1, 2)
         ugrid.addWidget(self.umb_pull_group1, 1, 3)
 
-        ugrid.addWidget(QLabel("组2:"), 2, 0)
+        ugrid.addWidget(bind_text(QLabel(), "adv_lbl_group2"), 2, 0)
         ugrid.addWidget(self.umb_pull_group2, 2, 1)
-        ugrid.addWidget(QLabel("力常数:"), 2, 2)
+        ugrid.addWidget(bind_text(QLabel(), "adv_lbl_force_const"), 2, 2)
         ugrid.addWidget(self.umb_pull_force, 2, 3)
 
-        ugrid.addWidget(QLabel("起始位置:"), 3, 0)
+        ugrid.addWidget(bind_text(QLabel(), "adv_lbl_start_pos"), 3, 0)
         ugrid.addWidget(self.umb_pull_start, 3, 1)
-        ugrid.addWidget(QLabel("结束位置:"), 3, 2)
+        ugrid.addWidget(bind_text(QLabel(), "adv_lbl_end_pos"), 3, 2)
         ugrid.addWidget(self.umb_pull_end, 3, 3)
 
-        ugrid.addWidget(QLabel("窗口数:"), 4, 0)
+        ugrid.addWidget(bind_text(QLabel(), "adv_lbl_nwindows"), 4, 0)
         ugrid.addWidget(self.umb_pull_nwindows, 4, 1)
 
-        self.umb_run_btn = QPushButton(tr("adv_umb_btn"))
+        self.umb_run_btn = bind_text(QPushButton(), "adv_umb_btn")
         self.umb_run_btn.setProperty("role", "accentBtn")
         self.umb_run_btn.clicked.connect(self.generate_umbrella_mdp)
         ugrid.addWidget(self.umb_run_btn, 5, 0, 1, 4)
@@ -129,7 +129,7 @@ class AdvancedTab(QWidget):
         vbox.addWidget(self.umbrella_group)
 
         # 2. WHAM 分析
-        self.wham_group = QGroupBox(tr("adv_wham_group"))
+        self.wham_group = bind_text(QGroupBox(), "adv_wham_group")
         self.wham_group.setProperty("role", "phaseGroup")
         wgrid = QGridLayout(self.wham_group)
 
@@ -140,15 +140,15 @@ class AdvancedTab(QWidget):
         self.wham_temp.setSuffix(" K")
         self.wham_out = QLineEdit("profile.xvg")
 
-        wgrid.addWidget(QLabel("pull 文件模式:"), 0, 0)
+        wgrid.addWidget(bind_text(QLabel(), "adv_lbl_pull_files"), 0, 0)
         wgrid.addWidget(self.wham_files, 0, 1)
-        wgrid.addWidget(QLabel("温度:"), 0, 2)
+        wgrid.addWidget(bind_text(QLabel(), "md_temp"), 0, 2)
         wgrid.addWidget(self.wham_temp, 0, 3)
 
-        wgrid.addWidget(QLabel("输出文件:"), 1, 0)
+        wgrid.addWidget(bind_text(QLabel(), "lbl_output_file"), 1, 0)
         wgrid.addWidget(self.wham_out, 1, 1)
 
-        self.wham_run_btn = QPushButton(tr("adv_wham_btn"))
+        self.wham_run_btn = bind_text(QPushButton(), "adv_wham_btn")
         self.wham_run_btn.setProperty("role", "actionBtn")
         self.wham_run_btn.clicked.connect(self.run_wham)
         wgrid.addWidget(self.wham_run_btn, 2, 0, 1, 4)
@@ -156,7 +156,7 @@ class AdvancedTab(QWidget):
         vbox.addWidget(self.wham_group)
 
         # 3. 元动力学
-        self.meta_group = QGroupBox(tr("adv_meta_group"))
+        self.meta_group = bind_text(QGroupBox(), "adv_meta_group")
         self.meta_group.setProperty("role", "phaseGroup")
         mgrid = QGridLayout(self.meta_group)
 
@@ -173,25 +173,25 @@ class AdvancedTab(QWidget):
         self.meta_sigma.setRange(0.01, 1)
         self.meta_sigma.setValue(0.1)
 
-        mgrid.addWidget(QLabel("输入TPR:"), 0, 0)
+        mgrid.addWidget(bind_text(QLabel(), "md_lbl_tpr_in"), 0, 0)
         mgrid.addWidget(self.meta_tpr, 0, 1)
-        mgrid.addWidget(QLabel("PLUMED文件:"), 0, 2)
+        mgrid.addWidget(bind_text(QLabel(), "adv_lbl_plumed_file"), 0, 2)
         mgrid.addWidget(self.meta_plumed, 0, 3)
 
-        mgrid.addWidget(QLabel("偏置因子:"), 1, 0)
+        mgrid.addWidget(bind_text(QLabel(), "adv_lbl_biasfactor"), 1, 0)
         mgrid.addWidget(self.meta_biasfactor, 1, 1)
-        mgrid.addWidget(QLabel("高斯高度:"), 1, 2)
+        mgrid.addWidget(bind_text(QLabel(), "adv_lbl_gauss_height"), 1, 2)
         mgrid.addWidget(self.meta_height, 1, 3)
 
-        mgrid.addWidget(QLabel("高斯宽度:"), 2, 0)
+        mgrid.addWidget(bind_text(QLabel(), "adv_lbl_gauss_width"), 2, 0)
         mgrid.addWidget(self.meta_sigma, 2, 1)
 
-        self.meta_gen_btn = QPushButton(tr("adv_meta_gen_btn"))
+        self.meta_gen_btn = bind_text(QPushButton(), "adv_meta_gen_btn")
         self.meta_gen_btn.setProperty("role", "accentBtn")
         self.meta_gen_btn.clicked.connect(self.generate_plumed_meta)
         mgrid.addWidget(self.meta_gen_btn, 3, 0, 1, 2)
 
-        self.meta_run_btn = QPushButton(tr("adv_meta_run_btn"))
+        self.meta_run_btn = bind_text(QPushButton(), "adv_meta_run_btn")
         self.meta_run_btn.setProperty("role", "primaryRun")
         self.meta_run_btn.clicked.connect(self.run_metadynamics)
         mgrid.addWidget(self.meta_run_btn, 3, 2, 1, 2)
@@ -199,7 +199,7 @@ class AdvancedTab(QWidget):
         vbox.addWidget(self.meta_group)
 
         # 4. ABF 方法
-        self.abf_group = QGroupBox(tr("adv_abf_group"))
+        self.abf_group = bind_text(QGroupBox(), "adv_abf_group")
         self.abf_group.setProperty("role", "phaseGroup")
         agrid = QGridLayout(self.abf_group)
 
@@ -213,20 +213,20 @@ class AdvancedTab(QWidget):
         self.abf_nbins.setRange(10, 500)
         self.abf_nbins.setValue(100)
 
-        agrid.addWidget(QLabel("输入TPR:"), 0, 0)
+        agrid.addWidget(bind_text(QLabel(), "md_lbl_tpr_in"), 0, 0)
         agrid.addWidget(self.abf_tpr, 0, 1)
-        agrid.addWidget(QLabel("PLUMED文件:"), 0, 2)
+        agrid.addWidget(bind_text(QLabel(), "adv_lbl_plumed_file"), 0, 2)
         agrid.addWidget(self.abf_plumed, 0, 3)
 
-        agrid.addWidget(QLabel("最小值:"), 1, 0)
+        agrid.addWidget(bind_text(QLabel(), "adv_lbl_min"), 1, 0)
         agrid.addWidget(self.abf_min, 1, 1)
-        agrid.addWidget(QLabel("最大值:"), 1, 2)
+        agrid.addWidget(bind_text(QLabel(), "adv_lbl_max"), 1, 2)
         agrid.addWidget(self.abf_max, 1, 3)
 
-        agrid.addWidget(QLabel("分箱数:"), 2, 0)
+        agrid.addWidget(bind_text(QLabel(), "adv_lbl_nbins"), 2, 0)
         agrid.addWidget(self.abf_nbins, 2, 1)
 
-        self.abf_gen_btn = QPushButton(tr("adv_abf_btn"))
+        self.abf_gen_btn = bind_text(QPushButton(), "adv_abf_btn")
         self.abf_gen_btn.setProperty("role", "accentBtn")
         self.abf_gen_btn.clicked.connect(self.generate_plumed_abf)
         agrid.addWidget(self.abf_gen_btn, 3, 0, 1, 4)
@@ -403,13 +403,5 @@ class AdvancedTab(QWidget):
             self.abf_nbins.setValue(int(data["abf_nbins"]))
 
     def retranslate_ui(self, lang: str):
-        self.info_label.setText(tr("adv_info", lang=lang))
-        self.umbrella_group.setTitle(tr("adv_umb_group", lang=lang))
-        self.wham_group.setTitle(tr("adv_wham_group", lang=lang))
-        self.meta_group.setTitle(tr("adv_meta_group", lang=lang))
-        self.abf_group.setTitle(tr("adv_abf_group", lang=lang))
-        self.umb_run_btn.setText(tr("adv_umb_btn", lang=lang))
-        self.wham_run_btn.setText(tr("adv_wham_btn", lang=lang))
-        self.meta_gen_btn.setText(tr("adv_meta_gen_btn", lang=lang))
-        self.meta_run_btn.setText(tr("adv_meta_run_btn", lang=lang))
-        self.abf_gen_btn.setText(tr("adv_abf_btn", lang=lang))
+        """刷新本页全部可见文案（说明 / 分组标题 / 字段标签 / 按钮）。"""
+        retranslate_tree(self, lang)

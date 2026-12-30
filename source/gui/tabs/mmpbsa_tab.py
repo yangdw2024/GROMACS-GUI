@@ -26,7 +26,7 @@ from simulation.analysis import (
     detect_gmx_mmpbsa_runner,
     parse_ndx_groups,
 )
-from gui.i18n import tr
+from gui.i18n_bind import bind_suffix, bind_text, bind_tooltip, retranslate_tree
 
 
 class MmpbsaTab(QWidget):
@@ -65,21 +65,18 @@ class MmpbsaTab(QWidget):
         vbox.setSpacing(14)
         vbox.setContentsMargins(8, 10, 8, 10)
 
-        self.info_label = QLabel(tr("mmpbsa_info"))
+        self.info_label = bind_text(QLabel(), "mmpbsa_info")
         self.info_label.setWordWrap(True)
         self.info_label.setProperty("role", "desc")
         vbox.addWidget(self.info_label)
 
-        self.exp_banner = QLabel(
-            "⚠️ 科学适用性提示（实验性支持）：用于有机高分子/小分子给受体体系时，请先核实 "
-            "NDX 受体/配体索引组编号、拓扑电荷及隐式溶剂介电常数，勿直接沿用蛋白默认组 (1, 13)。"
-        )
+        self.exp_banner = bind_text(QLabel(), "mmpbsa_exp_banner")
         self.exp_banner.setWordWrap(True)
         self.exp_banner.setProperty("role", "warningBanner")
         vbox.addWidget(self.exp_banner)
 
         # 1. 输入文件与索引组
-        self.inp_group = QGroupBox(tr("mmpbsa_inp_group"))
+        self.inp_group = bind_text(QGroupBox(), "mmpbsa_inp_group")
         igrid = QGridLayout(self.inp_group)
 
         self.mmpbsa_tpr = QLineEdit("md.tpr")
@@ -88,33 +85,33 @@ class MmpbsaTab(QWidget):
         self.mmpbsa_top = QLineEdit("topol.top")
 
         self.mmpbsa_rec_group = QLineEdit("1")
-        self.mmpbsa_rec_group.setToolTip("受体索引组编号或名称（从 NDX 解析确认）")
+        bind_tooltip(self.mmpbsa_rec_group, "mmpbsa_tip_rec_group")
         self.mmpbsa_lig_group = QLineEdit("13")
-        self.mmpbsa_lig_group.setToolTip("配体索引组编号或名称（从 NDX 解析确认）")
-        self.mmpbsa_scan_ndx_btn = QPushButton("扫描 NDX 索引组")
+        bind_tooltip(self.mmpbsa_lig_group, "mmpbsa_tip_lig_group")
+        self.mmpbsa_scan_ndx_btn = bind_text(QPushButton(), "mmpbsa_btn_scan_ndx")
         self.mmpbsa_scan_ndx_btn.setProperty("role", "secondaryTool")
         self.mmpbsa_scan_ndx_btn.clicked.connect(self.scan_ndx_groups)
 
-        igrid.addWidget(QLabel("运行输入:"), 0, 0)
+        igrid.addWidget(bind_text(QLabel(), "lbl_run_input"), 0, 0)
         igrid.addWidget(self.mmpbsa_tpr, 0, 1)
-        igrid.addWidget(QLabel("轨迹文件:"), 0, 2)
+        igrid.addWidget(bind_text(QLabel(), "lbl_traj_file"), 0, 2)
         igrid.addWidget(self.mmpbsa_xtc, 0, 3)
 
-        igrid.addWidget(QLabel("索引文件:"), 1, 0)
+        igrid.addWidget(bind_text(QLabel(), "lbl_index_file"), 1, 0)
         igrid.addWidget(self.mmpbsa_index, 1, 1)
-        igrid.addWidget(QLabel("拓扑文件:"), 1, 2)
+        igrid.addWidget(bind_text(QLabel(), "mmpbsa_lbl_top_file"), 1, 2)
         igrid.addWidget(self.mmpbsa_top, 1, 3)
 
-        igrid.addWidget(QLabel("受体组 (-cg 1):"), 2, 0)
+        igrid.addWidget(bind_text(QLabel(), "mmpbsa_lbl_rec_group"), 2, 0)
         igrid.addWidget(self.mmpbsa_rec_group, 2, 1)
-        igrid.addWidget(QLabel("配体组 (-cg 2):"), 2, 2)
+        igrid.addWidget(bind_text(QLabel(), "mmpbsa_lbl_lig_group"), 2, 2)
         igrid.addWidget(self.mmpbsa_lig_group, 2, 3)
         igrid.addWidget(self.mmpbsa_scan_ndx_btn, 3, 0, 1, 4)
 
         vbox.addWidget(self.inp_group)
 
         # 2. 采样与计算参数
-        self.sam_group = QGroupBox(tr("mmpbsa_sam_group"))
+        self.sam_group = bind_text(QGroupBox(), "mmpbsa_sam_group")
         sgrid = QGridLayout(self.sam_group)
 
         self.mmpbsa_start = QDoubleSpinBox()
@@ -123,11 +120,10 @@ class MmpbsaTab(QWidget):
         self.mmpbsa_start.setDecimals(1)
         self.mmpbsa_start.setSuffix(" ps")
 
-        self.mmpbsa_end = QDoubleSpinBox()
+        self.mmpbsa_end = bind_suffix(QDoubleSpinBox(), "suffix_ps_to_end")
         self.mmpbsa_end.setRange(0, 1000000)
         self.mmpbsa_end.setValue(0)
         self.mmpbsa_end.setDecimals(1)
-        self.mmpbsa_end.setSuffix(" ps (0=到结尾)")
 
         self.mmpbsa_interval = QDoubleSpinBox()
         self.mmpbsa_interval.setRange(1, 100000)
@@ -135,34 +131,33 @@ class MmpbsaTab(QWidget):
         self.mmpbsa_interval.setDecimals(0)
         self.mmpbsa_interval.setSuffix(" ps")
 
-        self.mmpbsa_traj_dt = QDoubleSpinBox()
+        self.mmpbsa_traj_dt = bind_suffix(QDoubleSpinBox(), "suffix_ps_per_frame")
         self.mmpbsa_traj_dt.setDecimals(2)
         self.mmpbsa_traj_dt.setRange(0.01, 100000.0)
         self.mmpbsa_traj_dt.setValue(10.0)
-        self.mmpbsa_traj_dt.setSuffix(" ps/帧")
-        self.mmpbsa_traj_dt.setToolTip("用于将 ps 采样时间准确换算为 gmx_MMPBSA 的 1-based 帧索引")
+        bind_tooltip(self.mmpbsa_traj_dt, "mmpbsa_tip_traj_dt")
 
         self.mmpbsa_nt = QSpinBox()
         self.mmpbsa_nt.setRange(1, 64)
         self.mmpbsa_nt.setValue(4)
 
-        sgrid.addWidget(QLabel("计算开始时间:"), 0, 0)
+        sgrid.addWidget(bind_text(QLabel(), "mmpbsa_lbl_start_time"), 0, 0)
         sgrid.addWidget(self.mmpbsa_start, 0, 1)
-        sgrid.addWidget(QLabel("计算结束时间:"), 0, 2)
+        sgrid.addWidget(bind_text(QLabel(), "mmpbsa_lbl_end_time"), 0, 2)
         sgrid.addWidget(self.mmpbsa_end, 0, 3)
 
-        sgrid.addWidget(QLabel("采样时间间隔:"), 1, 0)
+        sgrid.addWidget(bind_text(QLabel(), "mmpbsa_lbl_interval"), 1, 0)
         sgrid.addWidget(self.mmpbsa_interval, 1, 1)
-        sgrid.addWidget(QLabel("轨迹帧间隔:"), 1, 2)
+        sgrid.addWidget(bind_text(QLabel(), "mmpbsa_lbl_traj_dt"), 1, 2)
         sgrid.addWidget(self.mmpbsa_traj_dt, 1, 3)
 
-        sgrid.addWidget(QLabel("并行线程数:"), 2, 0)
+        sgrid.addWidget(bind_text(QLabel(), "mmpbsa_lbl_nt"), 2, 0)
         sgrid.addWidget(self.mmpbsa_nt, 2, 1)
 
         vbox.addWidget(self.sam_group)
 
         # 3. 结果图片输出设置
-        self.img_group = QGroupBox(tr("mmpbsa_img_group"))
+        self.img_group = bind_text(QGroupBox(), "mmpbsa_img_group")
         imgrid = QGridLayout(self.img_group)
 
         self.mmpbsa_fmt = QComboBox()
@@ -180,19 +175,19 @@ class MmpbsaTab(QWidget):
         self.mmpbsa_height.setDecimals(1)
         self.mmpbsa_height.setSuffix(" inch")
 
-        imgrid.addWidget(QLabel("图片格式:"), 0, 0)
+        imgrid.addWidget(bind_text(QLabel(), "mmpbsa_lbl_fmt"), 0, 0)
         imgrid.addWidget(self.mmpbsa_fmt, 0, 1)
-        imgrid.addWidget(QLabel("图片宽度:"), 0, 2)
+        imgrid.addWidget(bind_text(QLabel(), "mmpbsa_lbl_width"), 0, 2)
         imgrid.addWidget(self.mmpbsa_width, 0, 3)
 
-        imgrid.addWidget(QLabel("图片高度:"), 1, 0)
+        imgrid.addWidget(bind_text(QLabel(), "mmpbsa_lbl_height"), 1, 0)
         imgrid.addWidget(self.mmpbsa_height, 1, 1)
 
         vbox.addWidget(self.img_group)
 
         # 4. 运行按钮
         run_layout = QHBoxLayout()
-        self.mmpbsa_run_btn = QPushButton(tr("mmpbsa_run_btn"))
+        self.mmpbsa_run_btn = bind_text(QPushButton(), "mmpbsa_run_btn")
         self.mmpbsa_run_btn.setProperty("role", "primaryRun")
         self.mmpbsa_run_btn.setMinimumHeight(34)
         self.mmpbsa_run_btn.clicked.connect(self.run_mmpbsa)
@@ -361,8 +356,5 @@ class MmpbsaTab(QWidget):
             self.mmpbsa_height.setValue(float(data["height"]))
 
     def retranslate_ui(self, lang: str):
-        self.info_label.setText(tr("mmpbsa_info", lang=lang))
-        self.inp_group.setTitle(tr("mmpbsa_inp_group", lang=lang))
-        self.sam_group.setTitle(tr("mmpbsa_sam_group", lang=lang))
-        self.img_group.setTitle(tr("mmpbsa_img_group", lang=lang))
-        self.mmpbsa_run_btn.setText(tr("mmpbsa_run_btn", lang=lang))
+        """刷新本页全部可见文案（横幅 / 分组 / 字段标签 / tooltip / 单位后缀 / 按钮）。"""
+        retranslate_tree(self, lang)

@@ -7,6 +7,8 @@ Part 4: 轨迹预处理与轨迹工具独立页面组件
 2. 轨迹预处理五步流水线 (PBC修复、体系居中、旋转/平移拟合、时间截取、降采样)
 3. 常用轨迹工具 (trjconv, trjcat, trjorder, trjreshape, trjreduce, trjcluster, trjstrip)
 4. 将生成命令通过统一信号 run_requested 上抛至主窗口任务调度器
+5. 国际化：全部可见文案通过 gui.i18n_bind 声明式绑定，retranslate_ui 一键刷新；
+   下拉项首 token（mol / rot+trans 等）参与命令拼装，翻译不改变生成的 GROMACS 命令
 """
 
 import os
@@ -25,6 +27,9 @@ from simulation.analysis import (
     build_preprocessing_commands
 )
 from gui.i18n import tr
+from gui.i18n_bind import (
+    bind_items, bind_placeholder, bind_suffix, bind_text, bind_tooltip, retranslate_tree,
+)
 
 class TrajectoryTab(QWidget):
     """Part 4: 轨迹处理与预处理流水线独立页面组件
@@ -50,29 +55,42 @@ class TrajectoryTab(QWidget):
 
         self._init_ui()
 
-    def _browse_file(self, line_edit: QLineEdit, title: str = "选择文件", file_filter: str = "所有文件 (*.*)"):
-        """通用文件浏览对话框，在工作目录内使用相对文件名，否则填完整路径"""
+    def _browse_file(self, line_edit: QLineEdit, title_key: str = "fd_select_file", filter_key: str = "fd_all_files"):
+        """通用文件浏览对话框，在工作目录内使用相对文件名，否则填完整路径（标题 / 过滤器按点击时语言解析）"""
         wd = self._get_work_dir() or os.getcwd()
-        fname, _ = QFileDialog.getOpenFileName(self, title, wd, file_filter)
+        fname, _ = QFileDialog.getOpenFileName(self, tr(title_key), wd, tr(filter_key))
         if fname:
             if fname.startswith(wd + os.sep) or fname.startswith(wd + "/"):
                 line_edit.setText(os.path.basename(fname))
             else:
                 line_edit.setText(fname)
 
-    def _create_file_input(self, placeholder: str, default: str = "", filter_str: str = "所有文件 (*.*)", dialog_title: str = "选择文件"):
-        """创建 输入框+浏览按钮 的水平布局组件, 返回 (line_edit, layout)"""
+    def _create_file_input(
+        self,
+        placeholder: str = "",
+        default: str = "",
+        filter_key: str = "fd_all_files",
+        dialog_title_key: str = "fd_select_file",
+        placeholder_key: str = None,
+    ):
+        """创建 输入框+浏览按钮 的水平布局组件, 返回 (line_edit, layout)
+
+        placeholder: 字面占位符（文件名提示，永不翻译）；placeholder_key: 需随语言切换的占位符 i18n 键。
+        """
         layout = QHBoxLayout()
         layout.setSpacing(4)
         line_edit = QLineEdit()
-        line_edit.setPlaceholderText(placeholder)
+        if placeholder_key:
+            bind_placeholder(line_edit, placeholder_key)
+        elif placeholder:
+            line_edit.setPlaceholderText(placeholder)
         if default:
             line_edit.setText(default)
-        btn = QPushButton("浏览")
+        btn = bind_text(QPushButton(), "browse_short")
         btn.setFixedWidth(55)
-        btn.setToolTip("浏览文件")
+        bind_tooltip(btn, "fd_browse_tip")
         btn.setProperty("role", "browseBtn")
-        btn.clicked.connect(lambda: self._browse_file(line_edit, dialog_title, filter_str))
+        btn.clicked.connect(lambda: self._browse_file(line_edit, dialog_title_key, filter_key))
         layout.addWidget(line_edit, stretch=1)
         layout.addWidget(btn)
         return line_edit, layout
@@ -92,36 +110,36 @@ class TrajectoryTab(QWidget):
         vbox.setContentsMargins(8, 10, 8, 10)
 
         # 1. 通用参数区
-        self.common_group = QGroupBox(tr("traj_common_group"))
+        self.common_group = bind_text(QGroupBox(), "traj_common_group")
         cgrid = QGridLayout(self.common_group)
 
         self.traj_input, traj_input_layout = self._create_file_input(
-            "md.xtc", "md.xtc", "轨迹文件 (*.xtc *.trr);;所有文件 (*.*)", "选择输入轨迹"
+            "md.xtc", "md.xtc", "fd_traj_filter", "fd_traj_title"
         )
         self.traj_tpr, traj_tpr_layout = self._create_file_input(
-            "md.tpr", "md.tpr", "TPR文件 (*.tpr);;所有文件 (*.*)", "选择TPR文件"
+            "md.tpr", "md.tpr", "fd_tpr_filter", "fd_tpr_title"
         )
         self.traj_index, traj_idx_layout = self._create_file_input(
-            "index.ndx (可选)", "", "索引文件 (*.ndx);;所有文件 (*.*)", "选择索引文件"
+            "", "", "fd_ndx_filter", "fd_ndx_title", placeholder_key="ph_index_optional"
         )
 
-        cgrid.addWidget(QLabel("输入轨迹:"), 0, 0)
+        cgrid.addWidget(bind_text(QLabel(), "traj_lbl_input_traj"), 0, 0)
         cgrid.addLayout(traj_input_layout, 0, 1)
-        cgrid.addWidget(QLabel("TPR文件:"), 0, 2)
+        cgrid.addWidget(bind_text(QLabel(), "lbl_tpr_file"), 0, 2)
         cgrid.addLayout(traj_tpr_layout, 0, 3)
 
-        cgrid.addWidget(QLabel("索引文件:"), 1, 0)
+        cgrid.addWidget(bind_text(QLabel(), "lbl_index_file"), 1, 0)
         cgrid.addLayout(traj_idx_layout, 1, 1)
 
         vbox.addWidget(self.common_group)
 
         # 2. 预处理流水线
-        self.prep_group = QGroupBox(tr("traj_prep_group"))
+        self.prep_group = bind_text(QGroupBox(), "traj_prep_group")
         self.prep_group.setProperty("role", "phaseGroup")
         prep_layout = QVBoxLayout(self.prep_group)
         prep_layout.setSpacing(8)
 
-        self.prep_desc = QLabel(tr("traj_prep_desc"))
+        self.prep_desc = bind_text(QLabel(), "traj_prep_desc")
         self.prep_desc.setWordWrap(True)
         self.prep_desc.setProperty("role", "desc")
         prep_layout.addWidget(self.prep_desc)
@@ -130,96 +148,96 @@ class TrajectoryTab(QWidget):
         prep_grid.setSpacing(6)
 
         # Step 1: PBC修复
-        prep_grid.addWidget(QLabel("Step 1: PBC修复"), 0, 0)
-        self.prep_pbc = QComboBox()
-        self.prep_pbc.addItems(["mol (分子完整)", "res (残基完整)", "atom (原子完整)", "nojump (无跳跃)", "whole (全体系)", "cluster (团簇完整)"])
+        prep_grid.addWidget(bind_text(QLabel(), "traj_step1_pbc"), 0, 0)
+        self.prep_pbc = bind_items(QComboBox(), [
+            "traj_pbc_mol", "traj_pbc_res", "traj_pbc_atom",
+            "traj_pbc_nojump", "traj_pbc_whole", "traj_pbc_cluster",
+        ])
         prep_grid.addWidget(self.prep_pbc, 0, 1)
 
         # Step 2: 体系居中
-        prep_grid.addWidget(QLabel("Step 2: 居中组:"), 0, 2)
+        prep_grid.addWidget(bind_text(QLabel(), "traj_step2_center"), 0, 2)
         self.prep_center = QLineEdit("Protein")
-        self.prep_center.setPlaceholderText("居中组名 (如 Protein, System)")
+        bind_placeholder(self.prep_center, "traj_ph_center_group")
         prep_grid.addWidget(self.prep_center, 0, 3)
 
         # Step 3: 拟合
-        prep_grid.addWidget(QLabel("Step 3: 拟合方式:"), 1, 0)
-        self.prep_fit = QComboBox()
-        self.prep_fit.addItems(["rot+trans (旋转+平移)", "trans (仅平移)", "rot (仅旋转)", "none (不拟合)"])
+        prep_grid.addWidget(bind_text(QLabel(), "traj_step3_fit"), 1, 0)
+        self.prep_fit = bind_items(QComboBox(), [
+            "traj_fit_rottrans", "traj_fit_trans", "traj_fit_rot", "traj_fit_none",
+        ])
         prep_grid.addWidget(self.prep_fit, 1, 1)
 
-        prep_grid.addWidget(QLabel("拟合参考组:"), 1, 2)
+        prep_grid.addWidget(bind_text(QLabel(), "traj_lbl_fit_ref"), 1, 2)
         self.prep_fit_ref = QLineEdit("Protein")
-        self.prep_fit_ref.setPlaceholderText("拟合参考组")
+        bind_placeholder(self.prep_fit_ref, "traj_ph_fit_ref")
         prep_grid.addWidget(self.prep_fit_ref, 1, 3)
 
         # Step 4: 截取时间
-        prep_grid.addWidget(QLabel("Step 4: 起始时间 (ps):"), 2, 0)
-        self.prep_b = QDoubleSpinBox()
+        prep_grid.addWidget(bind_text(QLabel(), "traj_step4_start"), 2, 0)
+        self.prep_b = bind_suffix(QDoubleSpinBox(), "suffix_ps_from_start")
         self.prep_b.setRange(0, 1000000)
         self.prep_b.setValue(0)
         self.prep_b.setDecimals(1)
-        self.prep_b.setSuffix(" ps (0=从头)")
         prep_grid.addWidget(self.prep_b, 2, 1)
 
-        prep_grid.addWidget(QLabel("结束时间 (ps):"), 2, 2)
-        self.prep_e = QDoubleSpinBox()
+        prep_grid.addWidget(bind_text(QLabel(), "traj_lbl_end_time_ps"), 2, 2)
+        self.prep_e = bind_suffix(QDoubleSpinBox(), "suffix_ps_to_end")
         self.prep_e.setRange(0, 1000000)
         self.prep_e.setValue(0)
         self.prep_e.setDecimals(1)
-        self.prep_e.setSuffix(" ps (0=到结尾)")
         prep_grid.addWidget(self.prep_e, 2, 3)
 
         # Step 5: 降采样
-        prep_grid.addWidget(QLabel("Step 5: 降采样间隔:"), 3, 0)
-        self.prep_dt = QDoubleSpinBox()
+        prep_grid.addWidget(bind_text(QLabel(), "traj_step5_dt"), 3, 0)
+        self.prep_dt = bind_suffix(QDoubleSpinBox(), "suffix_ps_no_downsample")
         self.prep_dt.setRange(0, 100000)
         self.prep_dt.setValue(0)
         self.prep_dt.setDecimals(1)
-        self.prep_dt.setSuffix(" ps (0=不采样)")
         prep_grid.addWidget(self.prep_dt, 3, 1)
 
-        prep_grid.addWidget(QLabel("输出文件名:"), 3, 2)
+        prep_grid.addWidget(bind_text(QLabel(), "lbl_output_name"), 3, 2)
         self.prep_output = QLineEdit("md_clean.xtc")
         prep_grid.addWidget(self.prep_output, 3, 3)
 
         prep_layout.addLayout(prep_grid)
 
         # 运行按钮
-        self.prep_run_btn = QPushButton(tr("traj_prep_btn"))
+        self.prep_run_btn = bind_text(QPushButton(), "traj_prep_btn")
         self.prep_run_btn.setProperty("role", "primaryRun")
         self.prep_run_btn.clicked.connect(self.run_preprocessing_pipeline)
         prep_layout.addWidget(self.prep_run_btn)
 
         vbox.addWidget(self.prep_group)
 
-        # 3. 各独立轨迹工具
+        # 3. 各独立轨迹工具 (工具键, 标题 i18n 键, 描述 i18n 键, 默认输出文件)
         tools = [
-            ("trjconv", "轨迹转换", "转换轨迹格式、去除PBC、拟合等", "md_fit.xtc"),
-            ("trjcat", "轨迹合并", "合并多个轨迹文件", "combined.xtc"),
-            ("trjorder", "轨迹排序", "按指定顺序重新排列原子", "ordered.xtc"),
-            ("trjreshape", "轨迹重塑", "改变轨迹帧数或时间步", "reshaped.xtc"),
-            ("trjreduce", "轨迹精简", "减少轨迹帧数", "reduced.xtc"),
-            ("trjcluster", "轨迹聚类", "对轨迹进行聚类分析", "cluster.pdb"),
-            ("trjstrip", "轨迹剥离", "移除溶剂等原子", "protein.xtc"),
+            ("trjconv", "traj_tool_trjconv_title", "traj_tool_trjconv_desc", "md_fit.xtc"),
+            ("trjcat", "traj_tool_trjcat_title", "traj_tool_trjcat_desc", "combined.xtc"),
+            ("trjorder", "traj_tool_trjorder_title", "traj_tool_trjorder_desc", "ordered.xtc"),
+            ("trjreshape", "traj_tool_trjreshape_title", "traj_tool_trjreshape_desc", "reshaped.xtc"),
+            ("trjreduce", "traj_tool_trjreduce_title", "traj_tool_trjreduce_desc", "reduced.xtc"),
+            ("trjcluster", "traj_tool_trjcluster_title", "traj_tool_trjcluster_desc", "cluster.pdb"),
+            ("trjstrip", "traj_tool_trjstrip_title", "traj_tool_trjstrip_desc", "protein.xtc"),
         ]
 
         self.traj_widgets = {}
-        for key, name, desc, default_out in tools:
-            grp = QGroupBox(f"{name}")
+        for key, title_key, desc_key, default_out in tools:
+            grp = bind_text(QGroupBox(), title_key)
             grp.setProperty("role", "toolCard")
             g = QGridLayout(grp)
-            g.addWidget(QLabel(desc), 0, 0, 1, 4)
+            g.addWidget(bind_text(QLabel(), desc_key), 0, 0, 1, 4)
 
             out_edit = QLineEdit(default_out)
             opt_edit = QLineEdit()
-            opt_edit.setPlaceholderText("如 -pbc mol -center -fit rot+trans")
+            bind_placeholder(opt_edit, "traj_ph_tool_opts")
 
-            run_btn = QPushButton("运行")
+            run_btn = bind_text(QPushButton(), "run_tool")
             run_btn.setProperty("role", "actionBtn")
 
-            g.addWidget(QLabel("输出文件:"), 1, 0)
+            g.addWidget(bind_text(QLabel(), "lbl_output_file"), 1, 0)
             g.addWidget(out_edit, 1, 1)
-            g.addWidget(QLabel("额外选项:"), 1, 2)
+            g.addWidget(bind_text(QLabel(), "lbl_extra_options"), 1, 2)
             g.addWidget(opt_edit, 1, 3)
 
             g.addWidget(run_btn, 2, 0, 1, 4)
@@ -407,9 +425,5 @@ class TrajectoryTab(QWidget):
                         self.traj_widgets[k]["opt"].setText(str(tool_data["opt"]))
 
     def retranslate_ui(self, lang: str):
-        self.common_group.setTitle(tr("traj_common_group", lang=lang))
-        self.prep_group.setTitle(tr("traj_prep_group", lang=lang))
-        self.prep_desc.setText(tr("traj_prep_desc", lang=lang))
-        self.prep_run_btn.setText(tr("traj_prep_btn", lang=lang))
-        for w in self.traj_widgets.values():
-            w["run_btn"].setText(tr("run_tool", lang=lang))
+        """刷新本页全部可见文案（标签 / 分组 / 下拉项 / 占位符 / 单位后缀 / 按钮）。"""
+        retranslate_tree(self, lang)
