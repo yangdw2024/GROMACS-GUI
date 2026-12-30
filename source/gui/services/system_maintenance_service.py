@@ -614,6 +614,10 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
             gui.gmx_version_label = version_name
             gui.add_log(f"GROMACS版本已切换为: {gui.gmx_version_label}", "success")
             ginfo = get_gromacs_version_info(gui.gmx_path)
+            # 徽章优先显示真实版本号：复用同一次 gmx --version 结果，避免重复子进程
+            gui.gmx_version_text = gui._normalize_gmx_version_text(ginfo.get("version"))
+            if hasattr(gui, "ver_badge_btn"):
+                gui.ver_badge_btn.setText(gui._format_ver_badge_text())
             gui.add_log(
                 f"  版本号: {ginfo['version']}, GPU: {ginfo['gpu']}, PLUMED: {ginfo['plumed']}, SIMD: {ginfo['simd']}",
                 "info",
@@ -640,8 +644,11 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
             return
         if os.path.isfile(file_path) and file_path.lower().endswith("gmx.exe"):
             gui.gmx_path = file_path
+            ginfo = get_gromacs_version_info(gui.gmx_path)
+            # 目录名只能作为兜底标签；徽章实际显示以探测到的真实版本号为准
             parent_dir = os.path.basename(os.path.dirname(os.path.dirname(file_path)))
             gui.gmx_version_label = parent_dir if parent_dir else "自定义GROMACS"
+            gui.gmx_version_text = gui._normalize_gmx_version_text(ginfo.get("version"))
             existing_idx = gui.ver_combo.findData(file_path)
             if existing_idx >= 0:
                 gui.ver_combo.setCurrentIndex(existing_idx)
@@ -650,7 +657,8 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
                 gui.ver_combo.setCurrentIndex(gui.ver_combo.count() - 1)
             gui.add_log(f"已手动选择GROMACS: {gui.gmx_version_label}", "success")
             gui.add_log(f"  路径: {file_path}", "info")
-            ginfo = get_gromacs_version_info(gui.gmx_path)
+            if hasattr(gui, "ver_badge_btn"):
+                gui.ver_badge_btn.setText(gui._format_ver_badge_text())
             gui.add_log(
                 f"  版本号: {ginfo['version']}, GPU支持: {ginfo['gpu']}, PLUMED: {ginfo['plumed']}",
                 "info",

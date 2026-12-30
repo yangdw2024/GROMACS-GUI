@@ -198,6 +198,17 @@ def detect_cpu_info():
                 break
     except Exception:
         pass
+
+    # 跨平台兜底：Linux/macOS 没有 wmic，复用 core.resource_monitor 的
+    # /proc/cpuinfo → sysctl → platform.processor() 探测链，避免显示 "未知CPU"
+    if cpu_info["name"] == "未知CPU":
+        try:
+            from core.resource_monitor import detect_cpu_name
+            name = detect_cpu_name()
+            if name:
+                cpu_info["name"] = name
+        except Exception:
+            pass
     
     try:
         try:

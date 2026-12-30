@@ -16,14 +16,50 @@ from gui.i18n import tr
 class NavigationService:
     """管理主窗口导航栏、徽标格式化、响应式顶栏与布局模式切换。"""
 
+    # 匹配 GROMACS 版本号，如 2026.3 / 2022.5 / 2024.1-beta
+    _VERSION_RE = re.compile(r"20\d{2}(?:[.\-_]\d+)+")
+
     def __init__(self, gui):
         self._gui = gui
 
+    @classmethod
+    def _extract_version(cls, text) -> str:
+        match = cls._VERSION_RE.search(text or "")
+        return match.group(0) if match else ""
+
+    def resolve_gmx_version_text(self) -> str:
+        """解析顶部徽标使用的真实 GROMACS 版本号。
+
+        优先级：版本元数据 → 主窗口缓存的真实版本号 → 版本标签本身
+        → 可执行文件路径中的版本目录名。绝不回退成路径片段
+        （否则 /usr/bin/gmx 会被截断显示成 "GMX usr"）。
+        """
+        gui = self._gui
+        label = (getattr(gui, "gmx_version_label", "") or "").strip()
+
+        versions = getattr(gui, "sys_gmx_versions", None) or {}
+        meta = versions.get(label) if isinstance(versions, dict) else None
+        if meta is not None:
+            version = self._extract_version(getattr(meta, "version", ""))
+            if version:
+                return version
+
+        version = self._extract_version(getattr(gui, "gmx_version_text", "") or "")
+        if version:
+            return version
+
+        version = self._extract_version(label)
+        if version:
+            return version
+
+        return self._extract_version(getattr(gui, "gmx_path", "") or "")
+
     def format_ver_badge_text(self, compact: bool = False) -> str:
         """格式化顶部栏 GROMACS 内核版本徽标文本。"""
-        label = getattr(self._gui, "gmx_version_label", "GROMACS")
-        m = re.search(r"20\d{2}\.\d+", label)
-        ver = m.group(0) if m else label[:10]
+        label = (getattr(self._gui, "gmx_version_label", "") or "").strip()
+        ver = self.resolve_gmx_version_text()
+        if not ver:
+            return "GMX -" if compact else tr("gmx_not_detected")
         if compact:
             return f"GMX {ver}"
         simd = "AVX512" if "avx512" in label.lower() else ("AVX2" if "avx2" in label.lower() else "")
@@ -38,7 +74,7 @@ class NavigationService:
                 short_gpu = name.replace("RTX ", "").split()[0]
                 return f"GPU: {short_gpu}"
             return f"GPU: {name}"
-        return "CPU" if compact else f"CPU: {self._gui.sys_cpu_cores} 核"
+        return "CPU" if compact else tr("badge_cpu_cores").format(n=self._gui.sys_cpu_cores)
 
     def toggle_sys_config_drawer(self) -> None:
         """展开或收起顶部系统配置抽屉。"""
@@ -77,9 +113,9 @@ class NavigationService:
 
         if hasattr(gui, "layout_mode_action"):
             mode_text = (
-                "切换为经典双栏视图"
+                tr("menu_layout_classic")
                 if getattr(gui, "ui_layout_mode", "modern") == "modern"
-                else "切换为现代化工作台"
+                else tr("menu_layout_modern")
             )
             gui.layout_mode_action.setText(mode_text)
 
@@ -95,17 +131,17 @@ class NavigationService:
 
         nav_groups = [
             ("nav_group_md", [
-                (0, "nav_part1", "全流程分子动力学、SA溶剂蒸发及退火模拟"),
-                (1, "nav_part2", "生成拓扑、盒子编辑、索引制作与结构校验"),
-                (2, "nav_part3", "伞形采样、WHAM、元动力学与 ABF 增强采样"),
+                (0, "nav_part1", "nav_tip_part1"),
+                (1, "nav_part2", "nav_tip_part2"),
+                (2, "nav_part3", "nav_tip_part3"),
             ]),
             ("nav_group_ana", [
-                (3, "nav_part4", "PBC修复、居中拟合流水线及常规轨迹工具"),
-                (4, "nav_part5", "热力学、结构稳定性、片段RDF及科研出图"),
-                (5, "nav_part6", "基于 gmx_MMPBSA 的结合自由能计算"),
+                (3, "nav_part4", "nav_tip_part4"),
+                (4, "nav_part5", "nav_tip_part5"),
+                (5, "nav_part6", "nav_tip_part6"),
             ]),
             ("nav_group_script", [
-                (6, "nav_part7", "PowerShell / Batch / Shell 自定义批处理脚本"),
+                (6, "nav_part7", "nav_tip_part7"),
             ]),
         ]
 
@@ -116,12 +152,13 @@ class NavigationService:
             sec_lbl.setProperty("role", "navSectionHeader")
             vbox.addWidget(sec_lbl)
             gui.nav_section_labels.append((group_key, sec_lbl))
-            for tab_idx, text_key, tip in items:
+            for tab_idx, text_key, tip_key in items:
                 btn = QPushButton(tr(text_key))
                 btn.setProperty("role", "navItem")
                 btn.setProperty("i18n_key", text_key)
+                btn.setProperty("i18n_tip_key", tip_key)
                 btn.setProperty("active", "true" if tab_idx == 0 else "false")
-                btn.setToolTip(tip)
+                btn.setToolTip(tr(tip_key))
                 btn.setCursor(Qt.PointingHandCursor)
                 btn.clicked.connect(lambda checked=False, idx=tab_idx: gui._on_nav_item_clicked(idx))
                 vbox.addWidget(btn)
@@ -134,26 +171,26 @@ class NavigationService:
         gui.sys_sec_lbl.setProperty("role", "navSectionHeader")
         vbox.addWidget(gui.sys_sec_lbl)
 
-        gui.viewport_nav_btn = QPushButton("🧊 3D 实时视口")
+        gui.viewport_nav_btn = QPushButton(tr("nav_viewport_btn"))
         gui.viewport_nav_btn.setProperty("role", "secondaryTool")
-        gui.viewport_nav_btn.setToolTip("展开或收起右侧外挂式实时同步 3D 视口插件 (支持 MolNova / NDX 高亮 / SA Z切割面)")
+        gui.viewport_nav_btn.setToolTip(tr("nav_tip_viewport"))
         gui.viewport_nav_btn.clicked.connect(lambda: gui.toggle_viewport_dock())
         vbox.addWidget(gui.viewport_nav_btn)
 
-        gui.cleanup_btn = QPushButton("系统清理")
+        gui.cleanup_btn = QPushButton(tr("sys_cleanup"))
         gui.cleanup_btn.setProperty("role", "secondaryTool")
         gui.cleanup_btn.clicked.connect(gui._on_system_cleanup)
-        gui.cleanup_btn.setToolTip("一键清理缓存、日志和废弃临时文件")
+        gui.cleanup_btn.setToolTip(tr("nav_tip_cleanup"))
 
-        gui.log_btn = QPushButton("日志目录")
+        gui.log_btn = QPushButton(tr("log_dir"))
         gui.log_btn.setProperty("role", "secondaryTool")
         gui.log_btn.clicked.connect(gui._on_open_log_dir)
-        gui.log_btn.setToolTip("打开分级日志目录")
+        gui.log_btn.setToolTip(tr("nav_tip_log"))
 
-        gui.version_btn = QPushButton("版本与系统信息")
+        gui.version_btn = QPushButton(tr("about_ver"))
         gui.version_btn.setProperty("role", "secondaryTool")
         gui.version_btn.clicked.connect(gui.show_version)
-        gui.version_btn.setToolTip("查看软件版本和系统信息")
+        gui.version_btn.setToolTip(tr("nav_tip_version"))
 
         vbox.addWidget(gui.cleanup_btn)
         vbox.addWidget(gui.log_btn)
@@ -184,8 +221,8 @@ class NavigationService:
             gui.center_right_splitter.setOrientation(Qt.Horizontal)
             w = max(900, gui.width())
             gui.center_right_splitter.setSizes([int(w * 0.65), int(w * 0.35)])
-            gui.layout_mode_btn.setText("现代布局")
-            gui.statusBar().showMessage("已切换至经典布局模式（顶部标签页 + 右侧日志栏）")
+            gui.layout_mode_btn.setText(tr("layout_to_modern"))
+            gui.statusBar().showMessage(tr("status_layout_classic"))
         else:
             gui.ui_layout_mode = "modern"
             gui.left_nav_rail.setVisible(True)
@@ -196,8 +233,8 @@ class NavigationService:
                 gui.center_right_splitter.setSizes([540, 220])
             else:
                 gui.center_right_splitter.setSizes([720, 38])
-            gui.layout_mode_btn.setText("经典布局")
-            gui.statusBar().showMessage("已切换至现代化工作台模式（左导航 + 底部可折叠终端）")
+            gui.layout_mode_btn.setText(tr("layout_to_classic"))
+            gui.statusBar().showMessage(tr("status_layout_modern"))
 
     def toggle_console_drawer(self) -> None:
         """折叠或展开底部日志终端。"""

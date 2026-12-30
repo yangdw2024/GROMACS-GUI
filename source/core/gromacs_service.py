@@ -7,6 +7,7 @@ GROMACS服务层 - 封装所有gmx命令调用
 
 import os
 import sys
+import shutil
 import subprocess
 import threading
 import time
@@ -114,23 +115,48 @@ class GromacsService:
     def scan_gromacs_versions(self, base_dir: str = None, prefer_plumed: bool = False) -> Dict[str, VersionInfo]:
         return self.scan_versions(base_dir, prefer_plumed)
 
+    def _candidate_exe_names(self) -> Tuple[str, ...]:
+        """当前平台可用的 gmx 可执行文件名（Windows 优先 .exe，POSIX 优先无扩展名）。"""
+        if sys.platform.startswith("win"):
+            return ("gmx.exe", "gmx", "gmx_mpi")
+        return ("gmx", "gmx_mpi", "gmx.exe")
+
     def scan_versions(self, base_dir: str = None, prefer_plumed: bool = False) -> Dict[str, VersionInfo]:
         if base_dir is None:
             base_dir = Path(__file__).parent.parent.parent / "gromacs"
 
         base_path = Path(base_dir)
         if not base_path.exists():
-            return {}
+            return self._scan_path_fallback(prefer_plumed=prefer_plumed)
 
         versions = {}
+        exe_names = self._candidate_exe_names()
+
+        def _find_gmx(root: Path) -> Optional[Path]:
+            for exe_name in exe_names:
+                candidate = root / "bin" / exe_name
+                if candidate.is_file():
+                    return candidate
+            return None
+
+        # 便携包模式：base_path/bin/gmx 直接存在（无版本子目录）
+        direct_gmx = _find_gmx(base_path)
+        if direct_gmx is not None:
+            info = self._get_version_info(str(direct_gmx))
+            info.name = base_path.name
+            info.path = str(base_path)
+            info.gmx_exe = str(direct_gmx)
+            info.score = self._calculate_score(info, prefer_plumed=prefer_plumed)
+            versions[base_path.name] = info
+
         for item in sorted(base_path.iterdir()):
             if not item.is_dir():
                 continue
             if item.name.startswith("build-"):
                 continue
 
-            gmx_exe = item / "bin" / "gmx.exe"
-            if not gmx_exe.exists():
+            gmx_exe = _find_gmx(item)
+            if gmx_exe is None:
                 continue
 
             info = self._get_version_info(str(gmx_exe))
@@ -154,8 +180,87 @@ class GromacsService:
             info.score = self._calculate_score(info, prefer_plumed=prefer_plumed)
             versions[item.name] = info
 
+        # 本地 gromacs/ 目录为空（或不含 gmx）时回退到环境探测：
+        # 覆盖 Linux/macOS/Windows 上通过包管理器、source GMXRC 或 PATH 安装的 gmx
+        if not versions:
+            versions = self._scan_path_fallback(prefer_plumed=prefer_plumed)
+
         self._versions = versions
         self._logger.info(f"扫描到 {len(versions)} 个GROMACS版本")
+        return versions
+
+    def _scan_path_fallback(self, prefer_plumed: bool = False) -> Dict[str, VersionInfo]:
+        """跨平台 PATH 回退探测。
+
+        顺序：GMX_EXE / PATH / Linux 标准路径（复用 core.env_diagnostics 的探测结果）
+        → shutil.which("gmx")。仅在本地 gromacs/ 目录无可用版本时触发，
+        避免在 Linux/macOS 上误报 "未找到可用的GROMACS版本"。
+        """
+        environments: List[Dict[str, Any]] = []
+        try:
+            from .env_diagnostics import probe_gromacs_environments
+
+            report = probe_gromacs_environments(app_root=None, include_wsl=False)
+            environments = list(report.get("environments") or [])
+        except Exception as exc:
+            self._logger.warning(f"GROMACS 环境探测失败，改用 PATH 兜底: {exc}")
+
+        if not environments:
+            for cmd_name in ("gmx", "gmx_mpi"):
+                found = shutil.which(cmd_name)
+                if found and os.path.isfile(found):
+                    environments = [{
+                        "kind": "native",
+                        "executable": found,
+                        "version": "",
+                        "precision": "",
+                        "simd": "",
+                        "gpu": "",
+                        "plumed": "",
+                        "available": True,
+                        "source": f"PATH:{cmd_name}",
+                    }]
+                    break
+
+        versions: Dict[str, VersionInfo] = {}
+        for env in environments:
+            exe = (env or {}).get("executable") or ""
+            if not exe or not os.path.isfile(exe):
+                continue
+            if not env.get("available", False):
+                continue
+
+            version_text = (env.get("version") or "").strip()
+            name = f"gmx {version_text}" if version_text else Path(exe).stem
+            base_name = name
+            suffix = 2
+            while name in versions:
+                name = f"{base_name} ({suffix})"
+                suffix += 1
+
+            info = VersionInfo(
+                name=name,
+                path=str(Path(exe).parent),
+                gmx_exe=exe,
+                version=version_text,
+                precision=(env.get("precision") or "").strip(),
+                simd=(env.get("simd") or "").strip(),
+                gpu=(env.get("gpu") or "").strip(),
+                plumed=(env.get("plumed") or "").strip(),
+                valid=True,
+            )
+            try:
+                info.size_mb = round(Path(exe).stat().st_size / (1024 * 1024), 1)
+                info.last_modified = time.strftime(
+                    "%Y-%m-%d %H:%M:%S", time.localtime(Path(exe).stat().st_mtime)
+                )
+            except OSError:
+                pass
+            info.score = self._calculate_score(info, prefer_plumed=prefer_plumed)
+            versions[name] = info
+
+        if versions:
+            self._logger.info(f"PATH 回退探测到 {len(versions)} 个GROMACS: {list(versions)}")
         return versions
 
     def _get_version_info(self, gmx_exe: str) -> VersionInfo:
@@ -270,10 +375,21 @@ class GromacsService:
         version = self.get_selected_version()
         if version:
             return version.gmx_exe
+
+        # 懒加载回退：未显式 scan_versions() 或本地目录为空时，按 PATH/环境探测一次
+        fallback_versions = self._scan_path_fallback()
+        if fallback_versions:
+            for name, info in fallback_versions.items():
+                self._versions.setdefault(name, info)
+            best = self.get_best_version()
+            if best:
+                self._selected_version = best[0]
+                return best[1].gmx_exe
+
         raise GromacsError(
             "未找到可用的GROMACS版本",
             ErrorCategory.GROMACS, ErrorSeverity.CRITICAL,
-            suggestion="请检查GROMACS安装路径"
+            suggestion="请检查GROMACS安装路径，或确认 gmx 已加入 PATH"
         )
 
     def run_command(self, cmd_type: CommandType, args: List[str],

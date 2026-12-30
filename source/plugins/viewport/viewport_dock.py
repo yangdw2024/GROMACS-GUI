@@ -10,6 +10,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
+from gui.i18n import tr
 from gui.qt_compat import Qt, QtCore, QtGui, QtWidgets, Signal, qt_enum_value
 from plugins.viewport.ipc_bridge import ViewportIpcBridge
 from plugins.viewport.molnova_plugin import MolNovaSidecarPlugin, validate_molnova_executable_path
@@ -225,7 +226,7 @@ class NativeQt3DCanvas(QtWidgets.QWidget):
             painter.drawText(
                 QtCore.QRect(12, 12, w - 24, h - 24),
                 Qt.AlignCenter | Qt.TextWordWrap,
-                "尚未加载 3D 结构或轨迹\n支持工作目录中的 .gro / .xtc 轨迹实时预览、拓扑共价键、.ndx 分组高亮与 SA Z 切割面",
+                tr("vp_canvas_empty"),
             )
             return
 
@@ -456,23 +457,23 @@ class ViewportDockPanel(QtWidgets.QFrame):
 
         hdr = QtWidgets.QHBoxLayout()
         hdr.setSpacing(5)
-        title = QtWidgets.QLabel("🧊 实时 3D 视口插件")
-        title.setStyleSheet("font-weight: bold;")
-        hdr.addWidget(title)
+        self.title_lbl = QtWidgets.QLabel(tr("vp_title"))
+        self.title_lbl.setStyleSheet("font-weight: bold;")
+        hdr.addWidget(self.title_lbl)
         hdr.addStretch(1)
 
         self.backend_combo = QtWidgets.QComboBox()
-        self.backend_combo.addItem("内置交互 3D", "native")
-        self.backend_combo.addItem("MolNova GPU 预览", "molnova_preview")
+        self.backend_combo.addItem(tr("vp_backend_native"), "native")
+        self.backend_combo.addItem(tr("vp_backend_molnova"), "molnova_preview")
         self.backend_combo.currentIndexChanged.connect(self._on_backend_changed)
         hdr.addWidget(self.backend_combo)
 
-        self.molnova_win_btn = QtWidgets.QPushButton("唤起 MolNova")
+        self.molnova_win_btn = QtWidgets.QPushButton(tr("vp_open_molnova"))
         self.molnova_win_btn.setProperty("role", "secondaryTool")
         self.molnova_win_btn.clicked.connect(self.open_in_molnova_window)
         hdr.addWidget(self.molnova_win_btn)
 
-        self.pub_render_btn = QtWidgets.QPushButton("600 DPI 3D出图")
+        self.pub_render_btn = QtWidgets.QPushButton(tr("vp_pub_render"))
         self.pub_render_btn.setProperty("role", "secondaryTool")
         self.pub_render_btn.clicked.connect(self.export_publication_3d_figure)
         hdr.addWidget(self.pub_render_btn)
@@ -482,16 +483,18 @@ class ViewportDockPanel(QtWidgets.QFrame):
         bar.setSpacing(5)
         self.gro_combo = QtWidgets.QComboBox()
         self.gro_combo.setMinimumWidth(110)
+        self.gro_combo.setToolTip(tr("vp_gro_combo_tip"))
         self.gro_combo.currentIndexChanged.connect(self._on_gro_combo_changed)
         bar.addWidget(self.gro_combo, stretch=1)
 
-        self.refresh_btn = QtWidgets.QPushButton("刷新")
+        self.refresh_btn = QtWidgets.QPushButton(tr("vp_refresh"))
         self.refresh_btn.setProperty("role", "secondaryTool")
         self.refresh_btn.clicked.connect(self.refresh_from_workdir)
         bar.addWidget(self.refresh_btn)
 
         self.ndx_combo = QtWidgets.QComboBox()
-        self.ndx_combo.addItem("NDX: 全部原子", "")
+        self.ndx_combo.setToolTip(tr("vp_ndx_combo_tip"))
+        self.ndx_combo.addItem(tr("vp_ndx_all_atoms"), "")
         self.ndx_combo.currentIndexChanged.connect(self._on_ndx_combo_changed)
         bar.addWidget(self.ndx_combo, stretch=1)
         root.addLayout(bar)
@@ -508,6 +511,7 @@ class ViewportDockPanel(QtWidgets.QFrame):
         self.prev_frame_btn = QtWidgets.QPushButton("◀")
         self.prev_frame_btn.setFixedWidth(26)
         self.prev_frame_btn.setEnabled(False)
+        self.prev_frame_btn.setToolTip(tr("vp_prev_frame_tip"))
         self.prev_frame_btn.clicked.connect(lambda: self.seek_trajectory_frame(self._current_frame_idx - 1))
         traj_layout.addWidget(self.prev_frame_btn)
 
@@ -520,10 +524,11 @@ class ViewportDockPanel(QtWidgets.QFrame):
         self.next_frame_btn = QtWidgets.QPushButton("▶")
         self.next_frame_btn.setFixedWidth(26)
         self.next_frame_btn.setEnabled(False)
+        self.next_frame_btn.setToolTip(tr("vp_next_frame_tip"))
         self.next_frame_btn.clicked.connect(lambda: self.seek_trajectory_frame(self._current_frame_idx + 1))
         traj_layout.addWidget(self.next_frame_btn)
 
-        self.traj_info_lbl = QtWidgets.QLabel("单帧结构")
+        self.traj_info_lbl = QtWidgets.QLabel(tr("vp_single_frame"))
         self.traj_info_lbl.setStyleSheet("font-size: 11px;")
         traj_layout.addWidget(self.traj_info_lbl)
         root.addWidget(traj_frame)
@@ -533,7 +538,7 @@ class ViewportDockPanel(QtWidgets.QFrame):
         sa_layout.setContentsMargins(0, 2, 0, 2)
         sa_layout.setSpacing(6)
 
-        self.sa_toggle_cb = QtWidgets.QCheckBox("SA Z轴切割面")
+        self.sa_toggle_cb = QtWidgets.QCheckBox(tr("vp_sa_toggle"))
         self.sa_toggle_cb.toggled.connect(self._on_sa_toggle_changed)
         sa_layout.addWidget(self.sa_toggle_cb)
 
@@ -541,6 +546,7 @@ class ViewportDockPanel(QtWidgets.QFrame):
         self.sa_z_slider.setRange(0, 1000)
         self.sa_z_slider.setValue(850)
         self.sa_z_slider.setEnabled(False)
+        self.sa_z_slider.setToolTip(tr("vp_sa_slider_tip"))
         self.sa_z_slider.valueChanged.connect(self._on_z_slider_dragged)
         sa_layout.addWidget(self.sa_z_slider, stretch=1)
 
@@ -550,15 +556,36 @@ class ViewportDockPanel(QtWidgets.QFrame):
 
         foot = QtWidgets.QHBoxLayout()
         foot.setSpacing(6)
-        self.status_lbl = QtWidgets.QLabel("IPC 待机")
+        self.status_lbl = QtWidgets.QLabel(tr("vp_ipc_standby"))
         self.status_lbl.setStyleSheet("font-size: 11px; color: #94A3B8;")
         foot.addWidget(self.status_lbl, stretch=1)
 
-        self.cfg_molnova_btn = QtWidgets.QPushButton("指定 MolNova...")
+        self.cfg_molnova_btn = QtWidgets.QPushButton(tr("vp_set_molnova"))
         self.cfg_molnova_btn.setProperty("role", "secondaryTool")
         self.cfg_molnova_btn.clicked.connect(self._browse_molnova_exe)
         foot.addWidget(self.cfg_molnova_btn)
         root.addLayout(foot)
+
+    def retranslate_ui(self, lang: str) -> None:
+        """动态切换中英文：刷新视口插件全部可见文案（含底部 IPC 状态栏），不改变任何运行状态。"""
+        self.title_lbl.setText(tr("vp_title", lang=lang))
+        self.backend_combo.setItemText(0, tr("vp_backend_native", lang=lang))
+        self.backend_combo.setItemText(1, tr("vp_backend_molnova", lang=lang))
+        self.molnova_win_btn.setText(tr("vp_open_molnova", lang=lang))
+        self.pub_render_btn.setText(tr("vp_pub_render", lang=lang))
+        self.refresh_btn.setText(tr("vp_refresh", lang=lang))
+        self.gro_combo.setToolTip(tr("vp_gro_combo_tip", lang=lang))
+        self.ndx_combo.setToolTip(tr("vp_ndx_combo_tip", lang=lang))
+        if self.ndx_combo.count() > 0:
+            self.ndx_combo.setItemText(0, tr("vp_ndx_all_atoms", lang=lang))
+        self.prev_frame_btn.setToolTip(tr("vp_prev_frame_tip", lang=lang))
+        self.next_frame_btn.setToolTip(tr("vp_next_frame_tip", lang=lang))
+        self.sa_toggle_cb.setText(tr("vp_sa_toggle", lang=lang))
+        self.sa_z_slider.setToolTip(tr("vp_sa_slider_tip", lang=lang))
+        self.cfg_molnova_btn.setText(tr("vp_set_molnova", lang=lang))
+        self._update_trajectory_controls()
+        self._update_status_footer()
+        self.canvas.update()
 
     def ensure_ipc_started(self) -> None:
         if not self.ipc.is_running:
@@ -573,24 +600,27 @@ class ViewportDockPanel(QtWidgets.QFrame):
     def _update_status_footer(self) -> None:
         wd = self._get_work_dir() or ""
         mn_ok = self.molnova.is_available(work_dir=wd)
-        ipc_txt = f"IPC: 127.0.0.1:{self.ipc.port}" if self.ipc.is_running else "IPC: 待机"
-        mn_txt = "MolNova: 已就绪" if mn_ok else "MolNova: 未配置 (内置3D可用)"
+        if self.ipc.is_running:
+            ipc_txt = tr("vp_ipc_listening").format(port=self.ipc.port)
+        else:
+            ipc_txt = tr("vp_ipc_footer_standby")
+        mn_txt = tr("vp_molnova_ready") if mn_ok else tr("vp_molnova_missing")
         self.status_lbl.setText(f"{ipc_txt} · {mn_txt}")
 
     def _browse_molnova_exe(self) -> None:
         wd = self._get_work_dir() or os.getcwd()
         fname, _ = QtWidgets.QFileDialog.getOpenFileName(
-            self, "选择 MolNova 可执行文件 (molnova / molnova.exe)", "", "Executable (molnova molnova.exe);;All (*)"
+            self, tr("vp_dlg_select_exe"), "", "Executable (molnova molnova.exe);;All (*)"
         )
         if not fname:
             return
         ok, err = validate_molnova_executable_path(fname, work_dir=wd)
         if not ok:
-            QtWidgets.QMessageBox.warning(self, "可执行文件校验未通过", err)
+            QtWidgets.QMessageBox.warning(self, tr("vp_dlg_exe_invalid"), err)
             return
         self.molnova.set_executable(fname)
         self._update_status_footer()
-        self.log_requested.emit(f"[3D视口] 已绑定 MolNova 引擎: {fname}", "success")
+        self.log_requested.emit(tr("vp_log_bound").format(path=fname), "success")
 
     def refresh_from_workdir(self) -> None:
         self.ensure_ipc_started()
@@ -661,7 +691,7 @@ class ViewportDockPanel(QtWidgets.QFrame):
                 tpl, bonds = self._resolve_template_and_bonds(fp, 0)
                 reader = TrajectoryStreamReader(fp, template_frame=tpl)
                 if reader.frame_count == 0:
-                    raise ValueError("XTC 轨迹不包含有效帧")
+                    raise ValueError(tr("vp_err_no_xtc_frames"))
                 if tpl is None and reader.frames[0].natoms > 0:
                     tpl, bonds = self._resolve_template_and_bonds(fp, reader.frames[0].natoms)
                     reader.template_frame = tpl
@@ -684,7 +714,7 @@ class ViewportDockPanel(QtWidgets.QFrame):
                 _, bonds = self._resolve_template_and_bonds(fp, self._frame.atom_count)
                 self._bonds = bonds or infer_covalent_bonds_fast(self._frame.atoms)
         except Exception as exc:
-            self.log_requested.emit(f"[3D视口] 解析结构/轨迹失败 ({fp.name}): {exc}", "warning")
+            self.log_requested.emit(tr("vp_log_parse_failed").format(name=fp.name, err=exc), "warning")
             return False
 
         idx = self.gro_combo.findData(struct_or_traj_path)
@@ -720,9 +750,11 @@ class ViewportDockPanel(QtWidgets.QFrame):
                 "pure_python": "py-xtc",
                 "gro_text": "gro",
             }.get(self._traj_reader.active_backend, self._traj_reader.active_backend)
-            self.traj_info_lbl.setText(f"帧 {self._current_frame_idx + 1}/{n_frames} · {meta.time_ps:.2f} ps [{backend_tag}]")
+            self.traj_info_lbl.setText(
+                f"{tr('vp_frame_prefix')} {self._current_frame_idx + 1}/{n_frames} · {meta.time_ps:.2f} ps [{backend_tag}]"
+            )
         else:
-            self.traj_info_lbl.setText("单帧结构")
+            self.traj_info_lbl.setText(tr("vp_single_frame"))
 
     def seek_trajectory_frame(self, frame_index: int) -> bool:
         if self._traj_reader is None or self._traj_reader.frame_count == 0:
@@ -732,7 +764,7 @@ class ViewportDockPanel(QtWidgets.QFrame):
             self._frame = self._traj_reader.read_frame(clamped)
             self._current_frame_idx = clamped
         except Exception as exc:
-            self.log_requested.emit(f"[3D视口] 读取轨迹帧 #{clamped} 失败: {exc}", "warning")
+            self.log_requested.emit(tr("vp_log_read_frame_failed").format(idx=clamped, err=exc), "warning")
             return False
         self._update_trajectory_controls()
         self._refresh_scene_presentation()
@@ -747,7 +779,7 @@ class ViewportDockPanel(QtWidgets.QFrame):
         prev_grp = self.ndx_combo.currentData() or ""
         self.ndx_combo.blockSignals(True)
         self.ndx_combo.clear()
-        self.ndx_combo.addItem("NDX: 全部原子", "")
+        self.ndx_combo.addItem(tr("vp_ndx_all_atoms"), "")
         for name, atoms in self._ndx_groups.items():
             self.ndx_combo.addItem(f"{name} ({len(atoms)})", name)
         if prev_grp:
@@ -897,9 +929,9 @@ class ViewportDockPanel(QtWidgets.QFrame):
     def _on_async_render_done(self, ok: bool, detail: str, is_pub: bool) -> None:
         if is_pub:
             if ok:
-                self.log_requested.emit(f"[3D出版渲染] 已导出 600 DPI MolNova SSAO 图像: {detail}", "success")
+                self.log_requested.emit(tr("vp_log_pub_ok").format(path=detail), "success")
             else:
-                self.log_requested.emit(f"[3D出版渲染] 渲染失败: {detail}", "error")
+                self.log_requested.emit(tr("vp_log_pub_fail").format(err=detail), "error")
             return
         if ok and os.path.isfile(detail):
             pix = QtGui.QPixmap(detail)
@@ -910,26 +942,23 @@ class ViewportDockPanel(QtWidgets.QFrame):
     def open_in_molnova_window(self) -> None:
         state = self.build_current_scene_state(dpi=300, background="white")
         if not state.structure_path:
-            self.log_requested.emit("[3D视口] 请先选择工作目录中的 .gro / .xtc 文件", "warning")
+            self.log_requested.emit(tr("vp_warn_no_structure"), "warning")
             return
         wd = self._get_work_dir() or str(Path(state.structure_path).parent)
         if not self.molnova.is_available(work_dir=wd):
             scene_path, _ = export_molnova_scene_bundle(wd, state, frame=self._frame, gui_version=self._gui_version)
-            self.log_requested.emit(
-                f"[3D视口] 已生成标准场景包 {scene_path}（指定 MolNova 可执行文件后可一键拉起窗口）",
-                "info",
-            )
+            self.log_requested.emit(tr("vp_log_scene_bundle").format(path=scene_path), "info")
             return
         ok, msg = self.molnova.launch_companion_window(wd, state, frame=self._frame)
         self.log_requested.emit(
-            f"[3D视口] MolNova 伴生视口已同步启动: {msg}" if ok else f"[3D视口] 启动失败: {msg}",
+            tr("vp_log_companion_ok").format(msg=msg) if ok else tr("vp_log_companion_fail").format(msg=msg),
             "success" if ok else "error",
         )
 
     def export_publication_3d_figure(self) -> None:
         state = self.build_current_scene_state(dpi=600, background="transparent")
         if not state.structure_path:
-            self.log_requested.emit("[3D出版渲染] 请先加载结构或轨迹文件", "warning")
+            self.log_requested.emit(tr("vp_warn_no_structure_render"), "warning")
             return
         wd = self._get_work_dir() or str(Path(state.structure_path).parent)
         out_dir = Path(wd) / "figures_3d"
@@ -941,10 +970,7 @@ class ViewportDockPanel(QtWidgets.QFrame):
             img = self.canvas.render_to_image(1920, 1440)
             img.save(str(out_png), "PNG")
             export_molnova_scene_bundle(wd, state, frame=self._frame, gui_version=self._gui_version)
-            self.log_requested.emit(
-                f"[3D出图] 未配置外部 MolNova，已导出内置高清预览与 molnova.scene.v1 清单至: {out_png}",
-                "info",
-            )
+            self.log_requested.emit(tr("vp_log_fallback_export").format(path=out_png), "info")
             return
 
         self._render_worker = _MolNovaRenderWorker(

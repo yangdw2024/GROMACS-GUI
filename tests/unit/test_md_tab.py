@@ -48,13 +48,19 @@ def md_tab(qapp, tmp_path):
 
 
 def test_md_tab_defaults_and_steps(md_tab):
-    """测试 1: 验证全局参数、蒸发/退火控件默认值以及所有 12 个步骤卡片"""
-    assert md_tab.md_ff.currentText() == "amber03"
-    assert md_tab.md_water.currentText() == "spc"
+    """测试 1: 验证全局参数、蒸发/退火控件默认值以及所有 12 个步骤卡片
+
+    Sprint 2 起默认力场/水模型升级为现代标准 amber99sb-ildn + tip3p（amber03/spc 仍保留在下拉框中），
+    默认步数调整为 500000 (1 ns) 以避免新手误开 50000000 步。
+    """
+    assert md_tab.md_ff.currentText() == "amber99sb-ildn"
+    assert md_tab.md_water.currentText() == "tip3p"
+    assert md_tab.md_ff.findText("amber03") >= 0
+    assert md_tab.md_water.findText("spc") >= 0
     assert md_tab.md_temp.value() == 300.0
     assert md_tab.md_pressure.value() == 1.0
     assert md_tab.md_dt.value() == 0.002
-    assert md_tab.md_nsteps.value() == 50000000
+    assert md_tab.md_nsteps.value() == 500000
     assert md_tab.md_nt.value() == 6
 
     assert md_tab.evap_resname.text() == "CF"
@@ -78,7 +84,10 @@ def test_md_tab_defaults_and_steps(md_tab):
 
 def test_box_type_visibility_and_params(md_tab):
     """测试 2: 验证模拟盒子类型与尺寸切换逻辑及命令行参数组装"""
-    # 默认 cubic + 按边距 (-d)
+    # 默认 protein_md 预设使用 dodecahedron + 按边距 (-d)，切回 cubic 后应输出 cubic
+    params_default = md_tab._get_box_params()
+    assert "-c" in params_default and "-d" in params_default and "dodecahedron" in params_default
+    md_tab.md_box_type.setCurrentIndex(0)
     params = md_tab._get_box_params()
     assert "-c" in params and "-d" in params and "cubic" in params
 

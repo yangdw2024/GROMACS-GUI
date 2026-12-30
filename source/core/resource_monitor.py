@@ -11,10 +11,22 @@ import sys
 import time
 import threading
 import subprocess
+import platform
 from pathlib import Path
 from typing import Dict, List, Callable, Optional, Tuple
 from dataclasses import dataclass
 from enum import Enum
+
+_PROC_MEMINFO = "/proc/meminfo"
+_PROC_CPUINFO = "/proc/cpuinfo"
+# /proc/cpuinfo 中代表 CPU 型号的字段（顺序即优先级）
+_CPU_NAME_KEYS = ("model name", "cpu model", "hardware", "model")
+# platform.processor() 可能只返回架构名，这类值不能当作 CPU 型号
+_ARCH_LIKE_NAMES = {
+    "", "x86_64", "amd64", "i386", "i486", "i586", "i686",
+    "x86", "aarch64", "arm64", "armv7l", "armv6l", "ppc64le", "s390x",
+    "unknown", "none",
+}
 
 
 class AlertLevel(Enum):
@@ -40,6 +52,123 @@ class ResourceStatus:
     gpu_memory_percent: float = 0.0
     gpu_utilization: float = 0.0
     timestamp: float = 0.0
+
+
+# =============================================================================
+# 跨平台内存 / CPU 型号探测（纯函数，便于单元测试）
+# =============================================================================
+def _parse_proc_meminfo(text: str) -> Tuple[float, float]:
+    """解析 /proc/meminfo 文本，返回 (总内存GB, 可用内存GB)。
+
+    可用内存优先取 MemAvailable（含可回收缓存），缺失时回退 MemFree。
+    """
+    total_kb = 0
+    avail_kb: Optional[int] = None
+    free_kb: Optional[int] = None
+    for line in (text or "").splitlines():
+        key, sep, value = line.partition(":")
+        if not sep:
+            continue
+        fields = value.split()
+        if not fields:
+            continue
+        try:
+            kb = int(fields[0])
+        except ValueError:
+            continue
+        key = key.strip().lower()
+        if key == "memtotal":
+            total_kb = kb
+        elif key == "memavailable" and avail_kb is None:
+            avail_kb = kb
+        elif key == "memfree" and free_kb is None:
+            free_kb = kb
+    if avail_kb is None:
+        avail_kb = free_kb if free_kb is not None else 0
+    return total_kb / (1024 ** 2), avail_kb / (1024 ** 2)
+
+
+def _parse_cpu_name_from_proc(text: str) -> str:
+    """从 /proc/cpuinfo 文本解析 CPU 型号（兼容 x86 / ARM / RISC-V）。"""
+    for line in (text or "").splitlines():
+        key, sep, value = line.partition(":")
+        if not sep:
+            continue
+        if key.strip().lower() in _CPU_NAME_KEYS:
+            name = " ".join(value.split())
+            if name:
+                return name
+    return ""
+
+
+def _read_text_file(path: str) -> str:
+    try:
+        with open(path, "r", encoding="utf-8", errors="ignore") as fh:
+            return fh.read()
+    except Exception:
+        return ""
+
+
+def _run_probe_cmd(cmd: List[str], timeout: float = 10.0) -> str:
+    """执行探测命令并返回合并输出；失败时返回空串（不抛异常）。"""
+    try:
+        result = subprocess.run(
+            cmd, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=timeout,
+        )
+    except Exception:
+        return ""
+    if result.returncode != 0:
+        return ""
+    return ((result.stdout or "") + "\n" + (result.stderr or "")).strip()
+
+
+def _read_proc_cpu_name(path: str = _PROC_CPUINFO) -> str:
+    """Linux / WSL：从 /proc/cpuinfo 读取 CPU 型号。"""
+    return _parse_cpu_name_from_proc(_read_text_file(path))
+
+
+def _read_sysctl_cpu_name() -> str:
+    """macOS：通过 sysctl 读取 CPU 型号。"""
+    return _run_probe_cmd(["sysctl", "-n", "machdep.cpu.brand_string"])
+
+
+def _read_windows_cpu_name() -> str:
+    """Windows：优先 wmic（快），缺失时回退 CIM（Win11 24H2 起移除 wmic）。"""
+    out = _run_probe_cmd(["wmic", "cpu", "get", "Name", "/format:list"], timeout=15.0)
+    for line in out.splitlines():
+        key, sep, value = line.partition("=")
+        if sep and key.strip().lower() == "name":
+            name = value.strip()
+            if name:
+                return name
+
+    name = _run_probe_cmd(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+         "(Get-CimInstance Win32_Processor | Select-Object -First 1).Name"],
+        timeout=15.0,
+    )
+    return name.splitlines()[0].strip() if name else ""
+
+
+def detect_cpu_name() -> str:
+    """跨平台读取 CPU 型号名；无法确定时返回空字符串（由调用方兜底）。"""
+    if os.path.isfile(_PROC_CPUINFO):
+        name = _read_proc_cpu_name()
+        if name:
+            return name
+    if sys.platform == "darwin":
+        name = _read_sysctl_cpu_name()
+        if name:
+            return name
+    if sys.platform == "win32":
+        name = _read_windows_cpu_name()
+        if name:
+            return name
+    name = (platform.processor() or "").strip()
+    if name.lower() in _ARCH_LIKE_NAMES:
+        return ""
+    return name
 
 
 class ResourceMonitor:
@@ -124,70 +253,21 @@ class ResourceMonitor:
                             except ValueError:
                                 pass
                             break
-                import ctypes
-                class FILETIME(ctypes.Structure):
-                    _fields_ = [("dwLowDateTime", ctypes.c_uint32),
-                               ("dwHighDateTime", ctypes.c_uint32)]
-                kernel = ctypes.windll.kernel32
-                idle_time = FILETIME()
-                kernel_time = FILETIME()
-                user_time = FILETIME()
-                if kernel.GetSystemTimes(ctypes.byref(idle_time),
-                                        ctypes.byref(kernel_time),
-                                        ctypes.byref(user_time)):
-                    status.cpu_percent = 0.0
         except Exception:
             pass
 
-        # Memory (Windows)
+        # CPU 占用率（跨平台，psutil 非阻塞采样；首次调用返回 0.0 属预期）
         try:
-            if sys.platform == "win32":
-                import ctypes
-                class MEMORYSTATUSEX(ctypes.Structure):
-                    _fields_ = [
-                        ("dwLength", ctypes.c_uint32),
-                        ("dwMemoryLoad", ctypes.c_uint32),
-                        ("ullTotalPhys", ctypes.c_uint64),
-                        ("ullAvailPhys", ctypes.c_uint64),
-                        ("ullTotalPageFile", ctypes.c_uint64),
-                        ("ullAvailPageFile", ctypes.c_uint64),
-                        ("ullTotalVirtual", ctypes.c_uint64),
-                        ("ullAvailVirtual", ctypes.c_uint64),
-                        ("ullAvailExtendedVirtual", ctypes.c_uint64),
-                    ]
-                mem = MEMORYSTATUSEX()
-                mem.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
-                ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(mem))
-                status.memory_total_gb = mem.ullTotalPhys / (1024 ** 3)
-                status.memory_used_gb = (mem.ullTotalPhys - mem.ullAvailPhys) / (1024 ** 3)
-                status.memory_percent = mem.dwMemoryLoad
+            import psutil
+            status.cpu_percent = float(psutil.cpu_percent(interval=None))
         except Exception:
-            try:
-                result = subprocess.run(
-                    ["wmic", "computersystem", "get", "totalphysicalmemory"],
-                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10
-                )
-                lines = result.stdout.strip().split("\n")
-                for line in lines[1:]:
-                    line = line.strip()
-                    if line.isdigit():
-                        status.memory_total_gb = int(line) / (1024 ** 3)
-                        break
-                result2 = subprocess.run(
-                    ["wmic", "os", "get", "freephysicalmemory"],
-                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10
-                )
-                lines2 = result2.stdout.strip().split("\n")
-                for line in lines2[1:]:
-                    line = line.strip()
-                    if line.isdigit():
-                        available_mb = int(line)
-                        status.memory_used_gb = status.memory_total_gb - (available_mb / 1024)
-                        if status.memory_total_gb > 0:
-                            status.memory_percent = ((status.memory_total_gb - available_mb / 1024) / status.memory_total_gb) * 100
-                        break
-            except Exception:
-                pass
+            pass
+
+        # Memory（跨平台：psutil 优先，Windows ctypes 与 /proc/meminfo 兜底）
+        try:
+            self._collect_memory(status)
+        except Exception:
+            pass
 
         # Disk
         try:
@@ -218,6 +298,86 @@ class ResourceMonitor:
 
         with self._lock:
             self._status = status
+
+    def _collect_memory(self, status: ResourceStatus) -> None:
+        """采集物理内存总量/已用量/占用率。
+
+        优先级：psutil（Windows/Linux/macOS 通用）→ Windows GlobalMemoryStatusEx
+        → /proc/meminfo。任一环节失败都继续向下回退，避免非 Windows 平台
+        长期显示 0.0 GB。
+        """
+        try:
+            import psutil
+            vm = psutil.virtual_memory()
+            total = float(vm.total)
+            if total > 0:
+                available = float(getattr(vm, "available", 0.0) or 0.0)
+                status.memory_total_gb = total / (1024 ** 3)
+                status.memory_used_gb = max(total - available, 0.0) / (1024 ** 3)
+                status.memory_percent = status.memory_used_gb / status.memory_total_gb * 100.0
+                return
+        except Exception:
+            pass
+
+        if sys.platform == "win32":
+            self._collect_memory_win32(status)
+            return
+
+        total_gb, avail_gb = _parse_proc_meminfo(_read_text_file(_PROC_MEMINFO))
+        if total_gb > 0:
+            status.memory_total_gb = total_gb
+            status.memory_used_gb = max(total_gb - avail_gb, 0.0)
+            status.memory_percent = status.memory_used_gb / total_gb * 100.0
+
+    def _collect_memory_win32(self, status: ResourceStatus) -> None:
+        """Windows 无 psutil 时的内存回退：GlobalMemoryStatusEx → wmic。"""
+        try:
+            import ctypes
+
+            class MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_uint32),
+                    ("dwMemoryLoad", ctypes.c_uint32),
+                    ("ullTotalPhys", ctypes.c_uint64),
+                    ("ullAvailPhys", ctypes.c_uint64),
+                    ("ullTotalPageFile", ctypes.c_uint64),
+                    ("ullAvailPageFile", ctypes.c_uint64),
+                    ("ullTotalVirtual", ctypes.c_uint64),
+                    ("ullAvailVirtual", ctypes.c_uint64),
+                    ("ullAvailExtendedVirtual", ctypes.c_uint64),
+                ]
+
+            mem = MEMORYSTATUSEX()
+            mem.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(mem)) and mem.ullTotalPhys:
+                status.memory_total_gb = mem.ullTotalPhys / (1024 ** 3)
+                status.memory_used_gb = (mem.ullTotalPhys - mem.ullAvailPhys) / (1024 ** 3)
+                status.memory_percent = mem.dwMemoryLoad
+                return
+        except Exception:
+            pass
+
+        try:
+            out = _run_probe_cmd(
+                ["wmic", "computersystem", "get", "totalphysicalmemory", "/format:list"],
+                timeout=10.0,
+            )
+            for line in out.splitlines():
+                key, sep, value = line.partition("=")
+                if sep and key.strip().lower() == "totalphysicalmemory" and value.strip().isdigit():
+                    status.memory_total_gb = int(value.strip()) / (1024 ** 3)
+                    break
+            out = _run_probe_cmd(["wmic", "os", "get", "freephysicalmemory", "/format:list"], timeout=10.0)
+            for line in out.splitlines():
+                key, sep, value = line.partition("=")
+                if sep and key.strip().lower() == "freephysicalmemory" and value.strip().isdigit():
+                    available_gb = int(value.strip()) / (1024 ** 2)
+                    status.memory_used_gb = max(status.memory_total_gb - available_gb, 0.0)
+                    if status.memory_total_gb > 0:
+                        status.memory_percent = status.memory_used_gb / status.memory_total_gb * 100.0
+                    break
+        except Exception:
+            pass
 
     def _detect_gpu(self) -> bool:
         try:
@@ -341,7 +501,12 @@ class ResourceMonitor:
         return recommendations
 
     def get_cpu_info(self) -> Dict:
-        """检测CPU详细信息（型号、核心数、线程数、指令集支持）"""
+        """检测CPU详细信息（型号、核心数、线程数、指令集支持）
+
+        型号与核心数均跨平台采集：psutil 提供物理核心/逻辑线程，
+        detect_cpu_name() 依次尝试 /proc/cpuinfo、sysctl、Windows CIM 与 platform.processor()，
+        避免 Linux/macOS 上一直显示 "未知CPU"。
+        """
         cpu_info = {
             "name": "未知CPU",
             "cores": os.cpu_count() or 4,
@@ -353,29 +518,46 @@ class ResourceMonitor:
             "sse4_2": False
         }
 
+        # 物理核心 / 逻辑线程（跨平台）
         try:
-            result = subprocess.run(
+            import psutil
+            physical = psutil.cpu_count(logical=False)
+            logical = psutil.cpu_count(logical=True)
+            if physical:
+                cpu_info["cores"] = int(physical)
+            if logical:
+                cpu_info["threads"] = int(logical)
+        except Exception:
+            pass
+
+        # CPU 型号（跨平台）
+        name = detect_cpu_name()
+        if name:
+            cpu_info["name"] = name
+
+        try:
+            out = _run_probe_cmd(
                 ["wmic", "cpu", "get", "Name,NumberOfCores,NumberOfLogicalProcessors", "/format:list"],
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10
+                timeout=10.0,
             )
-            for line in result.stdout.split("\n"):
-                line = line.strip()
-                if "=" in line:
-                    key, value = line.split("=", 1)
-                    key = key.strip()
-                    value = value.strip()
-                    if key == "Name":
-                        cpu_info["name"] = value
-                    elif key == "NumberOfCores":
-                        try:
-                            cpu_info["cores"] = int(value)
-                        except ValueError:
-                            pass
-                    elif key == "NumberOfLogicalProcessors":
-                        try:
-                            cpu_info["threads"] = int(value)
-                        except ValueError:
-                            pass
+            for line in out.splitlines():
+                key, sep, value = line.partition("=")
+                if not sep:
+                    continue
+                key = key.strip()
+                value = value.strip()
+                if key == "Name" and value:
+                    cpu_info["name"] = value
+                elif key == "NumberOfCores":
+                    try:
+                        cpu_info["cores"] = int(value)
+                    except ValueError:
+                        pass
+                elif key == "NumberOfLogicalProcessors":
+                    try:
+                        cpu_info["threads"] = int(value)
+                    except ValueError:
+                        pass
         except Exception:
             pass
 

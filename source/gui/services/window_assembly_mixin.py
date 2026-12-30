@@ -426,6 +426,28 @@ class WindowAssemblyMixin:
         self.lang_btn.setText(tr("lang_switch_btn", lang=lang))
         self.lang_btn.setToolTip(tr("lang_tooltip", lang=lang))
 
+        # 顶栏提示 / 更多菜单项 / 系统抽屉标签（Sprint 2: 消灭英文模式下的半中半英）
+        for btn, key in (
+            (self.run_all_btn, "tip_run_all"), (self.stop_btn, "tip_stop"),
+            (self.mdp_editor_btn, "tip_mdp_editor"), (self.monitor_btn, "tip_monitor"),
+            (self.save_config_btn, "tip_save"), (self.load_config_btn, "tip_load"),
+            (self.theme_btn, "tip_theme"), (self.more_tools_btn, "tip_more"),
+            (self.layout_mode_btn, "tip_layout_mode"),
+        ):
+            btn.setToolTip(tr(key, lang=lang))
+        for key, action in getattr(self, "more_menu_actions", {}).items():
+            action.setText(tr(key, lang=lang))
+        self.engine_backend_combo.setToolTip(tr("tip_engine_combo", lang=lang))
+        self.gmx_browse_btn.setToolTip(tr("tip_gmx_browse", lang=lang))
+        self.ver_badge_btn.setToolTip(tr("tip_ver_badge", lang=lang))
+        self.gpu_badge_btn.setToolTip(tr("tip_gpu_badge", lang=lang))
+        self.lbl_engine_row.setText(tr("lbl_engine", lang=lang))
+        self.lbl_kernel_row.setText(tr("kernel_version", lang=lang))
+        self.lbl_nt_row.setText(tr("threads_label", lang=lang))
+        self.cfg_nt.setSuffix(" " + tr("unit_cores", lang=lang))
+        self.cfg_mem_label.setText(tr("lbl_total_mem", lang=lang).format(gb=self.sys_memory_gb))
+        self.lbl_gpu_id.setText(tr("lbl_gpu_id", lang=lang))
+
         self.lbl_workdir_title.setText(tr("workdir_label", lang=lang))
         self.path_edit.setPlaceholderText(tr("workdir_placeholder", lang=lang))
         self.browse_btn.setText(tr("browse", lang=lang))
@@ -445,24 +467,35 @@ class WindowAssemblyMixin:
             key = btn.property("i18n_key")
             if key:
                 btn.setText(tr(key, lang=lang))
+            tip_key = btn.property("i18n_tip_key")
+            if tip_key:
+                btn.setToolTip(tr(tip_key, lang=lang))
             if hasattr(self, "tab_widget") and 0 <= tab_idx < self.tab_widget.count():
                 self.tab_widget.setTabText(tab_idx, tr(key, lang=lang).replace(" · ", ": "))
 
         if hasattr(self, "sys_sec_lbl"):
             self.sys_sec_lbl.setText(tr("nav_group_sys", lang=lang))
         self.cleanup_btn.setText(tr("sys_cleanup", lang=lang))
+        self.cleanup_btn.setToolTip(tr("nav_tip_cleanup", lang=lang))
         self.log_btn.setText(tr("log_dir", lang=lang))
+        self.log_btn.setToolTip(tr("nav_tip_log", lang=lang))
         self.version_btn.setText(tr("about_ver", lang=lang))
+        self.version_btn.setToolTip(tr("nav_tip_version", lang=lang))
+        if hasattr(self, "viewport_nav_btn"):
+            self.viewport_nav_btn.setText(tr("nav_viewport_btn", lang=lang))
+            self.viewport_nav_btn.setToolTip(tr("nav_tip_viewport", lang=lang))
 
         if hasattr(self, "console_title_lbl"):
             self.console_title_lbl.setText(tr("terminal_title", lang=lang))
         self.diagnosis_btn.setText(tr("diag_btn", lang=lang))
+        self.diagnosis_btn.setToolTip(tr("tip_diagnosis", lang=lang))
         self.clear_log_btn.setText(tr("clear_btn", lang=lang))
         self.export_log_btn.setText(tr("export_btn", lang=lang))
         if hasattr(self, "toggle_console_btn"):
             self.toggle_console_btn.setText(
                 tr("collapse_btn", lang=lang) if getattr(self, "console_expanded", True) else tr("expand_btn", lang=lang)
             )
+            self.toggle_console_btn.setToolTip(tr("tip_toggle_console", lang=lang))
         if getattr(self, "ui_layout_mode", "modern") == "modern":
             self.statusBar().showMessage(tr("status_ready_modern", lang=lang))
         else:
@@ -472,6 +505,10 @@ class WindowAssemblyMixin:
             tab_obj = getattr(self, tab_attr, None)
             if tab_obj and hasattr(tab_obj, "retranslate_ui"):
                 tab_obj.retranslate_ui(lang)
+
+        # 级联刷新外挂式 3D 视口插件（标题 / 下拉项 / 按钮 / 帧标签 / IPC 状态栏）
+        if getattr(self, "viewport_dock", None) is not None and hasattr(self.viewport_dock, "retranslate_ui"):
+            self.viewport_dock.retranslate_ui(lang)
 
         self._adapt_responsive_topbar(self.width())
 

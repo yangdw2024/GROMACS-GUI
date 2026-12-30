@@ -3,12 +3,14 @@
 Part 1: 基础与全流程 MD 模拟独立页面组件
 从 main_window.py 拆分抽离。
 负责：
-1. 全局模拟参数 (力场、水模型、盒子类型与尺度、温度/压力/步长/总步数、引擎/线程)
-2. 已有拓扑复用与步骤跳过状态机控制
-3. Step 1-4 结构准备、EM 能量最小化、NVT/NPT 平衡、生产 MD 模拟卡片与多步全自动流
-4. 第五阶段: 溶剂/添加剂蒸发 (SA 逐轮结构继承与检查点续跑)
-5. 第六阶段: 退火模拟 (曲线表格编辑、退火 MDP 生成与执行)
-6. 全部计算命令通过统一信号 run_requested 上抛至主窗口任务调度器
+1. 任务模式预设栏 (Workflow Mode Preset)：OPV 薄膜 / 溶液小分子 / 蛋白大分子一键预设
+2. 4 阶段流水线状态条 (Pipeline Stepper)：点击阶段快速定位到对应卡片
+3. 全局模拟参数 (力场、水模型、盒子类型与尺度、温度/压力/步长/总步数、引擎/线程)
+4. 已有拓扑复用与步骤跳过状态机控制
+5. Step 1-4 结构准备、EM 能量最小化、NVT/NPT 平衡、生产 MD 模拟卡片与多步全自动流
+6. 第五阶段: 溶剂/添加剂蒸发 (SA 逐轮结构继承与检查点续跑)
+7. 第六阶段: 退火模拟 (曲线表格编辑、退火 MDP 生成与执行)
+8. 全部计算命令通过统一信号 run_requested 上抛至主窗口任务调度器
 """
 
 import os
@@ -18,17 +20,87 @@ from gui.qt_compat import pyqtSignal
 from gui.qt_compat import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
     QPushButton, QComboBox, QSpinBox, QDoubleSpinBox, QGroupBox, QScrollArea,
-    QCheckBox, QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog
+    QCheckBox, QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog, QFrame
 )
 
 from simulation.md_runner import (
     MAXWARN_HARD_CAP
 )
-from gui.i18n import tr
+from gui.i18n import tr, fill_box_type_combo
+from gui.tabs.md_panels.step_cards_mixin import style_chip
 
 from gui.tabs.md_panels.md_execution_mixin import MdExecutionMixin
 from gui.tabs.md_panels.sa_anneal_mixin import MdSaAnnealMixin
 from gui.tabs.md_panels.step_cards_mixin import MdStepCardsMixin
+
+
+# =============================================================================
+# 任务模式预设 (Workflow Mode Presets)
+# =============================================================================
+WORKFLOW_MODE_PRESETS = {
+    # (a) OPV 有机薄膜 / SA 退火：复用已有拓扑，适合有机薄膜的热力学参数，并引导至 SA 蒸发阶段
+    "opv_film": {
+        "label_key": "wf_mode_opv_film",
+        "hint_key": "wf_hint_opv_film",
+        "ff": None,
+        "water": None,
+        "use_existing_top": True,
+        "nsteps": 500000,
+        "temp": 300.0,
+        "pressure": 1.0,
+        "dt": 0.002,
+        "ion_conc": 0.0,
+        "box_type_key": None,
+        "stage": "prod_sa",
+    },
+    # (b) 常规溶液 / 小分子 MD：OPLS-AA + TIP3P 标准溶液预设
+    "solution_md": {
+        "label_key": "wf_mode_solution_md",
+        "hint_key": "wf_hint_solution_md",
+        "ff": "oplsaa",
+        "water": "tip3p",
+        "use_existing_top": False,
+        "nsteps": 500000,
+        "temp": 300.0,
+        "pressure": 1.0,
+        "dt": 0.002,
+        "ion_conc": 0.15,
+        "box_type_key": "md_box_cubic",
+        "stage": "prep",
+    },
+    # (c) 蛋白 / 生物大分子 MD：现代标准 amber99sb-ildn + tip3p，500,000 步 (1 ns)
+    "protein_md": {
+        "label_key": "wf_mode_protein_md",
+        "hint_key": "wf_hint_protein_md",
+        "ff": "amber99sb-ildn",
+        "water": "tip3p",
+        "use_existing_top": False,
+        "nsteps": 500000,
+        "temp": 300.0,
+        "pressure": 1.0,
+        "dt": 0.002,
+        "ion_conc": 0.15,
+        "box_type_key": "md_box_dodecahedron",
+        "stage": "prep",
+    },
+}
+
+WORKFLOW_MODE_ORDER = ("opv_film", "solution_md", "protein_md")
+
+# =============================================================================
+# 4 阶段流水线 (Pipeline Stepper)
+# =============================================================================
+PIPELINE_STAGES = (
+    ("prep", "pipe_stage_prep", "pipe_stage_prep_tip"),
+    ("em", "pipe_stage_em", "pipe_stage_em_tip"),
+    ("equil", "pipe_stage_equil", "pipe_stage_equil_tip"),
+    ("prod_sa", "pipe_stage_prod", "pipe_stage_prod_tip"),
+)
+
+# 现代默认力场 / 水模型（amber03 + spc 保留在下拉框中兼容历史配置）
+DEFAULT_FORCE_FIELD = "amber99sb-ildn"
+DEFAULT_WATER_MODEL = "tip3p"
+DEFAULT_NSTEPS = 500000  # 1 ns @ 2 fs，避免新手误开 50,000,000 步 (100 ns)
 
 
 class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
@@ -67,44 +139,182 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
         self._get_dynamol_path = get_dynamol_path or (lambda: "")
         self._maxwarn_override_reason: Optional[str] = None
         self.md_step_btns = {}
+        self.current_workflow_mode: str = "protein_md"
+        self.current_pipeline_stage: str = "prep"
+        self.workflow_mode_btns: dict = {}
+        self.pipeline_stage_btns: dict = {}
+        self._file_input_widgets: list = []
 
         self._init_ui()
 
-    def _browse_file(self, line_edit: QLineEdit, title: str = "选择文件", file_filter: str = "所有文件 (*.*)"):
+    def _browse_file(self, line_edit: QLineEdit, title: str = None, file_filter: str = None):
         wd = self._get_work_dir() or os.getcwd()
-        fname, _ = QFileDialog.getOpenFileName(self, title, wd, file_filter)
+        fname, _ = QFileDialog.getOpenFileName(
+            self, title or tr("fd_select_file"), wd, file_filter or tr("fd_all_files")
+        )
         if fname:
             if fname.startswith(wd + os.sep) or fname.startswith(wd + "/"):
                 line_edit.setText(os.path.basename(fname))
             else:
                 line_edit.setText(fname)
 
-    def _create_file_input(self, placeholder: str, default: str = "", filter_str: str = "所有文件 (*.*)", dialog_title: str = "选择文件"):
+    def _create_file_input(
+        self,
+        placeholder: str,
+        default: str = "",
+        filter_key: str = "fd_all_files",
+        dialog_title_key: str = "fd_select_file",
+    ):
         layout = QHBoxLayout()
         layout.setSpacing(4)
         line_edit = QLineEdit()
-        line_edit.setPlaceholderText(placeholder)
+        line_edit.setPlaceholderText(tr(placeholder))
         if default:
             line_edit.setText(default)
-        btn = QPushButton("浏览")
+        btn = QPushButton(tr("browse_short"))
         btn.setFixedWidth(55)
-        btn.setToolTip("浏览文件")
+        btn.setToolTip(tr("fd_browse_tip"))
         btn.setProperty("role", "browseBtn")
-        btn.clicked.connect(lambda: self._browse_file(line_edit, dialog_title, filter_str))
+        btn.clicked.connect(lambda: self._browse_file(line_edit, tr(dialog_title_key), tr(filter_key)))
         layout.addWidget(line_edit, stretch=1)
         layout.addWidget(btn)
+        # 登记供 retranslate_ui 刷新浏览按钮与占位文案
+        self._file_input_widgets.append((line_edit, btn, placeholder))
         return line_edit, layout
+
+    # -------------------------------------------------------------------------
+    # 任务模式预设栏 & 4 阶段流水线状态条
+    # -------------------------------------------------------------------------
+    def _create_workflow_mode_bar(self) -> QGroupBox:
+        bar = QGroupBox()
+        bar.setObjectName("workflowModeBar")
+        bar.setProperty("role", "toolCard")
+        bar.setToolTip(tr("pipe_tip"))
+        layout = QHBoxLayout(bar)
+        layout.setContentsMargins(10, 4, 10, 4)
+        layout.setSpacing(6)
+
+        self.wf_mode_lbl = QLabel(tr("wf_mode_label"))
+        self.wf_mode_lbl.setProperty("role", "desc")
+        layout.addWidget(self.wf_mode_lbl)
+
+        self.workflow_mode_btns = {}
+        for mode_key in WORKFLOW_MODE_ORDER:
+            preset = WORKFLOW_MODE_PRESETS[mode_key]
+            btn = QPushButton(tr(preset["label_key"]))
+            btn.setObjectName(f"workflowMode_{mode_key}")
+            btn.setProperty("role", "envBadge")
+            btn.setToolTip(tr(f"wf_tip_{mode_key}"))
+            btn.clicked.connect(lambda checked=False, k=mode_key: self.apply_workflow_mode(k))
+            layout.addWidget(btn)
+            self.workflow_mode_btns[mode_key] = btn
+
+        self.workflow_hint_lbl = QLabel(tr(WORKFLOW_MODE_PRESETS[self.current_workflow_mode]["hint_key"]))
+        self.workflow_hint_lbl.setProperty("role", "desc")
+        self.workflow_hint_lbl.setWordWrap(True)
+        layout.addWidget(self.workflow_hint_lbl, stretch=1)
+        return bar
+
+    def _create_pipeline_stepper(self) -> QFrame:
+        frame = QFrame()
+        frame.setObjectName("pipelineStepper")
+        frame.setToolTip(tr("pipe_tip"))
+        layout = QHBoxLayout(frame)
+        layout.setContentsMargins(10, 0, 10, 0)
+        layout.setSpacing(4)
+
+        self.pipe_label_lbl = QLabel(tr("pipe_label"))
+        self.pipe_label_lbl.setProperty("role", "desc")
+        layout.addWidget(self.pipe_label_lbl)
+
+        self.pipeline_stage_btns = {}
+        for idx, (stage_key, label_key, tip_key) in enumerate(PIPELINE_STAGES):
+            if idx > 0:
+                arrow = QLabel("→")
+                arrow.setProperty("role", "desc")
+                layout.addWidget(arrow)
+            btn = QPushButton(tr(label_key))
+            btn.setObjectName(f"pipelineStage_{stage_key}")
+            btn.setProperty("role", "envBadge")
+            btn.setToolTip(tr(tip_key))
+            btn.clicked.connect(lambda checked=False, k=stage_key: self.set_pipeline_stage(k, scroll=True))
+            layout.addWidget(btn)
+            self.pipeline_stage_btns[stage_key] = btn
+        layout.addStretch(1)
+        return frame
+
+    def apply_workflow_mode(self, mode_key: str) -> str:
+        """一键应用任务模式预设：力场 / 水模型 / 拓扑复用 / 步数 / 热力学参数 / 盒子类型，并高亮引导阶段。"""
+        preset = WORKFLOW_MODE_PRESETS.get(mode_key)
+        if preset is None:
+            raise KeyError(f"Unknown workflow mode: {mode_key}")
+        self.current_workflow_mode = mode_key
+
+        if preset["ff"]:
+            idx = self.md_ff.findText(preset["ff"])
+            if idx >= 0:
+                self.md_ff.setCurrentIndex(idx)
+        if preset["water"]:
+            idx = self.md_water.findText(preset["water"])
+            if idx >= 0:
+                self.md_water.setCurrentIndex(idx)
+        if preset["box_type_key"]:
+            idx = self.md_box_type.findText(tr(preset["box_type_key"]))
+            if idx >= 0:
+                self.md_box_type.setCurrentIndex(idx)
+
+        self.md_nsteps.setValue(int(preset["nsteps"]))
+        self.md_temp.setValue(float(preset["temp"]))
+        self.md_pressure.setValue(float(preset["pressure"]))
+        self.md_dt.setValue(float(preset["dt"]))
+        self.md_ion_conc.setValue(float(preset["ion_conc"]))
+
+        self.use_existing_top.blockSignals(True)
+        self.use_existing_top.setChecked(bool(preset["use_existing_top"]))
+        self.use_existing_top.blockSignals(False)
+        self._on_use_existing_toggled(self.use_existing_top.isChecked())
+
+        for key, btn in self.workflow_mode_btns.items():
+            style_chip(btn, key == mode_key)
+        self.workflow_hint_lbl.setText(tr(preset["hint_key"]))
+        self.opv_guide_banner.setVisible(mode_key == "opv_film")
+        self.set_pipeline_stage(preset["stage"])
+        self.log_requested.emit(tr("wf_applied_log").format(name=tr(preset["label_key"])), "info")
+        return mode_key
+
+    def set_pipeline_stage(self, stage_key: str, scroll: bool = False) -> None:
+        """更新流水线状态条的当前阶段高亮；scroll=True 时同步滚动到对应阶段卡片。"""
+        if stage_key not in self.pipeline_stage_btns:
+            raise KeyError(f"Unknown pipeline stage: {stage_key}")
+        self.current_pipeline_stage = stage_key
+        for key, btn in self.pipeline_stage_btns.items():
+            style_chip(btn, key == stage_key)
+        if scroll:
+            self.scroll_to_stage(stage_key)
+
+    def scroll_to_stage(self, stage_key: str) -> None:
+        """将滚动区域定位到指定阶段的卡片组（OPV 模式下第 4 阶段指向 SA 蒸发/退火）。"""
+        if stage_key == "prod_sa":
+            target = self.evap_phase if self.current_workflow_mode == "opv_film" else self.prod_phase
+        else:
+            target = {
+                "prep": self.prep_phase,
+                "em": self.em_phase,
+                "equil": self.equil_phase,
+            }[stage_key]
+        self._scroll_area.ensureWidgetVisible(target, 0, 8)
 
     def _init_ui(self):
         layout = QVBoxLayout(self)
-        layout.setSpacing(10)
+        layout.setSpacing(6)
+        layout.setContentsMargins(0, 0, 0, 0)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        layout.addWidget(scroll)
+        self._scroll_area = QScrollArea()
+        self._scroll_area.setWidgetResizable(True)
+        layout.addWidget(self._scroll_area)
 
         content = QWidget()
-        scroll.setWidget(content)
+        self._scroll_area.setWidget(content)
         vbox = QVBoxLayout(content)
         vbox.setSpacing(12)
         vbox.setContentsMargins(8, 10, 8, 10)
@@ -120,19 +330,22 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
             "amber99sb-ildn", "amberGS", "amber14sb", "amber19sb",
             "charmm27", "gromos43a1", "gromos43a2", "gromos45a3",
             "gromos53a5", "gromos53a6", "gromos54a7", "oplsaa",
-            "gaff (AmberTools-需预处理)", "gaff2 (AmberTools-需预处理)"
+            "gaff", "gaff2"
         ])
+        self.md_ff.setCurrentText(DEFAULT_FORCE_FIELD)
+        self.md_ff.setToolTip(tr("md_ff_tip"))
 
         self.md_water = QComboBox()
         self.md_water.addItems(["spc", "spce", "tip3p", "tip4p", "tip4pew", "tip5p", "opc", "opc3"])
+        self.md_water.setCurrentText(DEFAULT_WATER_MODEL)
 
         self.md_box_type = QComboBox()
-        self.md_box_type.addItems(["cubic (立方体)", "triclinic (三斜)", "dodecahedron (十二面体)", "octahedron (八面体)", "rectangular (长方体)"])
+        fill_box_type_combo(self.md_box_type)
         self.md_box_type.currentTextChanged.connect(self._on_box_type_changed)
 
         self.md_box_size_mode = QComboBox()
-        self.md_box_size_mode.addItem("按边距 (-d)", "margin")
-        self.md_box_size_mode.addItem("按盒子边长 (-box)", "box")
+        self.md_box_size_mode.addItem(tr("md_box_opt_margin"), "margin")
+        self.md_box_size_mode.addItem(tr("md_box_opt_dims"), "box")
         self.md_box_size_mode.currentTextChanged.connect(self._on_box_size_mode_changed)
 
         self.md_box_size = QDoubleSpinBox()
@@ -190,9 +403,9 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
         self.md_angle_gamma.setSuffix(" °")
         self.md_angle_gamma.setVisible(False)
 
-        self.md_princ = QCheckBox("主惯性轴对齐 (-princ)")
+        self.md_princ = QCheckBox(tr("md_princ"))
         self.md_princ.setChecked(False)
-        self.md_princ.setToolTip("将蛋白质对齐到主惯性轴，使盒子更紧凑")
+        self.md_princ.setToolTip(tr("md_tip_princ_protein"))
 
         self.md_ion_conc = QDoubleSpinBox()
         self.md_ion_conc.setRange(0.0, 5.0)
@@ -220,7 +433,7 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
 
         self.md_nsteps = QSpinBox()
         self.md_nsteps.setRange(100, 500000000)
-        self.md_nsteps.setValue(50000000)
+        self.md_nsteps.setValue(DEFAULT_NSTEPS)
         self.md_nsteps.setSingleStep(100000)
 
         gpu_info = self._get_sys_gpu_info()
@@ -235,95 +448,95 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
         safe_cores = min(6, cpu_cores)
         self.md_nt.setRange(1, cpu_cores)
         self.md_nt.setValue(safe_cores)
-        self.md_nt.setToolTip(f"建议GPU加速时使用4-12核，本机检测到{cpu_cores}个逻辑核心")
+        self.md_nt.setToolTip(tr("md_tip_nt").format(n=cpu_cores))
 
         self.md_pdb, md_pdb_layout = self._create_file_input(
             "protein.pdb", "protein.pdb",
-            "PDB文件 (*.pdb *.gro);;所有文件 (*.*)",
-            "选择输入PDB/GRO文件"
+            "fd_pdb_filter",
+            "fd_select_input_pdb"
         )
 
-        ggrid.addWidget(QLabel("力场:"), 0, 0)
-        self.lbl_ff = ggrid.itemAtPosition(0, 0).widget()
+        self.lbl_ff = QLabel(tr("md_ff"))
+        ggrid.addWidget(self.lbl_ff, 0, 0)
         ggrid.addWidget(self.md_ff, 0, 1)
-        ggrid.addWidget(QLabel("水模型:"), 0, 2)
-        self.lbl_water = ggrid.itemAtPosition(0, 2).widget()
+        self.lbl_water = QLabel(tr("md_water"))
+        ggrid.addWidget(self.lbl_water, 0, 2)
         ggrid.addWidget(self.md_water, 0, 3)
 
-        ggrid.addWidget(QLabel("盒子类型:"), 1, 0)
-        self.lbl_box_type = ggrid.itemAtPosition(1, 0).widget()
+        self.lbl_box_type = QLabel(tr("md_box_type"))
+        ggrid.addWidget(self.lbl_box_type, 1, 0)
         ggrid.addWidget(self.md_box_type, 1, 1)
         self.lbl_box_mode = QLabel(tr("md_box_mode"))
         ggrid.addWidget(self.lbl_box_mode, 1, 2)
         ggrid.addWidget(self.md_box_size_mode, 1, 3)
 
-        self.lbl_box_size = QLabel("盒子边距:")
+        self.lbl_box_size = QLabel(tr("md_box_dist"))
         ggrid.addWidget(self.lbl_box_size, 6, 0)
         ggrid.addWidget(self.md_box_size, 6, 1, 1, 3)
 
-        self.lbl_box_a = QLabel("盒子边长:")
+        self.lbl_box_a = QLabel(tr("md_lbl_box_len"))
         self.lbl_box_a.setVisible(False)
         ggrid.addWidget(self.lbl_box_a, 7, 0)
         self.md_box_a.setVisible(False)
         ggrid.addWidget(self.md_box_a, 7, 1, 1, 3)
 
-        self.lbl_box_x = QLabel("X边长:")
+        self.lbl_box_x = QLabel(tr("md_lbl_box_x"))
         self.lbl_box_x.setVisible(False)
         ggrid.addWidget(self.lbl_box_x, 8, 0)
         self.md_box_x.setVisible(False)
         ggrid.addWidget(self.md_box_x, 8, 1)
-        self.lbl_box_y = QLabel("Y边长:")
+        self.lbl_box_y = QLabel(tr("md_lbl_box_y"))
         self.lbl_box_y.setVisible(False)
         ggrid.addWidget(self.lbl_box_y, 8, 2)
         self.md_box_y.setVisible(False)
         ggrid.addWidget(self.md_box_y, 8, 3)
 
-        self.lbl_box_z = QLabel("Z边长:")
+        self.lbl_box_z = QLabel(tr("md_lbl_box_z"))
         self.lbl_box_z.setVisible(False)
         ggrid.addWidget(self.lbl_box_z, 9, 0)
         self.md_box_z.setVisible(False)
         ggrid.addWidget(self.md_box_z, 9, 1)
 
-        self.lbl_angle_alpha = QLabel("夹角α (bc):")
+        self.lbl_angle_alpha = QLabel(tr("md_lbl_angle_alpha"))
         self.lbl_angle_alpha.setVisible(False)
         ggrid.addWidget(self.lbl_angle_alpha, 10, 0)
         self.md_angle_alpha.setVisible(False)
         ggrid.addWidget(self.md_angle_alpha, 10, 1)
-        self.lbl_angle_beta = QLabel("夹角β (ac):")
+        self.lbl_angle_beta = QLabel(tr("md_lbl_angle_beta"))
         self.lbl_angle_beta.setVisible(False)
         ggrid.addWidget(self.lbl_angle_beta, 10, 2)
         self.md_angle_beta.setVisible(False)
         ggrid.addWidget(self.md_angle_beta, 10, 3)
 
-        self.lbl_angle_gamma = QLabel("夹角γ (ab):")
+        self.lbl_angle_gamma = QLabel(tr("md_lbl_angle_gamma"))
         self.lbl_angle_gamma.setVisible(False)
         ggrid.addWidget(self.lbl_angle_gamma, 11, 0)
         self.md_angle_gamma.setVisible(False)
         ggrid.addWidget(self.md_angle_gamma, 11, 1)
         ggrid.addWidget(self.md_princ, 11, 2, 1, 2)
 
-        self.use_existing_top = QCheckBox("使用已有拓扑")
+        self.use_existing_top = QCheckBox(tr("md_use_existing"))
         self.use_existing_top.setChecked(False)
-        self.use_existing_top.setToolTip("跳过pdb2gmx，直接使用已有的gro和top文件")
+        self.use_existing_top.setToolTip(tr("md_tip_use_existing"))
         ggrid.addWidget(self.use_existing_top, 12, 0, 1, 2)
 
-        self.skip_solvate = QCheckBox("跳过溶剂化")
+        self.skip_solvate = QCheckBox(tr("md_skip_solvate"))
         self.skip_solvate.setChecked(False)
-        self.skip_solvate.setToolTip("体系已包含溶剂，跳过solvate步骤")
+        self.skip_solvate.setToolTip(tr("md_tip_skip_solvate"))
         ggrid.addWidget(self.skip_solvate, 13, 0)
 
-        self.skip_genion = QCheckBox("跳过加离子")
+        self.skip_genion = QCheckBox(tr("md_skip_genion"))
         self.skip_genion.setChecked(False)
-        self.skip_genion.setToolTip("体系已带电平衡，跳过genion步骤")
+        self.skip_genion.setToolTip(tr("md_tip_skip_genion"))
         ggrid.addWidget(self.skip_genion, 13, 1)
 
-        self.skip_editconf = QCheckBox("跳过盒子定义")
+        self.skip_editconf = QCheckBox(tr("md_skip_editconf"))
         self.skip_editconf.setChecked(False)
-        self.skip_editconf.setToolTip("结构文件已有周期性盒子信息，跳过editconf步骤")
+        self.skip_editconf.setToolTip(tr("md_tip_skip_editconf"))
         ggrid.addWidget(self.skip_editconf, 14, 0)
 
-        ggrid.addWidget(QLabel("离子浓度:"), 2, 0)
-        self.lbl_ion = ggrid.itemAtPosition(2, 0).widget()
+        self.lbl_ion = QLabel(tr("md_ion_conc"))
+        ggrid.addWidget(self.lbl_ion, 2, 0)
         ggrid.addWidget(self.md_ion_conc, 2, 1)
         self.lbl_temp = QLabel(tr("md_temp"))
         ggrid.addWidget(self.lbl_temp, 2, 2)
@@ -346,16 +559,14 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
         self.lbl_nt = QLabel(tr("md_nt"))
         ggrid.addWidget(self.lbl_nt, 5, 0)
         ggrid.addWidget(self.md_nt, 5, 1)
-        ggrid.addWidget(QLabel("输入PDB:"), 5, 2)
-        self.lbl_pdb = ggrid.itemAtPosition(5, 2).widget()
+        self.lbl_pdb = QLabel(tr("md_pdb"))
+        ggrid.addWidget(self.lbl_pdb, 5, 2)
         ggrid.addLayout(md_pdb_layout, 5, 3)
 
         self.md_maxwarn = QSpinBox()
         self.md_maxwarn.setRange(0, MAXWARN_HARD_CAP)
         self.md_maxwarn.setValue(0)
-        self.md_maxwarn.setToolTip(
-            "默认 0（不跳过任何 grompp 警告）；确有必要放行时需确认警告原文并记录理由至 simulation_manifest.json"
-        )
+        self.md_maxwarn.setToolTip(tr("md_tip_maxwarn"))
         self.lbl_maxwarn = QLabel(tr("md_maxwarn"))
         ggrid.addWidget(self.lbl_maxwarn, 15, 0)
         ggrid.addWidget(self.md_maxwarn, 15, 1)
@@ -374,29 +585,31 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
             "Step 1: 生成拓扑 (pdb2gmx)",
             "从 PDB 文件生成拓扑结构",
             ["输入PDB:", "输出GRO:", "拓扑TOP:", "位置限制ITP:"],
-            ["protein.gro", "topol.top", "posre.itp"]
+            ["protein.pdb", "protein.gro", "topol.top", "posre.itp"]
         )
         self.step1_widget = step1
         prep_layout.addWidget(step1)
 
-        self.step1_existing = QGroupBox("Step 1: 使用已有拓扑")
+        self.step1_existing = QGroupBox(tr("md_step1_existing_title"))
         self.step1_existing.setProperty("role", "toolCard")
         self.step1_existing.setVisible(False)
         se_layout = QGridLayout(self.step1_existing)
         se_layout.setSpacing(6)
-        desc_se = QLabel("直接使用已有的结构和拓扑文件，跳过pdb2gmx")
-        desc_se.setProperty("role", "desc")
-        se_layout.addWidget(desc_se, 0, 0, 1, 4)
+        self.se_desc_lbl = QLabel(tr("md_step1_existing_desc"))
+        self.se_desc_lbl.setProperty("role", "desc")
+        se_layout.addWidget(self.se_desc_lbl, 0, 0, 1, 4)
 
-        se_layout.addWidget(QLabel("输入结构:"), 1, 0)
-        self.se_gro_edit, se_gro_layout = self._create_file_input("选择已有结构文件", "input.gro", "结构文件 (*.gro *.pdb)", "选择GRO/PDB文件")
+        self.se_gro_lbl = QLabel(tr("md_lbl_struct_in"))
+        se_layout.addWidget(self.se_gro_lbl, 1, 0)
+        self.se_gro_edit, se_gro_layout = self._create_file_input("md_ph_se_gro", "input.gro", "fd_struct_gro_pdb_filter", "fd_select_gro_pdb")
         se_layout.addLayout(se_gro_layout, 1, 1, 1, 3)
 
-        se_layout.addWidget(QLabel("输入TOP:"), 2, 0)
-        self.se_top_edit, se_top_layout = self._create_file_input("选择已有拓扑文件", "topol.top", "拓扑文件 (*.top)", "选择TOP文件")
+        self.se_top_lbl = QLabel(tr("md_lbl_top_in"))
+        se_layout.addWidget(self.se_top_lbl, 2, 0)
+        self.se_top_edit, se_top_layout = self._create_file_input("md_ph_se_top", "topol.top", "fd_struct_top_itp_filter", "fd_select_top")
         se_layout.addLayout(se_top_layout, 2, 1, 1, 3)
 
-        self.se_run_btn = QPushButton("确认使用已有拓扑")
+        self.se_run_btn = QPushButton(tr("md_step1_existing_btn"))
         self.se_run_btn.setProperty("role", "actionBtn")
         self.se_run_btn.clicked.connect(lambda: self.run_md_step("Step 1"))
         se_layout.addWidget(self.se_run_btn, 3, 0, 1, 4)
@@ -415,15 +628,15 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
             "Step 3: 溶剂化 (solvate)",
             "向盒子中添加溶剂水分子",
             ["输入GRO:", "输出GRO:", "输出TOP:"],
-            ["protein_solv.gro", "topol.top"]
+            ["", "protein_solv.gro", "topol.top"]
         )
         prep_layout.addWidget(step3)
 
         step4 = self._create_step_group(
             "Step 4: 添加离子 (genion)",
             "用离子替换溶剂分子以中和体系",
-            ["输入GRO:", "输出GRO:", "输出TOP:", "输入MDP:"],
-            ["protein_ions.gro", "topol.top", "ions.mdp"]
+            ["输入GRO:", "输出GRO:", "输出TOP:", "输出MDP:"],
+            ["", "protein_ions.gro", "topol.top", "ions.mdp"]
         )
         prep_layout.addWidget(step4)
 
@@ -523,68 +736,83 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
         evap_layout = QVBoxLayout(self.evap_phase)
         evap_layout.setSpacing(8)
 
-        evap_config = QGroupBox("蒸发配置")
+        self.opv_guide_banner = QLabel(tr("md_opv_guide"))
+        self.opv_guide_banner.setProperty("role", "warningBanner")
+        self.opv_guide_banner.setWordWrap(True)
+        self.opv_guide_banner.setVisible(False)
+        evap_layout.addWidget(self.opv_guide_banner)
+
+        evap_config = QGroupBox(tr("md_evap_config"))
+        self.evap_config_group = evap_config
         evap_grid = QGridLayout(evap_config)
         evap_grid.setSpacing(6)
 
-        evap_grid.addWidget(QLabel("蒸发模式:"), 0, 0)
+        self.lbl_evap_mode = QLabel(tr("md_evap_mode_label"))
+        evap_grid.addWidget(self.lbl_evap_mode, 0, 0)
         self.evap_mode = QComboBox()
-        self.evap_mode.addItems(["分批蒸发溶剂（循环删除+NPT）", "一次性删除全部添加剂"])
+        self.evap_mode.addItems([tr("md_evap_mode_batch"), tr("md_evap_mode_all")])
         evap_grid.addWidget(self.evap_mode, 0, 1, 1, 3)
 
-        evap_grid.addWidget(QLabel("输入GRO:"), 1, 0)
-        self.evap_gro_edit, gro_layout = self._create_file_input("输入GRO文件", "npt2.gro", "结构文件 (*.gro *.pdb);;所有文件 (*.*)", "选择GRO文件")
+        self.lbl_evap_gro = QLabel(tr("md_lbl_gro_in"))
+        evap_grid.addWidget(self.lbl_evap_gro, 1, 0)
+        self.evap_gro_edit, gro_layout = self._create_file_input("md_ph_evap_gro", "npt2.gro", "fd_gro_filter", "fd_gro_title")
         evap_grid.addLayout(gro_layout, 1, 1, 1, 3)
 
-        evap_grid.addWidget(QLabel("拓扑TOP:"), 2, 0)
-        self.evap_top_edit, top_layout = self._create_file_input("拓扑TOP文件", "topol.top", "拓扑文件 (*.top *.itp);;所有文件 (*.*)", "选择TOP文件")
+        self.lbl_evap_top = QLabel(tr("md_lbl_top_file"))
+        evap_grid.addWidget(self.lbl_evap_top, 2, 0)
+        self.evap_top_edit, top_layout = self._create_file_input("md_ph_evap_top", "topol.top", "fd_top_filter", "fd_top_title")
         evap_grid.addLayout(top_layout, 2, 1, 1, 3)
 
-        evap_grid.addWidget(QLabel("MDP文件:"), 3, 0)
-        self.evap_mdp_edit, mdp_layout = self._create_file_input("NPT参数文件(MDP)", "npt-sa.mdp", "MDP文件 (*.mdp);;所有文件 (*.*)", "选择MDP文件")
+        self.lbl_evap_mdp = QLabel(tr("md_lbl_mdp_file"))
+        evap_grid.addWidget(self.lbl_evap_mdp, 3, 0)
+        self.evap_mdp_edit, mdp_layout = self._create_file_input("md_ph_evap_mdp", "npt-sa.mdp", "fd_mdp_filter", "fd_mdp_title")
         evap_grid.addLayout(mdp_layout, 3, 1, 1, 3)
 
-        evap_grid.addWidget(QLabel("残基名:"), 4, 0)
+        self.lbl_evap_resname = QLabel(tr("md_lbl_resname"))
+        evap_grid.addWidget(self.lbl_evap_resname, 4, 0)
         self.evap_resname = QLineEdit("CF")
         self.evap_resname.setFixedWidth(80)
         evap_grid.addWidget(self.evap_resname, 4, 1)
 
-        evap_grid.addWidget(QLabel("原子数/分子:"), 4, 2)
+        self.lbl_evap_atoms = QLabel(tr("md_lbl_atoms_per_mol"))
+        evap_grid.addWidget(self.lbl_evap_atoms, 4, 2)
         self.evap_atoms_per_mol = QSpinBox()
         self.evap_atoms_per_mol.setRange(1, 1000)
         self.evap_atoms_per_mol.setValue(5)
         evap_grid.addWidget(self.evap_atoms_per_mol, 4, 3)
 
-        evap_grid.addWidget(QLabel("蒸发来源:"), 5, 0)
+        self.lbl_evap_source = QLabel(tr("md_lbl_evap_source"))
+        evap_grid.addWidget(self.lbl_evap_source, 5, 0)
         self.evap_source = QComboBox()
-        self.evap_source.addItem("GRO文件末尾顺序（兼容旧版默认）", "bottom")
-        self.evap_source.addItem("GRO文件开头顺序（兼容旧版）", "top")
-        self.evap_source.addItem("按空间 Z 坐标从顶部蒸发 (物理 Z-Top)", "z_top")
-        self.evap_source.addItem("按空间 Z 坐标从底部蒸发 (物理 Z-Bottom)", "z_bottom")
+        self.evap_source.addItem(tr("md_evap_src_bottom"), "bottom")
+        self.evap_source.addItem(tr("md_evap_src_top"), "top")
+        self.evap_source.addItem(tr("md_evap_src_z_top"), "z_top")
+        self.evap_source.addItem(tr("md_evap_src_z_bottom"), "z_bottom")
         evap_grid.addWidget(self.evap_source, 5, 1, 1, 3)
 
-        self.evap_label_delete = QLabel("每轮删除数:")
+        self.evap_label_delete = QLabel(tr("md_lbl_delete_per_loop"))
         evap_grid.addWidget(self.evap_label_delete, 6, 0)
         self.evap_delete_num = QSpinBox()
         self.evap_delete_num.setRange(1, 100000)
         self.evap_delete_num.setValue(100)
         evap_grid.addWidget(self.evap_delete_num, 6, 1)
 
-        self.evap_label_loops = QLabel("循环轮数:")
+        self.evap_label_loops = QLabel(tr("md_lbl_loops"))
         evap_grid.addWidget(self.evap_label_loops, 6, 2)
         self.evap_loops = QSpinBox()
         self.evap_loops.setRange(1, 100000)
         self.evap_loops.setValue(500)
         evap_grid.addWidget(self.evap_loops, 6, 3)
 
-        evap_grid.addWidget(QLabel("输出前缀:"), 7, 0)
+        self.lbl_evap_prefix = QLabel(tr("md_lbl_out_prefix"))
+        evap_grid.addWidget(self.lbl_evap_prefix, 7, 0)
         self.evap_prefix = QLineEdit("evap")
         evap_grid.addWidget(self.evap_prefix, 7, 1, 1, 3)
 
-        self.evap_restart_check = QCheckBox("断点续跑")
+        self.evap_restart_check = QCheckBox(tr("md_evap_restart"))
         evap_grid.addWidget(self.evap_restart_check, 8, 0)
 
-        self.evap_start_loop_label = QLabel("起始轮数:")
+        self.evap_start_loop_label = QLabel(tr("md_lbl_start_loop"))
         self.evap_start_loop_label.setVisible(False)
         evap_grid.addWidget(self.evap_start_loop_label, 8, 1)
 
@@ -602,12 +830,12 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
 
         evap_layout.addWidget(evap_config)
 
-        tip = QLabel("💡 分批蒸发: 每轮删除N个溶剂分子后跑10ps NPT，循环指定轮数\n💡 删除全部添加剂: 一次性删除所有指定残基分子后跑NPT")
-        tip.setProperty("role", "desc")
-        tip.setWordWrap(True)
-        evap_layout.addWidget(tip)
+        self.evap_tip_lbl = QLabel(tr("md_evap_tip"))
+        self.evap_tip_lbl.setProperty("role", "desc")
+        self.evap_tip_lbl.setWordWrap(True)
+        evap_layout.addWidget(self.evap_tip_lbl)
 
-        self.evap_run_btn = QPushButton("🚀 开始蒸发")
+        self.evap_run_btn = QPushButton(tr("md_evap_start"))
         self.evap_run_btn.setProperty("role", "primaryRun")
         self.evap_run_btn.clicked.connect(self.run_evap_step)
         evap_layout.addWidget(self.evap_run_btn)
@@ -620,33 +848,38 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
         anneal_layout = QVBoxLayout(self.anneal_phase)
         anneal_layout.setSpacing(8)
 
-        anneal_config = QGroupBox("退火配置")
+        anneal_config = QGroupBox(tr("md_anneal_config"))
+        self.anneal_config_group = anneal_config
         anneal_grid = QGridLayout(anneal_config)
         anneal_grid.setSpacing(6)
 
-        anneal_grid.addWidget(QLabel("输入GRO:"), 0, 0)
-        self.anneal_gro_edit, ag_layout = self._create_file_input("输入GRO文件", "npt.gro", "结构文件 (*.gro *.pdb);;所有文件 (*.*)", "选择GRO文件")
+        self.lbl_anneal_gro = QLabel(tr("md_lbl_gro_in"))
+        anneal_grid.addWidget(self.lbl_anneal_gro, 0, 0)
+        self.anneal_gro_edit, ag_layout = self._create_file_input("md_ph_evap_gro", "npt.gro", "fd_gro_filter", "fd_gro_title")
         anneal_grid.addLayout(ag_layout, 0, 1, 1, 3)
 
-        anneal_grid.addWidget(QLabel("拓扑TOP:"), 1, 0)
-        self.anneal_top_edit, at_layout = self._create_file_input("拓扑TOP文件", "topol.top", "拓扑文件 (*.top *.itp);;所有文件 (*.*)", "选择TOP文件")
+        self.lbl_anneal_top = QLabel(tr("md_lbl_top_file"))
+        anneal_grid.addWidget(self.lbl_anneal_top, 1, 0)
+        self.anneal_top_edit, at_layout = self._create_file_input("md_ph_evap_top", "topol.top", "fd_top_filter", "fd_top_title")
         anneal_grid.addLayout(at_layout, 1, 1, 1, 3)
 
-        anneal_grid.addWidget(QLabel("输出前缀:"), 2, 0)
+        self.lbl_anneal_prefix = QLabel(tr("md_lbl_out_prefix"))
+        anneal_grid.addWidget(self.lbl_anneal_prefix, 2, 0)
         self.anneal_prefix = QLineEdit("anneal")
         anneal_grid.addWidget(self.anneal_prefix, 2, 1)
 
-        anneal_grid.addWidget(QLabel("退火模式:"), 2, 2)
+        self.lbl_anneal_mode = QLabel(tr("md_anneal_mode_label"))
+        anneal_grid.addWidget(self.lbl_anneal_mode, 2, 2)
         self.anneal_mode = QComboBox()
-        self.anneal_mode.addItems(["single (单次退火)", "periodic (周期退火)"])
+        self.anneal_mode.addItems([tr("md_anneal_mode_single"), tr("md_anneal_mode_periodic")])
         anneal_grid.addWidget(self.anneal_mode, 2, 3)
 
-        curve_label = QLabel("退火曲线 (时间-温度点对):")
-        curve_label.setProperty("role", "desc")
-        anneal_grid.addWidget(curve_label, 3, 0, 1, 4)
+        self.anneal_curve_lbl = QLabel(tr("md_anneal_curve_label"))
+        self.anneal_curve_lbl.setProperty("role", "desc")
+        anneal_grid.addWidget(self.anneal_curve_lbl, 3, 0, 1, 4)
 
         self.anneal_table = QTableWidget(7, 2)
-        self.anneal_table.setHorizontalHeaderLabels(["时间 (ps)", "温度 (K)"])
+        self.anneal_table.setHorizontalHeaderLabels([tr("md_anneal_col_time"), tr("md_anneal_col_temp")])
         self.anneal_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.anneal_table.setMinimumHeight(160)
         default_times = ["0", "100", "300", "500", "700", "900", "1000"]
@@ -657,35 +890,141 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
         anneal_grid.addWidget(self.anneal_table, 4, 0, 1, 4)
 
         table_btn_layout = QHBoxLayout()
-        add_row_btn = QPushButton("+ 添加行")
-        add_row_btn.setProperty("role", "secondaryTool")
-        add_row_btn.clicked.connect(lambda: self.anneal_table.insertRow(self.anneal_table.rowCount()))
-        table_btn_layout.addWidget(add_row_btn)
+        self.anneal_add_row_btn = QPushButton(tr("md_add_row"))
+        self.anneal_add_row_btn.setProperty("role", "secondaryTool")
+        self.anneal_add_row_btn.clicked.connect(lambda: self.anneal_table.insertRow(self.anneal_table.rowCount()))
+        table_btn_layout.addWidget(self.anneal_add_row_btn)
 
-        del_row_btn = QPushButton("- 删除选中行")
-        del_row_btn.setProperty("role", "secondaryTool")
-        del_row_btn.clicked.connect(lambda: self.anneal_table.removeRow(self.anneal_table.currentRow()) if self.anneal_table.currentRow() >= 0 else None)
-        table_btn_layout.addWidget(del_row_btn)
+        self.anneal_del_row_btn = QPushButton(tr("md_del_row"))
+        self.anneal_del_row_btn.setProperty("role", "secondaryTool")
+        self.anneal_del_row_btn.clicked.connect(lambda: self.anneal_table.removeRow(self.anneal_table.currentRow()) if self.anneal_table.currentRow() >= 0 else None)
+        table_btn_layout.addWidget(self.anneal_del_row_btn)
 
-        reset_curve_btn = QPushButton("↻ 重置默认曲线")
-        reset_curve_btn.setProperty("role", "secondaryTool")
-        reset_curve_btn.clicked.connect(self._reset_anneal_curve)
-        table_btn_layout.addWidget(reset_curve_btn)
+        self.anneal_reset_btn = QPushButton(tr("md_reset_curve"))
+        self.anneal_reset_btn.setProperty("role", "secondaryTool")
+        self.anneal_reset_btn.clicked.connect(self._reset_anneal_curve)
+        table_btn_layout.addWidget(self.anneal_reset_btn)
 
         table_btn_layout.addStretch()
         anneal_grid.addLayout(table_btn_layout, 5, 0, 1, 4)
 
-        curve_tip = QLabel("💡 默认曲线: 300K → 373K (保温) → 300K，模拟1ns\n💡 时间点必须递增，点数需与温度点数一致\n💡 生成MDP后会自动执行 grompp + mdrun")
-        curve_tip.setProperty("role", "desc")
-        curve_tip.setWordWrap(True)
-        anneal_grid.addWidget(curve_tip, 6, 0, 1, 4)
+        self.anneal_tip_lbl = QLabel(tr("md_anneal_tip"))
+        self.anneal_tip_lbl.setProperty("role", "desc")
+        self.anneal_tip_lbl.setWordWrap(True)
+        anneal_grid.addWidget(self.anneal_tip_lbl, 6, 0, 1, 4)
 
         anneal_layout.addWidget(anneal_config)
 
-        self.anneal_run_btn = QPushButton("🚀 开始退火模拟")
+        self.anneal_run_btn = QPushButton(tr("md_anneal_start"))
         self.anneal_run_btn.setProperty("role", "primaryRun")
         self.anneal_run_btn.clicked.connect(self.run_anneal_step)
         anneal_layout.addWidget(self.anneal_run_btn)
 
         vbox.addWidget(self.anneal_phase)
         vbox.addStretch()
+
+        # === 顶部固定区：任务模式预设栏 + 4 阶段流水线状态条（不随内容滚动） ===
+        self.workflow_mode_bar = self._create_workflow_mode_bar()
+        self.pipeline_stepper = self._create_pipeline_stepper()
+        layout.insertWidget(0, self.pipeline_stepper)
+        layout.insertWidget(0, self.workflow_mode_bar)
+        self.apply_workflow_mode(self.current_workflow_mode)
+
+    # -------------------------------------------------------------------------
+    # 国际化：动态切换中英文（级联至 Step 卡片与已有执行混入）
+    # -------------------------------------------------------------------------
+    def retranslate_ui(self, lang: str):
+        super().retranslate_ui(lang)
+        self._retranslate_step_cards(lang)
+        for line_edit, btn, placeholder_key in self._file_input_widgets:
+            line_edit.setPlaceholderText(tr(placeholder_key, lang=lang))
+            btn.setText(tr("browse_short", lang=lang))
+            btn.setToolTip(tr("fd_browse_tip", lang=lang))
+        for btn in self.findChildren(QPushButton):
+            if btn.property("role") == "browseBtn":
+                btn.setText(tr("browse_short", lang=lang))
+                btn.setToolTip(tr("fd_browse_tip", lang=lang))
+
+        self.lbl_box_size.setText(tr("md_box_dist", lang=lang))
+        self.lbl_box_a.setText(tr("md_lbl_box_len", lang=lang))
+        self.lbl_box_x.setText(tr("md_lbl_box_x", lang=lang))
+        self.lbl_box_y.setText(tr("md_lbl_box_y", lang=lang))
+        self.lbl_box_z.setText(tr("md_lbl_box_z", lang=lang))
+        self.lbl_angle_alpha.setText(tr("md_lbl_angle_alpha", lang=lang))
+        self.lbl_angle_beta.setText(tr("md_lbl_angle_beta", lang=lang))
+        self.lbl_angle_gamma.setText(tr("md_lbl_angle_gamma", lang=lang))
+        self.md_princ.setToolTip(tr("md_tip_princ_protein", lang=lang))
+        self.use_existing_top.setText(tr("md_use_existing", lang=lang))
+        self.use_existing_top.setToolTip(tr("md_tip_use_existing", lang=lang))
+        self.skip_solvate.setText(tr("md_skip_solvate", lang=lang))
+        self.skip_solvate.setToolTip(tr("md_tip_skip_solvate", lang=lang))
+        self.skip_genion.setText(tr("md_skip_genion", lang=lang))
+        self.skip_genion.setToolTip(tr("md_tip_skip_genion", lang=lang))
+        self.skip_editconf.setText(tr("md_skip_editconf", lang=lang))
+        self.skip_editconf.setToolTip(tr("md_tip_skip_editconf", lang=lang))
+        self.md_ff.setToolTip(tr("md_ff_tip", lang=lang))
+        cpu_cores = max(1, int(self._get_sys_cpu_cores()))
+        self.md_nt.setToolTip(tr("md_tip_nt", lang=lang).format(n=cpu_cores))
+        self.md_maxwarn.setToolTip(tr("md_tip_maxwarn", lang=lang))
+        self.md_box_size_mode.setItemText(0, tr("md_box_opt_margin", lang=lang))
+        self.md_box_size_mode.setItemText(1, tr("md_box_opt_dims", lang=lang))
+        fill_box_type_combo(self.md_box_type, lang=lang)
+        self._on_box_type_changed(self.md_box_type.currentText())
+
+        self.step1_existing.setTitle(tr("md_step1_existing_title", lang=lang))
+        self.se_desc_lbl.setText(tr("md_step1_existing_desc", lang=lang))
+        self.se_gro_lbl.setText(tr("md_lbl_struct_in", lang=lang))
+        self.se_top_lbl.setText(tr("md_lbl_top_in", lang=lang))
+        self.se_run_btn.setText(tr("md_step1_existing_btn", lang=lang))
+
+        self.opv_guide_banner.setText(tr("md_opv_guide", lang=lang))
+        self.evap_config_group.setTitle(tr("md_evap_config", lang=lang))
+        self.lbl_evap_mode.setText(tr("md_evap_mode_label", lang=lang))
+        self.evap_mode.setItemText(0, tr("md_evap_mode_batch", lang=lang))
+        self.evap_mode.setItemText(1, tr("md_evap_mode_all", lang=lang))
+        self.lbl_evap_gro.setText(tr("md_lbl_gro_in", lang=lang))
+        self.lbl_evap_top.setText(tr("md_lbl_top_file", lang=lang))
+        self.lbl_evap_mdp.setText(tr("md_lbl_mdp_file", lang=lang))
+        self.lbl_evap_resname.setText(tr("md_lbl_resname", lang=lang))
+        self.lbl_evap_atoms.setText(tr("md_lbl_atoms_per_mol", lang=lang))
+        self.lbl_evap_source.setText(tr("md_lbl_evap_source", lang=lang))
+        self.evap_source.setItemText(0, tr("md_evap_src_bottom", lang=lang))
+        self.evap_source.setItemText(1, tr("md_evap_src_top", lang=lang))
+        self.evap_source.setItemText(2, tr("md_evap_src_z_top", lang=lang))
+        self.evap_source.setItemText(3, tr("md_evap_src_z_bottom", lang=lang))
+        self.evap_label_delete.setText(tr("md_lbl_delete_per_loop", lang=lang))
+        self.evap_label_loops.setText(tr("md_lbl_loops", lang=lang))
+        self.lbl_evap_prefix.setText(tr("md_lbl_out_prefix", lang=lang))
+        self.evap_restart_check.setText(tr("md_evap_restart", lang=lang))
+        self.evap_start_loop_label.setText(tr("md_lbl_start_loop", lang=lang))
+        self.evap_tip_lbl.setText(tr("md_evap_tip", lang=lang))
+        self.evap_run_btn.setText(tr("md_evap_start", lang=lang))
+
+        self.anneal_config_group.setTitle(tr("md_anneal_config", lang=lang))
+        self.lbl_anneal_gro.setText(tr("md_lbl_gro_in", lang=lang))
+        self.lbl_anneal_top.setText(tr("md_lbl_top_file", lang=lang))
+        self.lbl_anneal_prefix.setText(tr("md_lbl_out_prefix", lang=lang))
+        self.lbl_anneal_mode.setText(tr("md_anneal_mode_label", lang=lang))
+        self.anneal_mode.setItemText(0, tr("md_anneal_mode_single", lang=lang))
+        self.anneal_mode.setItemText(1, tr("md_anneal_mode_periodic", lang=lang))
+        self.anneal_curve_lbl.setText(tr("md_anneal_curve_label", lang=lang))
+        self.anneal_table.setHorizontalHeaderLabels([tr("md_anneal_col_time", lang=lang), tr("md_anneal_col_temp", lang=lang)])
+        self.anneal_add_row_btn.setText(tr("md_add_row", lang=lang))
+        self.anneal_del_row_btn.setText(tr("md_del_row", lang=lang))
+        self.anneal_reset_btn.setText(tr("md_reset_curve", lang=lang))
+        self.anneal_tip_lbl.setText(tr("md_anneal_tip", lang=lang))
+        self.anneal_run_btn.setText(tr("md_anneal_start", lang=lang))
+
+        # 任务模式预设栏 & 流水线状态条
+        self.wf_mode_lbl.setText(tr("wf_mode_label", lang=lang))
+        for mode_key, btn in self.workflow_mode_btns.items():
+            preset = WORKFLOW_MODE_PRESETS[mode_key]
+            btn.setText(tr(preset["label_key"], lang=lang))
+            btn.setToolTip(tr(f"wf_tip_{mode_key}", lang=lang))
+        self.workflow_hint_lbl.setText(tr(WORKFLOW_MODE_PRESETS[self.current_workflow_mode]["hint_key"], lang=lang))
+        self.workflow_mode_bar.setToolTip(tr("pipe_tip", lang=lang))
+        self.pipe_label_lbl.setText(tr("pipe_label", lang=lang))
+        self.pipeline_stepper.setToolTip(tr("pipe_tip", lang=lang))
+        for stage_key, label_key, tip_key in PIPELINE_STAGES:
+            self.pipeline_stage_btns[stage_key].setText(tr(label_key, lang=lang))
+            self.pipeline_stage_btns[stage_key].setToolTip(tr(tip_key, lang=lang))

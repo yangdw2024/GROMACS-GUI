@@ -1,7 +1,8 @@
 # Canonical dependency metadata lives in pyproject.toml.
 # This file mirrors runtime dependencies for convenience (pip install -e ".[dev]" is recommended).
-# Exclude PyQt5 5.15.12: QApplication(sys.argv) crashes natively across Windows/Linux/macOS
-PyQt5>=5.15.2,<5.15.12
+# Qt runtime is PySide6 (Qt6, LGPL-3.0). Do not add PyQt5 here: it is GPL-3.0 and
+# pulling both bindings installs two Qt runtimes (opt-in only via `pip install -e ".[pyqt5]"`).
+PySide6>=6.8.0,<6.11.0
 pyunpack>=0.3
 psutil>=5.9.0
 numpy>=1.24.0

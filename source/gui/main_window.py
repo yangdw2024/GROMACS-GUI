@@ -30,7 +30,7 @@ from core import (
     GromacsService, ResourceMonitor, ReviewMechanism, VersionManager,
     WorkflowEngine
 )
-from gui.app_context import GMX_EXE, VERSION_CONFIG
+from gui.app_context import GMX_EXE, VERSION_CONFIG, get_gromacs_version_info
 from gui.dialogs.error_diagnosis import ErrorDiagnoser
 from gui.i18n import tr
 from gui.services import (
@@ -51,6 +51,29 @@ from plugins.viewport.viewport_dock import ViewportDockPanel
 # =============================================================================
 # 主窗口
 # =============================================================================
+def _resolve_path_gmx_label(gmx_exe: str, version_text: str = "") -> str:
+    """为 PATH 安装的 gmx 生成可读的内核版本标签。
+
+    不能再用 gmx 上级目录名兜底：/usr/bin/gmx 会得到 "usr"，
+    顶部徽标随之显示成 "GMX usr"。优先用真实版本号，其次用含
+    "gromacs" 的目录名，最后标注为 PATH 安装。
+    """
+    version_text = (version_text or "").strip()
+    if version_text and version_text != "未知":
+        return version_text
+    if gmx_exe:
+        root = os.path.basename(os.path.dirname(os.path.dirname(gmx_exe)))
+        if root and "gromacs" in root.lower():
+            return root
+        return "GROMACS (PATH)"
+    return tr("gmx_not_detected_full")
+
+
+def _tab_label(key: str) -> str:
+    """导航键 → 顶部标签页名（"Part 1 · MD 模拟" → "Part 1: MD 模拟"）。"""
+    return tr(key).replace(" · ", ": ")
+
+
 class GromacsGUI(WindowAssemblyMixin, QMainWindow):
     def __init__(self):
         super().__init__()
@@ -119,14 +142,17 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
                 version_info = self.sys_gmx_versions[best_key]
                 self.gmx_path = version_info.gmx_exe
                 self.gmx_version_label = best_key
+                self.gmx_version_text = version_info.version or ""
                 self.version_manager.select_version(best_key)
                 self.logger.info(f"自动选择最佳版本: {best_key}")
             else:
                 self.gmx_path = GMX_EXE
-                self.gmx_version_label = os.path.basename(os.path.dirname(os.path.dirname(GMX_EXE))) if GMX_EXE else "未检测到 GROMACS"
+                self.gmx_version_text = self._probe_gmx_version_text(GMX_EXE)
+                self.gmx_version_label = _resolve_path_gmx_label(GMX_EXE, self.gmx_version_text)
         else:
             self.gmx_path = GMX_EXE
-            self.gmx_version_label = os.path.basename(os.path.dirname(os.path.dirname(GMX_EXE))) if GMX_EXE else "未检测到 GROMACS"
+            self.gmx_version_text = self._probe_gmx_version_text(GMX_EXE)
+            self.gmx_version_label = _resolve_path_gmx_label(GMX_EXE, self.gmx_version_text)
 
         self.worker = None
         self.current_theme = "dark"
@@ -146,6 +172,21 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         self._log_system_info()
         self._load_persistent_config()
         self.global_pre_check("startup")
+
+    @staticmethod
+    def _normalize_gmx_version_text(version) -> str:
+        """把 gmx --version 的原始结果规范成徽标可用的版本号（"未知" 视为未探测到）。"""
+        text = (version or "").strip()
+        return "" if text in ("", "未知") else text
+
+    def _probe_gmx_version_text(self, gmx_exe: str) -> str:
+        """读取 PATH 回退 gmx 的真实版本号（仅在无本地版本目录时于启动期调用一次）。"""
+        if not gmx_exe or not os.path.isfile(gmx_exe):
+            return ""
+        try:
+            return self._normalize_gmx_version_text(get_gromacs_version_info(gmx_exe).get("version"))
+        except Exception:
+            return ""
 
     # -------------------------------------------------------------------------
     # 事件总线回调
@@ -288,19 +329,19 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         self.tab_widget.setObjectName("mainTabWidget")
         self.tab_widget.tabBar().setObjectName("mainTabBar")
         self.md_tab = self.create_md_tab()
-        self.tab_widget.addTab(self.md_tab, "Part 1: MD模拟")
+        self.tab_widget.addTab(self.md_tab, _tab_label("nav_part1"))
         self.struc_tab = self.create_structure_tab()
-        self.tab_widget.addTab(self.struc_tab, "Part 2: 结构处理")
+        self.tab_widget.addTab(self.struc_tab, _tab_label("nav_part2"))
         self.advanced_tab = self.create_advanced_tab()
-        self.tab_widget.addTab(self.advanced_tab, "Part 3: 高级模拟")
+        self.tab_widget.addTab(self.advanced_tab, _tab_label("nav_part3"))
         self.traj_tab = self.create_trajectory_tab()
-        self.tab_widget.addTab(self.traj_tab, "Part 4: 轨迹处理")
+        self.tab_widget.addTab(self.traj_tab, _tab_label("nav_part4"))
         self.analysis_tab = self.create_analysis_tab()
-        self.tab_widget.addTab(self.analysis_tab, "Part 5: 结果分析")
+        self.tab_widget.addTab(self.analysis_tab, _tab_label("nav_part5"))
         self.mmpbsa_tab = self.create_mmpbsa_tab()
-        self.tab_widget.addTab(self.mmpbsa_tab, "Part 6: MMPBSA")
+        self.tab_widget.addTab(self.mmpbsa_tab, _tab_label("nav_part6"))
         self.script_tab = self.create_script_tab()
-        self.tab_widget.addTab(self.script_tab, "Part 7: 自定义脚本")
+        self.tab_widget.addTab(self.script_tab, _tab_label("nav_part7"))
         self.tab_widget.tabBar().setVisible(False)
         self.tab_widget.currentChanged.connect(self._sync_nav_selection)
         self.work_viewport_splitter = QSplitter(Qt.Horizontal)
@@ -337,7 +378,7 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         self._apply_dark_theme()
         self._restore_splitter_sizes()
         self._adapt_responsive_topbar(self.width())
-        self.statusBar().showMessage("就绪 (现代化工作台模式)")
+        self.statusBar().showMessage(tr("status_ready_modern"))
 
     def _restore_splitter_sizes(self):
         try:
@@ -432,55 +473,59 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         bar1.addLayout(brand_vbox)
         bar1.addStretch(1)
 
-        self.run_all_btn = QPushButton("▶ 一键运行")
+        self.run_all_btn = QPushButton(tr("run_all"))
         self.run_all_btn.setProperty("role", "primaryRun")
         self.run_all_btn.clicked.connect(self.run_all_md)
-        self.run_all_btn.setToolTip("一键执行完整的分子动力学模拟流程")
+        self.run_all_btn.setToolTip(tr("tip_run_all"))
 
-        self.stop_btn = QPushButton("■ 停止")
+        self.stop_btn = QPushButton(tr("stop"))
         self.stop_btn.setProperty("role", "dangerStop")
         self.stop_btn.clicked.connect(self.stop_run)
         self.stop_btn.setEnabled(False)
-        self.stop_btn.setToolTip("停止当前正在运行的任务")
+        self.stop_btn.setToolTip(tr("tip_stop"))
 
-        self.mdp_editor_btn = QPushButton("MDP编辑")
+        self.mdp_editor_btn = QPushButton(tr("mdp_editor"))
         self.mdp_editor_btn.setProperty("role", "secondaryTool")
         self.mdp_editor_btn.clicked.connect(self.open_mdp_editor)
-        self.mdp_editor_btn.setToolTip("打开高级MDP参数可视化编辑器")
+        self.mdp_editor_btn.setToolTip(tr("tip_mdp_editor"))
 
-        self.monitor_btn = QPushButton("监控")
+        self.monitor_btn = QPushButton(tr("monitor"))
         self.monitor_btn.setProperty("role", "secondaryTool")
         self.monitor_btn.clicked.connect(self.open_monitor)
-        self.monitor_btn.setToolTip("打开实时模拟监控面板（温度/压力/能量曲线）")
+        self.monitor_btn.setToolTip(tr("tip_monitor"))
 
-        self.save_config_btn = QPushButton("保存")
+        self.save_config_btn = QPushButton(tr("save"))
         self.save_config_btn.setProperty("role", "secondaryTool")
         self.save_config_btn.clicked.connect(self.save_config)
-        self.save_config_btn.setToolTip("保存当前所有配置参数到JSON文件")
+        self.save_config_btn.setToolTip(tr("tip_save"))
 
-        self.load_config_btn = QPushButton("加载")
+        self.load_config_btn = QPushButton(tr("load"))
         self.load_config_btn.setProperty("role", "secondaryTool")
         self.load_config_btn.clicked.connect(self.load_config)
-        self.load_config_btn.setToolTip("从JSON文件加载配置参数")
+        self.load_config_btn.setToolTip(tr("tip_load"))
 
-        self.theme_btn = QPushButton("☀️ 浅色")
+        self.theme_btn = QPushButton(tr("theme_to_light"))
         self.theme_btn.setProperty("role", "secondaryTool")
         self.theme_btn.clicked.connect(self.toggle_theme)
-        self.theme_btn.setToolTip("切换深色/浅色主题")
+        self.theme_btn.setToolTip(tr("tip_theme"))
 
         self.more_tools_btn = QToolButton()
-        self.more_tools_btn.setText("更多 ▾")
+        self.more_tools_btn.setText(tr("more"))
         self.more_tools_btn.setProperty("role", "secondaryTool")
         self.more_tools_btn.setPopupMode(QToolButton.InstantPopup)
-        self.more_tools_btn.setToolTip("查看更多工具、配置及系统操作")
+        self.more_tools_btn.setToolTip(tr("tip_more"))
 
         self.more_tools_menu = QMenu(self)
-        self.more_tools_menu.addAction("⚙ 高级 MDP 参数编辑器", self.open_mdp_editor)
-        self.more_tools_menu.addAction("📈 实时曲线监控面板", self.open_monitor)
-        self.viewport_toggle_action = self.more_tools_menu.addAction("🧊 实时 3D 视口插件 (MolNova)", self.toggle_viewport_dock)
+        # 菜单项以 i18n 键登记，便于 retranslate_ui 动态切换中英文
+        self.more_menu_actions = {}
+        self.more_menu_actions["menu_adv_mdp"] = self.more_tools_menu.addAction(tr("menu_adv_mdp"), self.open_mdp_editor)
+        self.more_menu_actions["menu_monitor"] = self.more_tools_menu.addAction(tr("menu_monitor"), self.open_monitor)
+        self.viewport_toggle_action = self.more_tools_menu.addAction(tr("menu_viewport"), self.toggle_viewport_dock)
+        self.more_menu_actions["menu_viewport"] = self.viewport_toggle_action
         self.viewport_toggle_action.setCheckable(True)
         self.more_tools_menu.addSeparator()
         self.theme_menu = self.more_tools_menu.addMenu(tr("theme_menu_title"))
+        self.theme_menu_key = "theme_menu_title"
         self.theme_action_group = QActionGroup(self)
         self.theme_action_group.setExclusive(True)
         self.theme_actions = {}
@@ -492,20 +537,20 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
             self.theme_action_group.addAction(act)
             self.theme_actions[t_key] = act
         self.more_tools_menu.addSeparator()
-        self.more_tools_menu.addAction("📦 导出可复现 HPC 作业包 (Slurm/PBS)", self.export_hpc_bundle)
-        self.more_tools_menu.addAction("💾 保存当前配置到 JSON", self.save_config)
-        self.more_tools_menu.addAction("📂 从 JSON 加载配置", self.load_config)
+        self.more_menu_actions["menu_export_hpc"] = self.more_tools_menu.addAction(tr("menu_export_hpc"), self.export_hpc_bundle)
+        self.more_menu_actions["menu_save_cfg"] = self.more_tools_menu.addAction(tr("menu_save_cfg"), self.save_config)
+        self.more_menu_actions["menu_load_cfg"] = self.more_tools_menu.addAction(tr("menu_load_cfg"), self.load_config)
         self.more_tools_menu.addSeparator()
-        self.layout_mode_action = self.more_tools_menu.addAction("🔄 切换为经典双栏视图", self.toggle_layout_mode)
+        self.layout_mode_action = self.more_tools_menu.addAction(tr("menu_layout_classic"), self.toggle_layout_mode)
         self.more_tools_menu.addSeparator()
-        self.more_tools_menu.addAction("🧹 系统缓存清理", self._on_system_cleanup)
-        self.more_tools_menu.addAction("📁 打开分级日志目录", self._on_open_log_dir)
-        self.more_tools_menu.addAction("ℹ 查看版本与系统信息", self.show_version)
+        self.more_menu_actions["menu_cleanup"] = self.more_tools_menu.addAction(tr("menu_cleanup"), self._on_system_cleanup)
+        self.more_menu_actions["menu_logdir"] = self.more_tools_menu.addAction(tr("menu_logdir"), self._on_open_log_dir)
+        self.more_menu_actions["menu_about"] = self.more_tools_menu.addAction(tr("menu_about"), self.show_version)
         self.more_tools_btn.setMenu(self.more_tools_menu)
 
-        self.layout_mode_btn = QPushButton("经典布局")
+        self.layout_mode_btn = QPushButton(tr("layout_to_classic"))
         self.layout_mode_btn.setProperty("role", "secondaryTool")
-        self.layout_mode_btn.setToolTip("在现代化左导航工作台与经典双栏视图之间切换")
+        self.layout_mode_btn.setToolTip(tr("tip_layout_mode"))
         self.layout_mode_btn.clicked.connect(self.toggle_layout_mode)
 
         self.lang_btn = QPushButton(tr("lang_switch_btn"))
@@ -527,23 +572,23 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         bar2.setContentsMargins(12, 5, 12, 5)
         bar2.setSpacing(8)
 
-        self.lbl_workdir_title = QLabel("工作目录:")
+        self.lbl_workdir_title = QLabel(tr("workdir_label"))
         self.path_edit = QLineEdit()
-        self.path_edit.setPlaceholderText("请选择或输入模拟工作目录路径...")
+        self.path_edit.setPlaceholderText(tr("workdir_placeholder"))
         self.path_edit.setMinimumWidth(140)
         self.path_edit.textChanged.connect(self._on_workdir_text_changed)
-        self.browse_btn = QPushButton("浏览...")
+        self.browse_btn = QPushButton(tr("browse"))
         self.browse_btn.setProperty("role", "secondaryTool")
         self.browse_btn.clicked.connect(self.browse_directory)
 
         self.ver_badge_btn = QPushButton(self._format_ver_badge_text())
         self.ver_badge_btn.setProperty("role", "envBadge")
-        self.ver_badge_btn.setToolTip("点击展开/收起 GROMACS 版本、CPU 线程与 GPU 加速配置")
+        self.ver_badge_btn.setToolTip(tr("tip_ver_badge"))
         self.ver_badge_btn.clicked.connect(self._toggle_sys_config_drawer)
 
         self.gpu_badge_btn = QPushButton(self._format_gpu_badge_text())
         self.gpu_badge_btn.setProperty("role", "gpuBadge")
-        self.gpu_badge_btn.setToolTip("点击展开/收起硬件资源与 GPU 加速配置")
+        self.gpu_badge_btn.setToolTip(tr("tip_gpu_badge"))
         self.gpu_badge_btn.clicked.connect(self._toggle_sys_config_drawer)
 
         bar2.addWidget(self.lbl_workdir_title)
@@ -568,9 +613,7 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         self.engine_backend_combo = QComboBox()
         self.engine_backend_combo.addItem("GROMACS (gmx)", ENGINE_GROMACS)
         self.engine_backend_combo.addItem("DynaMol (dynamol)", ENGINE_DYNAMOL)
-        self.engine_backend_combo.setToolTip(
-            "切换底层 MD 引擎：GROMACS (gmx) 或 DynaMol (dynamol CPU/CUDA 原位蒸发)"
-        )
+        self.engine_backend_combo.setToolTip(tr("tip_engine_combo"))
         self.engine_backend_combo.currentIndexChanged.connect(self._on_engine_backend_changed)
 
         self.ver_combo = QComboBox()
@@ -587,26 +630,28 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         self.ver_combo.currentIndexChanged.connect(self._on_version_changed)
         self.ver_combo.setMinimumWidth(180)
 
-        self.gmx_browse_btn = QPushButton("浏览...")
+        self.gmx_browse_btn = QPushButton(tr("browse"))
         self.gmx_browse_btn.setProperty("role", "secondaryTool")
-        self.gmx_browse_btn.setToolTip("手动选择GROMACS的gmx.exe文件位置")
+        self.gmx_browse_btn.setToolTip(tr("tip_gmx_browse"))
         self.gmx_browse_btn.clicked.connect(self._browse_gmx_exe)
 
-        self.show_all_versions_cb = QCheckBox("显示全部版本")
+        self.show_all_versions_cb = QCheckBox(tr("show_all_versions"))
         self.show_all_versions_cb.setChecked(True)
         self.show_all_versions_cb.stateChanged.connect(self._on_show_all_versions_changed)
 
-        self.version_mgmt_btn = QPushButton("版本管理")
+        self.version_mgmt_btn = QPushButton(tr("version_mgmt"))
         self.version_mgmt_btn.setProperty("role", "secondaryTool")
         self.version_mgmt_btn.clicked.connect(self._on_version_management)
 
-        self.open_update_pkg_btn = QPushButton("更新包")
+        self.open_update_pkg_btn = QPushButton(tr("update_pkg"))
         self.open_update_pkg_btn.setProperty("role", "secondaryTool")
         self.open_update_pkg_btn.clicked.connect(self._on_open_update_packages)
 
-        ver_row.addWidget(QLabel("引擎:"))
+        self.lbl_engine_row = QLabel(tr("lbl_engine"))
+        ver_row.addWidget(self.lbl_engine_row)
         ver_row.addWidget(self.engine_backend_combo)
-        ver_row.addWidget(QLabel("内核版本:"))
+        self.lbl_kernel_row = QLabel(tr("kernel_version"))
+        ver_row.addWidget(self.lbl_kernel_row)
         ver_row.addWidget(self.ver_combo, stretch=1)
         ver_row.addWidget(self.gmx_browse_btn)
         ver_row.addWidget(self.show_all_versions_cb)
@@ -620,9 +665,9 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         safe_cores = min(8, self.sys_cpu_cores)
         self.cfg_nt.setRange(1, self.sys_cpu_cores)
         self.cfg_nt.setValue(safe_cores)
-        self.cfg_nt.setSuffix(" 核")
-        self.cfg_mem_label = QLabel(f"总内存:{self.sys_memory_gb}G")
-        self.cfg_mem_limit = QCheckBox("内存限制")
+        self.cfg_nt.setSuffix(" " + tr("unit_cores"))
+        self.cfg_mem_label = QLabel(tr("lbl_total_mem").format(gb=self.sys_memory_gb))
+        self.cfg_mem_limit = QCheckBox(tr("mem_limit"))
         self.cfg_mem_limit.setChecked(False)
         self.cfg_mem_value = QDoubleSpinBox()
         mem_default = min(8.0, float(self.sys_memory_gb))
@@ -634,14 +679,15 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         self.cfg_mem_value.setEnabled(False)
         self.cfg_mem_limit.toggled.connect(self.cfg_mem_value.setEnabled)
 
-        res_row.addWidget(QLabel("线程(-nt):"))
+        self.lbl_nt_row = QLabel(tr("threads_label"))
+        res_row.addWidget(self.lbl_nt_row)
         res_row.addWidget(self.cfg_nt)
         res_row.addWidget(self.cfg_mem_label)
         res_row.addWidget(self.cfg_mem_limit)
         res_row.addWidget(self.cfg_mem_value)
         res_row.addSpacing(8)
 
-        self.cfg_gpu = QCheckBox("启用GPU")
+        self.cfg_gpu = QCheckBox(tr("enable_gpu"))
         if self.sys_gpu_info["available"]:
             self.cfg_gpu.setChecked(True)
         else:
@@ -655,14 +701,15 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
             for i, name in enumerate(self.sys_gpu_info["names"]):
                 self.cfg_gpu_id.addItem(f"GPU {i}: {name}", i)
             self.cfg_gpu_id.setEnabled(True)
-        res_row.addWidget(QLabel("ID:"))
+        self.lbl_gpu_id = QLabel(tr("lbl_gpu_id"))
+        res_row.addWidget(self.lbl_gpu_id)
         res_row.addWidget(self.cfg_gpu_id, stretch=1)
 
-        self.cfg_gpu_auto = QCheckBox("自动")
+        self.cfg_gpu_auto = QCheckBox(tr("auto_mode"))
         self.cfg_gpu_auto.setChecked(True)
         res_row.addWidget(self.cfg_gpu_auto)
 
-        self.gpu_diagnose_btn = QPushButton("GPU诊断")
+        self.gpu_diagnose_btn = QPushButton(tr("gpu_diag"))
         self.gpu_diagnose_btn.setProperty("role", "secondaryTool")
         self.gpu_diagnose_btn.clicked.connect(self._on_gpu_diagnose)
         res_row.addWidget(self.gpu_diagnose_btn)
@@ -716,22 +763,22 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         header_layout.addWidget(self.progress_bar)
         header_layout.addStretch(1)
 
-        self.diagnosis_btn = QPushButton("诊断")
+        self.diagnosis_btn = QPushButton(tr("diag_btn"))
         self.diagnosis_btn.setProperty("role", "secondaryTool")
         self.diagnosis_btn.clicked.connect(self.show_error_diagnosis)
-        self.diagnosis_btn.setToolTip("查看最近错误的诊断结果和修复建议")
+        self.diagnosis_btn.setToolTip(tr("tip_diagnosis"))
 
-        self.clear_log_btn = QPushButton("清空")
+        self.clear_log_btn = QPushButton(tr("clear_btn"))
         self.clear_log_btn.setProperty("role", "secondaryTool")
         self.clear_log_btn.clicked.connect(self.clear_log)
 
-        self.export_log_btn = QPushButton("导出")
+        self.export_log_btn = QPushButton(tr("export_btn"))
         self.export_log_btn.setProperty("role", "secondaryTool")
         self.export_log_btn.clicked.connect(self.export_log)
 
-        self.toggle_console_btn = QPushButton("▼ 折叠")
+        self.toggle_console_btn = QPushButton(tr("collapse_btn"))
         self.toggle_console_btn.setProperty("role", "secondaryTool")
-        self.toggle_console_btn.setToolTip("折叠或展开底部日志视口，释放中央工作区面积")
+        self.toggle_console_btn.setToolTip(tr("tip_toggle_console"))
         self.toggle_console_btn.clicked.connect(self.toggle_console_drawer)
 
         for w in (self.diagnosis_btn, self.clear_log_btn, self.export_log_btn, self.toggle_console_btn):
@@ -797,44 +844,44 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
 
     def export_log(self):
         path, _ = QFileDialog.getSaveFileName(
-            self, "导出日志", f"gromacs_log_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt",
+            self, tr("dlg_export_log"), f"gromacs_log_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt",
             "Text Files (*.txt);;All Files (*)",
         )
         if path:
             try:
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(self.log_text.toPlainText())
-                self.add_log(f"日志已导出到: {path}", "success")
+                self.add_log(tr("log_exported").format(path=path), "success")
             except Exception as e:
-                self.add_log(f"导出日志失败: {e}", "error")
+                self.add_log(tr("log_export_failed").format(err=e), "error")
 
     def browse_directory(self):
-        directory = QFileDialog.getExistingDirectory(self, "选择工作目录", "")
+        directory = QFileDialog.getExistingDirectory(self, tr("dlg_select_workdir"), "")
         if directory:
             self.path_edit.setText(directory)
-            self.add_log(f"工作目录已设置为: {directory}", "info")
+            self.add_log(tr("log_workdir_set").format(path=directory), "info")
 
-    def _browse_file(self, line_edit, title="选择文件", file_filter="所有文件 (*.*)"):
+    def _browse_file(self, line_edit, title=None, file_filter=None):
         wd = self._get_work_dir() or os.getcwd()
-        fname, _ = QFileDialog.getOpenFileName(self, title, wd, file_filter)
+        fname, _ = QFileDialog.getOpenFileName(self, title or tr("fd_select_file"), wd, file_filter or tr("fd_all_files"))
         if fname:
             if fname.startswith(wd + os.sep) or fname.startswith(wd + "/"):
                 line_edit.setText(os.path.basename(fname))
             else:
                 line_edit.setText(fname)
 
-    def _create_file_input(self, placeholder, default="", filter_str="所有文件 (*.*)", dialog_title="选择文件"):
+    def _create_file_input(self, placeholder, default="", filter_str=None, dialog_title=None):
         layout = QHBoxLayout()
         layout.setSpacing(4)
         line_edit = QLineEdit()
         line_edit.setPlaceholderText(placeholder)
         if default:
             line_edit.setText(default)
-        btn = QPushButton("浏览")
+        btn = QPushButton(tr("browse_short"))
         btn.setFixedWidth(55)
-        btn.setToolTip("浏览文件")
+        btn.setToolTip(tr("fd_browse_tip"))
         btn.setProperty("role", "browseBtn")
-        btn.clicked.connect(lambda: self._browse_file(line_edit, dialog_title, filter_str))
+        btn.clicked.connect(lambda: self._browse_file(line_edit, dialog_title or tr("fd_select_file"), filter_str or tr("fd_all_files")))
         layout.addWidget(line_edit, stretch=1)
         layout.addWidget(btn)
         return line_edit, layout
@@ -842,10 +889,10 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
     def _get_work_dir(self):
         wd = self.path_edit.text().strip()
         if not wd:
-            self.add_log("错误: 请先选择工作目录", "error")
+            self.add_log(tr("log_no_workdir"), "error")
             return None
         if not os.path.isdir(wd):
-            self.add_log(f"错误: 工作目录不存在: {wd}", "error")
+            self.add_log(tr("log_workdir_missing").format(path=wd), "error")
             return None
         return wd
 
