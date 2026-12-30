@@ -113,7 +113,7 @@ def test_nine_themes_and_font_scaling():
 
 @pytest.fixture(scope="module")
 def qapp():
-    from PyQt5.QtWidgets import QApplication
+    from gui.qt_compat import QApplication
 
     app = QApplication.instance()
     if app is None:

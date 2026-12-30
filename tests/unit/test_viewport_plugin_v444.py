@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import sys
 import pytest
-from PyQt5.QtWidgets import QApplication
+from gui.qt_compat import QApplication
 
 from plugins.viewport import (
     SCENE_SCHEMA_V1,
@@ -183,7 +183,7 @@ def test_viewport_dock_canvas_and_main_window_bidirectional_sync(qapp, tmp_path)
     _write_sample_ndx(tmp_path / "index.ndx")
 
     win = GromacsGUI()
-    win.setAttribute(QApplication.instance() and __import__("PyQt5.QtCore").QtCore.Qt.WA_DontShowOnScreen, True)
+    win.setAttribute(QApplication.instance() and __import__("gui.qt_compat", fromlist=["Qt"]).Qt.WA_DontShowOnScreen, True)
     win.show()
     try:
         assert not win.viewport_dock.isVisible()

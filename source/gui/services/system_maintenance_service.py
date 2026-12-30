@@ -635,14 +635,23 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
                 gui.add_log(f"  ⚠ 发现 {len(high_recs)} 个性能优化机会，详见系统信息", "warning")
 
     def browse_gmx_exe(self) -> None:
-        """手动浏览选择 gmx.exe 文件。"""
+        """手动浏览选择 gmx / gmx.exe 可执行文件。"""
         gui = self._gui
         file_path, _ = QFileDialog.getOpenFileName(
-            gui, "选择GROMACS的gmx.exe文件", "", "可执行文件 (gmx.exe);;所有文件 (*.*)"
+            gui,
+            "选择GROMACS的 gmx / gmx.exe 可执行文件",
+            "",
+            "GROMACS 可执行文件 (gmx gmx.exe gmx_mpi gmx_mpi.exe);;所有文件 (*)",
         )
         if not file_path:
             return
-        if os.path.isfile(file_path) and file_path.lower().endswith("gmx.exe"):
+        base_name = os.path.basename(file_path).lower()
+        if os.path.isfile(file_path) and base_name in (
+            "gmx.exe",
+            "gmx",
+            "gmx_mpi",
+            "gmx_mpi.exe",
+        ):
             gui.gmx_path = file_path
             ginfo = get_gromacs_version_info(gui.gmx_path)
             # 目录名只能作为兜底标签；徽章实际显示以探测到的真实版本号为准
@@ -666,4 +675,4 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
             if hasattr(gui, "global_config"):
                 gui.global_config["gmx_path"] = file_path
         else:
-            QMessageBox.warning(gui, "提示", "请选择有效的gmx.exe文件")
+            QMessageBox.warning(gui, "提示", "请选择有效的 gmx / gmx.exe 可执行文件")

@@ -18,8 +18,8 @@ import os
 import sys
 import unittest.mock as mock
 import pytest
-from PyQt5.QtWidgets import QApplication, QTableWidgetItem
-from PyQt5.QtCore import Qt
+from gui.qt_compat import QApplication, QTableWidgetItem
+from gui.qt_compat import Qt
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
@@ -102,7 +102,7 @@ def test_file_check_and_status(ana_tab, tmp_path):
     ana_tab.run_requested.connect(lambda c, w, s, i: cmds.append((c, w, s, i)))
 
     # 3.1 轨迹文件不存在时警告
-    with mock.patch("PyQt5.QtWidgets.QMessageBox.warning") as mock_warn:
+    with mock.patch("gui.qt_compat.QMessageBox.warning") as mock_warn:
         ana_tab.run_file_check()
         assert mock_warn.call_count == 1
         assert len(cmds) == 0
@@ -126,7 +126,7 @@ def test_fragment_indexing_and_rdf(ana_tab, tmp_path):
     ana_tab.log_requested.connect(lambda m, l: logs.append((m, l)))
     ana_tab.run_requested.connect(lambda c, w, s, i: cmds.append((c, w, s, i)))
 
-    with mock.patch("PyQt5.QtWidgets.QMessageBox.warning"):
+    with mock.patch("gui.qt_compat.QMessageBox.warning"):
         # 4.1 索引生成
         ana_tab.ndx_gen_nmol.setValue(2)
         ana_tab.ndx_gen_natom.setValue(10)
@@ -159,7 +159,7 @@ def test_pairdist_and_energy_decomp(ana_tab, tmp_path):
     ana_tab.run_requested.connect(lambda c, w, s, i: cmds.append((c, w, s, i)))
     ana_tab.log_requested.connect(lambda m, l: logs.append((m, l)))
 
-    with mock.patch("PyQt5.QtWidgets.QMessageBox.warning"):
+    with mock.patch("gui.qt_compat.QMessageBox.warning"):
         # 5.1 pairdist
         ana_tab.pairdist_ref.setText("GroupA")
         ana_tab.pairdist_sel.setText("GroupB")
@@ -196,7 +196,7 @@ def test_plot_generation(ana_tab, tmp_path):
     logs = []
     ana_tab.log_requested.connect(lambda m, l: logs.append((m, l)))
 
-    with mock.patch("PyQt5.QtWidgets.QMessageBox.warning") as mock_warn:
+    with mock.patch("gui.qt_compat.QMessageBox.warning") as mock_warn:
         ana_tab.plot_input.setText("test_data.xvg")
         ana_tab.plot_output.setText("test_out.png")
         ana_tab.generate_plot()
@@ -244,9 +244,9 @@ def test_main_window_analysis_integration(qapp, tmp_path):
     """测试 8: 验证主窗口 GromacsGUI 挂载 AnalysisTab 后的属性兼容与旧方法派发无重发"""
     from gui.main_window import GromacsGUI
 
-    with mock.patch("PyQt5.QtWidgets.QMessageBox.warning") as mock_warn, \
-         mock.patch("PyQt5.QtWidgets.QMessageBox.information"), \
-         mock.patch("PyQt5.QtWidgets.QMessageBox.critical") as mock_crit:
+    with mock.patch("gui.qt_compat.QMessageBox.warning") as mock_warn, \
+         mock.patch("gui.qt_compat.QMessageBox.information"), \
+         mock.patch("gui.qt_compat.QMessageBox.critical") as mock_crit:
 
         win = GromacsGUI()
         win.setAttribute(Qt.WA_DontShowOnScreen, True)

@@ -9,8 +9,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pytest
-from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import QApplication
+from gui.qt_compat import Qt
+from gui.qt_compat import QApplication
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -167,9 +167,9 @@ def test_five_themes_and_arial_yahei_fonts(qapp):
 
     from gui.main_window import GromacsGUI
 
-    with mock.patch("PyQt5.QtWidgets.QMessageBox.warning"), \
-         mock.patch("PyQt5.QtWidgets.QMessageBox.information"), \
-         mock.patch("PyQt5.QtWidgets.QMessageBox.critical"):
+    with mock.patch("gui.qt_compat.QMessageBox.warning"), \
+         mock.patch("gui.qt_compat.QMessageBox.information"), \
+         mock.patch("gui.qt_compat.QMessageBox.critical"):
         win = GromacsGUI()
         win.setAttribute(Qt.WA_DontShowOnScreen, True)
         try:

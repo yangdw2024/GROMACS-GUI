@@ -22,7 +22,7 @@ from simulation.validation import validate_gro_structure
 
 def test_unicode_and_spaces_path_handling(tmp_path):
     """测试 1: 验证含中文与空格路径下的结构解析、校验与 ScriptTab 脚本读写"""
-    from PyQt5.QtWidgets import QApplication
+    from gui.qt_compat import QApplication
     from gui.tabs.script_tab import ScriptTab
 
     _app = QApplication.instance() or QApplication(sys.argv)

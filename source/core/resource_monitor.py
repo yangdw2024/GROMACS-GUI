@@ -417,17 +417,17 @@ class ResourceMonitor:
         alerts = []
 
         if status.memory_percent >= self._alert_thresholds["memory_critical"]:
-            alerts.append(("memory", AlertLevel.Critical, f"内存使用率 {status.memory_percent:.1f}%"))
+            alerts.append(("memory", AlertLevel.CRITICAL, f"内存使用率 {status.memory_percent:.1f}%"))
         elif status.memory_percent >= self._alert_thresholds["memory_warning"]:
             alerts.append(("memory", AlertLevel.WARNING, f"内存使用率 {status.memory_percent:.1f}%"))
 
         if status.disk_percent >= self._alert_thresholds["disk_critical"]:
-            alerts.append(("disk", AlertLevel.Critical, f"磁盘使用率 {status.disk_percent:.1f}%"))
+            alerts.append(("disk", AlertLevel.CRITICAL, f"磁盘使用率 {status.disk_percent:.1f}%"))
         elif status.disk_percent >= self._alert_thresholds["disk_warning"]:
             alerts.append(("disk", AlertLevel.WARNING, f"磁盘使用率 {status.disk_percent:.1f}%"))
 
         if status.cpu_percent >= self._alert_thresholds["cpu_critical"]:
-            alerts.append(("cpu", AlertLevel.Critical, f"CPU使用率 {status.cpu_percent:.1f}%"))
+            alerts.append(("cpu", AlertLevel.CRITICAL, f"CPU使用率 {status.cpu_percent:.1f}%"))
         elif status.cpu_percent >= self._alert_thresholds["cpu_warning"]:
             alerts.append(("cpu", AlertLevel.WARNING, f"CPU使用率 {status.cpu_percent:.1f}%"))
 

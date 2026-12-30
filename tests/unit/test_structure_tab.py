@@ -15,8 +15,8 @@ import os
 import sys
 import unittest.mock as mock
 import pytest
-from PyQt5.QtWidgets import QApplication
-from PyQt5.QtCore import Qt
+from gui.qt_compat import QApplication
+from gui.qt_compat import Qt
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
@@ -131,9 +131,9 @@ def test_main_window_structure_integration(qapp, tmp_path):
     """测试 5: 验证主窗口 GromacsGUI 挂载 StructureTab 后的属性兼容与旧方法派发无重发"""
     from gui.main_window import GromacsGUI
 
-    with mock.patch("PyQt5.QtWidgets.QMessageBox.warning") as mock_warn, \
-         mock.patch("PyQt5.QtWidgets.QMessageBox.information"), \
-         mock.patch("PyQt5.QtWidgets.QMessageBox.critical") as mock_crit:
+    with mock.patch("gui.qt_compat.QMessageBox.warning") as mock_warn, \
+         mock.patch("gui.qt_compat.QMessageBox.information"), \
+         mock.patch("gui.qt_compat.QMessageBox.critical") as mock_crit:
 
         win = GromacsGUI()
         win.setAttribute(Qt.WA_DontShowOnScreen, True)

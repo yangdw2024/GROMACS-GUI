@@ -17,8 +17,8 @@ import os
 import sys
 import unittest.mock as mock
 import pytest
-from PyQt5.QtWidgets import QApplication
-from PyQt5.QtCore import Qt
+from gui.qt_compat import QApplication
+from gui.qt_compat import Qt
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
@@ -222,9 +222,9 @@ def test_main_window_mmpbsa_integration_aliases_and_no_double_dispatch(qapp, tmp
     """测试 7: 验证主窗口挂载 MmpbsaTab 后的别名、运行锁、旧接口单次派发及依赖隔离"""
     from gui.main_window import GromacsGUI
 
-    with mock.patch("PyQt5.QtWidgets.QMessageBox.warning") as mock_warn, \
-         mock.patch("PyQt5.QtWidgets.QMessageBox.information"), \
-         mock.patch("PyQt5.QtWidgets.QMessageBox.critical") as mock_crit:
+    with mock.patch("gui.qt_compat.QMessageBox.warning") as mock_warn, \
+         mock.patch("gui.qt_compat.QMessageBox.information"), \
+         mock.patch("gui.qt_compat.QMessageBox.critical") as mock_crit:
 
         win = GromacsGUI()
         win.setAttribute(Qt.WA_DontShowOnScreen, True)

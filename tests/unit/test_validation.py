@@ -181,7 +181,7 @@ def test_embedded_delete_solvent_spatial_z_vs_legacy_order(tmp_path):
 
 def test_worker_lifecycle_distinguishes_stopped_failed_success(tmp_path):
     """验证 GromacsWorker 生命周期精确区分 success / failed / stopped，不将异常或中止误报为成功"""
-    from PyQt5.QtWidgets import QApplication
+    from gui.qt_compat import QApplication
     from gui.workers.gromacs_worker import GromacsWorker
 
     _app = QApplication.instance() or QApplication(sys.argv)

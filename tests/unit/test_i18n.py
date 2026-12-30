@@ -15,8 +15,8 @@ import sys
 import json
 import unittest.mock as mock
 import pytest
-from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
-from PyQt5.QtCore import Qt
+from gui.qt_compat import QApplication, QFileDialog, QMessageBox
+from gui.qt_compat import Qt
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")

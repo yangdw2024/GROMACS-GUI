@@ -652,7 +652,7 @@ class MdTab(MdStepCardsMixin, MdSaAnnealMixin, MdExecutionMixin, QWidget):
             "Step 5: grompp (EM)",
             "编译能量最小化输入文件",
             ["输入MDP:", "输入GRO:", "输出TPR:"],
-            ["em.mdp", "ions.gro", "em.tpr"]
+            ["em.mdp", "protein_ions.gro", "em.tpr"]
         )
         em_layout.addWidget(step5)
 

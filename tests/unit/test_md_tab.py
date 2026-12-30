@@ -17,8 +17,8 @@ import os
 import sys
 import unittest.mock as mock
 import pytest
-from PyQt5.QtWidgets import QApplication
-from PyQt5.QtCore import Qt
+from gui.qt_compat import QApplication
+from gui.qt_compat import Qt
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
@@ -186,9 +186,9 @@ def test_main_window_md_tab_integration(qapp, tmp_path):
     fake_gmx = tmp_path / "gmx.exe"
     fake_gmx.write_text("dummy", encoding="utf-8")
 
-    with mock.patch("PyQt5.QtWidgets.QMessageBox.warning") as mock_warn, \
-         mock.patch("PyQt5.QtWidgets.QMessageBox.information"), \
-         mock.patch("PyQt5.QtWidgets.QMessageBox.critical") as mock_crit:
+    with mock.patch("gui.qt_compat.QMessageBox.warning") as mock_warn, \
+         mock.patch("gui.qt_compat.QMessageBox.information"), \
+         mock.patch("gui.qt_compat.QMessageBox.critical") as mock_crit:
 
         win = GromacsGUI()
         win.setAttribute(Qt.WA_DontShowOnScreen, True)
