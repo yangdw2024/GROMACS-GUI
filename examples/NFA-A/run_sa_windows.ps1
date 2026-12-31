@@ -2,7 +2,7 @@
 # 注意：运行前请确保已安装Python和GROMACS
 
 # 设置参数
-$GMX = "gmx"          # GROMACS命令（如果不在PATH中，需要完整路径如 "C:\Program Files\GROMACS\bin\gmx.exe"）
+$GMX = "gmx"          # GROMACS命令（如果不在PATH中，需要完整路径如 "<GROMACS_BIN_DIR>\gmx.exe"）
 $PYTHON = "python"    # Python命令
 $WORK_DIR = Get-Location
 $PREFIX = "NFA-A"
