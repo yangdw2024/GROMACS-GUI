@@ -49,7 +49,7 @@ The package is structured under a non-shadowing `gromacs_gui` namespace exposing
 
 # Reproducibility, Testing, and Limitations
 
-`GROMACS-GUI` is continuously tested on Ubuntu, Windows, and macOS (Python 3.11–3.12) via GitHub Actions with over 255 automated unit tests covering command generation, topology hoisting, `.xtc` decoding, security/path-traversal guards, and headless GUI rendering, supplemented by live GROMACS 2026.3 parity checks (`tests/scientific_validation/test_real_gromacs_parity.py`) and two self-contained 5-minute demo workspaces (`examples/demos/`).
+`GROMACS-GUI` is continuously tested on Ubuntu, Windows, and macOS (Python 3.11–3.12) via GitHub Actions with 321 automated unit tests covering command generation, topology hoisting, `.xtc` decoding, security/path-traversal guards, full 7-tab EN/ZH i18n parity, workflow presets, pure `PySide6` compatibility, and headless GUI rendering, supplemented by live GROMACS 2026.3 parity checks (`tests/scientific_validation/test_real_gromacs_parity.py`) and two self-contained 5-minute demo workspaces (`examples/demos/`, including a one-click built-in Demo 02 OPV loader and reactive SA annealing status banner inside the desktop UI).
 
 Two scope boundaries are explicitly disclosed: (1) `GROMACS-GUI` orchestrates and validates mechanical inputs but does not replace researcher judgment regarding force-field accuracy or thermodynamic convergence; (2) the built-in CPU `QPainter` 3D canvas targets small-to-medium systems for zero-dependency portability, whereas multi-hundred-thousand-atom trajectories should be handed off to dedicated GPU viewers (`MolNova`, `VMD`, or `ChimeraX`).
 

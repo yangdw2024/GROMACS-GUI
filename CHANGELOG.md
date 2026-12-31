@@ -26,6 +26,12 @@
 
 ## [Unreleased]
 
+- **Sprint 1–4 Self-Evolution Hardening (Commits `44b587d`, `263c2d3`, `cb7a0fd`, `5d50258`)**:
+  - **Cross-Platform & PySide6 Purity**: Fixed Step 1 default filename off-by-one and Step 5 `protein_ions.gro` default, fixed `AlertLevel.Critical -> AlertLevel.CRITICAL` typo in `resource_monitor.py`, enabled POSIX/Linux `gmx` / `gmx_mpi` selection in `browse_gmx_exe`, added `PATH` fallback & version-badge normalization in `GromacsService`, fixed Linux/macOS CPU/memory detection, removed `PyQt5` from default/dev/test dependency sets, and migrated all 14 remaining legacy `tests/unit/*.py` files to `gui.qt_compat` (**0** bare `PyQt5` imports remaining).
+  - **100% EN/ZH i18n Across All 7 Tabs**: Eliminated all 244 English-mode Chinese widget leaks across Part 2–Part 7 (Structure 45, Advanced 22, Trajectory 35, Analysis 118, MM/PBSA 16, Custom Scripts 8) via `source/gui/i18n_bind.py`, preserving internal `QComboBox` item data and dynamic file-dialog localization, backed by `tests/unit/test_sprint3_all_tabs_i18n.py` (13 tests).
+  - **Workflow Presets & Pipeline Stepper**: Added 3 Workflow Mode presets (`opv_film`, `solution_md`, `protein_md`) and an interactive 4-stage Pipeline Stepper in `MdTab`, covered by `tests/unit/test_sprint2_i18n_and_workflow.py` (13 tests).
+  - **One-Click Built-in Demo 02 (OPV) & Reactive SA Status Banner**: Wired `examples/demos/02_opv_solvent_evap/` directly into `MdTab` (`load_demo02_btn` + `load_builtin_demo02()`) with live import/validation status echo backed by real `import_organic_or_molforge_system` + `validate_gro_structure` + `validate_mdp_parameters` outputs, plus a reactive SA annealing cycle status banner (`sa_status_lbl`), covered by `tests/unit/test_sprint4_opv_demo02_and_sa.py` (12 tests).
+
 ---
 
 ## [v4.4.5] - 2026-12-27 (4.4 系列封板版：实时同步 3D 视口插件、HPC 可复现作业包、PySide6 兼容与标准打包)

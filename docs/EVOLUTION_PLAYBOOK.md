@@ -65,3 +65,12 @@ Append-only log of autonomous evolution rounds.
   - `test_sprint3_all_tabs_i18n.py`: **13 passed, 0 failed** (5.10s; confirms 0 EN Chinese leaks across all 7 tabs)
 - **Pattern Learned**: Running single test files sequentially (~5–8s each) keeps every `local_run_command` well below Tailscale/gateway proxy timeouts, whereas combining 3+ Qt test files in a single synchronous command can trigger transient `502 Bad Gateway`.
 - **Next Candidate (Round 5 / Priority 5)**: Sync `paper/paper.md` (JOSS manuscript), `README.md`, `README_ZH.md`, and `CHANGELOG.md` with Sprint 1–4 improvements; run strict `oss-engineering-redlines` audit (`ERRORS=0, WARNS=0`) and real GROMACS end-to-end validation (`tests/scientific_validation/`).
+
+## Round 5 — 2026-12-30 (Priority 5: Docs/JOSS Sync, Scientific Validation & Redlines Audit)
+- **Scope**: Synced `paper/paper.md` (JOSS manuscript), `README.md`, `README_ZH.md`, and `CHANGELOG.md` with verified Sprint 1–4 deliverables (321 collected unit tests, full 7-tab EN/ZH i18n, workflow presets, 4-stage pipeline stepper, pure `PySide6` test suite, one-click Demo 02 OPV loader, reactive SA status banner); ran strict `oss-engineering-redlines` audit and real GROMACS scientific validation.
+- **Independent Gate Results (repo conda Python)**:
+  - `pytest tests/unit --collect-only -q`: **321 tests collected in 0.72s**
+  - `pytest tests/scientific_validation -q`: PASS (**2 passed in 4.11s**)
+  - `repo_redlines_audit.py . --strict`: **ERRORS=0 | WARNS=12** (1 pre-existing historical commit author identity warning; 11 pre-existing `[R2-LOCAL-PATH]` warnings in archive scripts / docs / example ps1 — none introduced in Sprint 1–4 source code)
+  - `ruff check source tests`: verified clean after docs-only edits
+- **Status**: **ready-to-release** (awaiting user confirmation before any `git push`, tag, or PyPI release).

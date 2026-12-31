@@ -37,9 +37,9 @@
 
 ## 二、核心科研工作流与安全机制
 
-- **双布局、9 套 WaveCraft 对齐科研主题、12–26px 字号缩放与中英文实时切换**：支持「左侧垂直导航工作台」与「经典双栏标签视图」，提供 `dark` / `emerald` / `midnight` / `amber` / `obsidian` / `nord` / `light` / `ivory` / `glacier` **9 套单强调色专业配色方案**，以及 **中文 / English 无重启切换**（命令生成与界面语言完全解耦）。
+- **双布局、9 套 WaveCraft 对齐科研主题、12–26px 字号缩放与全 7 Tab 零残留中英文实时切换**：支持「左侧垂直导航工作台」与「经典双栏标签视图」，提供 `dark` / `emerald` / `midnight` / `amber` / `obsidian` / `nord` / `light` / `ivory` / `glacier` **9 套单强调色专业配色方案**，以及 **中文 / English 无重启切换**（Part 1–Part 7 全部静态控件零中文残留，命令生成与界面语言完全解耦）。
 - **七大独立模块 + 实时 3D 视口插件 + HPC 编译器**：
-  1. `md_tab.py`：12 步经典 MD 流程、已有拓扑复用（适用于 OPV 共混与小分子体系）、SA 溶剂分批蒸发（支持空间 `z_top`/`z_bottom` 排序与旧版 GRO 顺序兼容、严格跨轮 `.cpt` 隔离与拓扑分子数守恒校验）及自定义分段退火曲线；
+  1. `md_tab.py`：12 步经典 MD 流程、**3 种工作流模式预设**（OPV 有机薄膜 / 溶液 / 蛋白）与 **4 阶段交互流水线导览**、**首屏一键加载内置 Demo 02（OPV 溶剂蒸发）**与实时校验回显、SA 溶剂分批蒸发（支持空间 `z_top`/`z_bottom` 排序与旧版 GRO 顺序兼容、**响应式 SA 循环状态条**、严格跨轮 `.cpt` 隔离与拓扑分子数守恒校验）及自定义分段退火曲线；
   2. `structure_tab.py` + `system_importer.py`：结构处理、盒子构建、溶剂化、加离子、`make_ndx`、GRO 校验，以及 **有机/OPV 体系首公里导入器**（导入 `MolForge` `dynamol.run_bundle.v1` 或 Sobtop/ACPYPE/LigParGen 目录，自动提取、去重并提升 `[ atomtypes ]` 并检测 LJ 冲突）；
   3. `advanced_tab.py`：伞形采样窗口批量构建、`wham`、PLUMED 元动力学与 ABF；
   4. `trajectory_tab.py`：PBC 修复流水线与轨迹剪裁拼接；
