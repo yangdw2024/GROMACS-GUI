@@ -843,6 +843,43 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "script_tmpl_sasa": {"zh": "SASA分析", "en": "SASA Analysis"},
     "script_tmpl_pca": {"zh": "PCA分析", "en": "PCA Analysis"},
     "script_tmpl_nfa_sa": {"zh": "NFA-A SA蒸发", "en": "NFA-A SA Evaporation"},
+
+    # ==================== 18. Sprint 4: 一键载入内置 Demo 02 (OPV 溶剂蒸发) + SA 蒸发循环状态横幅 ====================
+    "demo02_btn": {"zh": "📦 载入内置 Demo 02 (OPV 蒸发)", "en": "📦 Load Built-in Demo 02 (OPV Evap)"},
+    "demo02_btn_tip": {
+        "zh": "一键导入内置示例 examples/demos/02_opv_solvent_evap（给体 DON + 受体 NFA + 溶剂 CF）：校验 GRO/MDP 后自动回填 SA 蒸发参数并定位到第 4 阶段",
+        "en": "One-click import of the built-in example examples/demos/02_opv_solvent_evap (donor DON + acceptor NFA + solvent CF): validate GRO/MDP, pre-fill the SA evaporation form and jump to Stage 4",
+    },
+    "demo02_status_ok": {
+        "zh": "✅ Demo 02 已载入：{atoms} 个原子 · {attypes} 个原子类型已提升去重 · GRO 校验 {gro} · MDP 校验 {mdp} · SA 参数已回填",
+        "en": "✅ Demo 02 loaded: {atoms} atoms · {attypes} hoisted atomtypes · GRO {gro} · MDP {mdp} · SA form pre-filled",
+    },
+    "demo02_status_err": {"zh": "❌ Demo 02 载入失败：{err}", "en": "❌ Demo 02 load failed: {err}"},
+    "demo02_err_missing": {"zh": "未找到内置示例目录: {path}", "en": "built-in demo directory not found: {path}"},
+    "demo02_err_import": {"zh": "体系导入失败: {err}", "en": "system import failed: {err}"},
+    "demo02_err_exception": {"zh": "载入过程发生异常: {err}", "en": "load raised an exception: {err}"},
+    "demo02_log_ok": {
+        "zh": "[Demo 02] 已载入 OPV 溶剂蒸发示例：{atoms} 个原子，分子组成 {mols}，GRO 校验 {gro}，MDP 校验 {mdp}，SA 参数已回填（CF / 每分子 5 原子 / Z-Top / 每轮 2 个 × 2 轮），工作目录: {workdir}",
+        "en": "[Demo 02] OPV solvent-evaporation example loaded: {atoms} atoms, composition {mols}, GRO {gro}, MDP {mdp}; SA form pre-filled (CF / 5 atoms per molecule / Z-Top / 2 per loop x 2 loops), work dir: {workdir}",
+    },
+    "demo02_log_failed": {"zh": "[Demo 02] 载入失败: {err}", "en": "[Demo 02] Load failed: {err}"},
+    "sa_status_batch": {
+        "zh": "🔄 SA 蒸发循环：{direction} · 残基 {resname}（{atoms} 原子/分子）· 每轮删除 {delete} 个，共 {loops} 轮 · 合计目标 {total} 个分子{restart}",
+        "en": "🔄 SA evaporation cycle: {direction} · residue {resname} ({atoms} atoms/molecule) · {delete} per loop, {loops} loops · {total} target molecules in total{restart}",
+    },
+    "sa_status_all": {
+        "zh": "🔄 SA 蒸发：{direction} · 残基 {resname}（{atoms} 原子/分子）· 一次性删除全部 {resname} 分子",
+        "en": "🔄 SA evaporation: {direction} · residue {resname} ({atoms} atoms/molecule) · remove all {resname} molecules at once",
+    },
+    "sa_status_restart": {"zh": " · 从第 {start} 轮续跑", "en": " · resume from loop {start}"},
+    "sa_dir_bottom": {"zh": "GRO 文件末尾", "en": "GRO file end"},
+    "sa_dir_top": {"zh": "GRO 文件开头", "en": "GRO file start"},
+    "sa_dir_z_top": {"zh": "Z 轴顶部", "en": "spatial Z-top"},
+    "sa_dir_z_bottom": {"zh": "Z 轴底部", "en": "spatial Z-bottom"},
+    "sa_status_tip": {
+        "zh": "随下方蒸发配置实时更新：蒸发方向、残基名、每分子原子数、每轮删除数、循环轮数与合计目标分子数",
+        "en": "Updates live with the evaporation settings below: direction, residue name, atoms per molecule, deletions per loop, loop count and total target molecules",
+    },
 }
 
 

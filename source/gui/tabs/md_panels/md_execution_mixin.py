@@ -291,6 +291,9 @@ class MdExecutionMixin:
             self.evap_run_btn.setEnabled(not running)
         if hasattr(self, "anneal_run_btn"):
             self.anneal_run_btn.setEnabled(not running)
+        if hasattr(self, "load_demo02_btn"):
+            # 运行中禁止一键载入 Demo 02，避免覆盖正在使用的 SA 蒸发字段
+            self.load_demo02_btn.setEnabled(not running)
 
 
     def retranslate_ui(self, lang: str):

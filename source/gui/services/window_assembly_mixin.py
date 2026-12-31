@@ -49,6 +49,7 @@ class WindowAssemblyMixin:
             "evap_label_delete", "evap_delete_num", "evap_label_loops",
             "evap_loops", "evap_prefix", "evap_restart_check",
             "evap_start_loop_label", "evap_start_loop", "evap_run_btn",
+            "load_demo02_btn", "demo02_status_lbl", "sa_status_lbl",
             "anneal_gro_edit", "anneal_top_edit", "anneal_prefix",
             "anneal_mode", "anneal_table", "anneal_run_btn",
         ):

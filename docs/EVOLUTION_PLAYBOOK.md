@@ -48,3 +48,20 @@ Append-only log of autonomous evolution rounds.
   - `test_analysis_tab.py` + `test_mmpbsa_tab.py` + `test_script_tab.py`: **21 passed, 0 failed** (12.21s)
 - **Pattern Learned**: Even when `agent_dispatch_task` reports `timed_out` at 900s, always check `tailOutput` and `git status` before discarding — heavy multi-file Doubao CLI tasks often emit `cli_task_finished code: ok` right near the boundary with a complete, valid diff. Always restore `source/config/app_config.json` if offscreen tests modify splitter sizes.
 - **Next Candidate (Round 4 / Priority 4)**: Enhance OPV/organic thin-film main flow UX — strengthen one-click built-in Demo 02 (OPV solvent evaporation) guidance and live status echo on the main screen, and optimize SA annealing cycle state display. (Optional follow-up: translate runtime log lines and `QMessageBox` popups in EN mode.)
+
+## Round 4 — 2026-12-30 (Priority 4: One-Click Built-in Demo 02 OPV Loader & Reactive SA Status Banner)
+- **Scope**: Wired the built-in `examples/demos/02_opv_solvent_evap/` bundle directly into the main `MdTab` workflow UI with a one-click loader (`load_demo02_btn` + `load_builtin_demo02()`), live import/validation status echo (`demo02_status_lbl`) backed by real `import_organic_or_molforge_system` + `validate_gro_structure` + `validate_mdp_parameters` outputs, and a reactive SA annealing cycle status banner (`sa_status_lbl` / `update_sa_status_banner`) across batch/all-at-once modes and restart-loop toggles, with full EN/ZH i18n parity.
+- **Doubao CLI Collaboration**: Dispatched `task_99e7e6d40e68` via `doubao.cmd -C D:\YDW\Trae_Gromacs --permission-mode always_allow --output-format stream-json -p -` using UTF-8 prompt file `_tmp_round4_doubao_prompt.txt`. Task completed and wrote clean changes to disk before a transient gateway restart; verified independently after tunnel recovery.
+- **Changes**:
+  - Modified: `source/gui/tabs/md_tab.py` (+209/-2), `source/gui/i18n.py` (+37), `source/gui/tabs/md_panels/md_execution_mixin.py` (+3), `source/gui/services/window_assembly_mixin.py` (+1)
+  - Added: `tests/unit/test_sprint4_opv_demo02_and_sa.py` (12 unit tests covering Demo 02 one-click load, missing-path handling, SA reactive banner, and EN/ZH zero-leak)
+  - Cleanup: Deleted `_tmp_round4_doubao_prompt.txt`; `docs/engineering/RTX5060TI_GPU_TUNING_GUIDE.md` untouched.
+- **Independent Gate Results (`D:\\YDW\\Trae_Gromacs\\miniconda3\\python.exe`)**:
+  - `ruff check source tests`: PASS (`All checks passed!`, 333 ms)
+  - `source/gromacs_gui_v4.py --smoke-test`: PASS (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`, 15123 ms)
+  - `test_sprint4_opv_demo02_and_sa.py`: **12 passed, 0 failed** (6.88s)
+  - `test_md_tab.py`: **8 passed, 0 failed** (5.88s)
+  - `test_sprint2_i18n_and_workflow.py`: **13 passed, 0 failed** (5.12s)
+  - `test_sprint3_all_tabs_i18n.py`: **13 passed, 0 failed** (5.10s; confirms 0 EN Chinese leaks across all 7 tabs)
+- **Pattern Learned**: Running single test files sequentially (~5–8s each) keeps every `local_run_command` well below Tailscale/gateway proxy timeouts, whereas combining 3+ Qt test files in a single synchronous command can trigger transient `502 Bad Gateway`.
+- **Next Candidate (Round 5 / Priority 5)**: Sync `paper/paper.md` (JOSS manuscript), `README.md`, `README_ZH.md`, and `CHANGELOG.md` with Sprint 1–4 improvements; run strict `oss-engineering-redlines` audit (`ERRORS=0, WARNS=0`) and real GROMACS end-to-end validation (`tests/scientific_validation/`).
