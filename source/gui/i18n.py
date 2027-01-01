@@ -1070,6 +1070,49 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "zh": "[INFO] 提取 {count} 个新数据点 (最新时间: {last_time:.2f} ps)",
         "en": "[INFO] Extracted {count} new data point(s) (latest time: {last_time:.2f} ps)",
     },
+    # 23. ErrorDiagnosisDialog & TaskCoordinator diagnosis
+    "diag_window_title": {"zh": "错误诊断结果", "en": "Error Diagnosis Results"},
+    "diag_summary_count": {
+        "zh": "共检测到 {count} 个错误类型",
+        "en": "Detected {count} error category(ies)",
+    },
+    "diag_group_title": {
+        "zh": "诊断 {index}: {error_type} [{severity}]",
+        "en": "Diagnosis {index}: {error_type} [{severity}]",
+    },
+    "diag_label_desc": {"zh": "描述:", "en": "Description:"},
+    "diag_label_matched": {"zh": "匹配文本:", "en": "Matched Text:"},
+    "diag_group_suggestions": {"zh": "修复建议", "en": "Suggested Fixes"},
+    "diag_btn_copy": {"zh": "复制诊断信息", "en": "Copy Diagnosis"},
+    "diag_btn_close": {"zh": "关闭", "en": "Close"},
+    "diag_sev_high": {"zh": "严重", "en": "High"},
+    "diag_sev_medium": {"zh": "中等", "en": "Medium"},
+    "diag_sev_low": {"zh": "低", "en": "Low"},
+    "diag_copied_log": {
+        "zh": "诊断信息已复制到剪贴板",
+        "en": "Diagnosis copied to clipboard",
+    },
+    "diag_report_header": {"zh": "错误诊断报告", "en": "Error Diagnosis Report"},
+    "diag_report_item": {
+        "zh": "--- 诊断 {index}: {error_type} [{severity}] ---",
+        "en": "--- Diagnosis {index}: {error_type} [{severity}] ---",
+    },
+    "diag_report_desc": {"zh": "描述: {desc}", "en": "Description: {desc}"},
+    "diag_report_matched": {"zh": "匹配: {matched}", "en": "Matched: {matched}"},
+    "diag_report_suggestions": {"zh": "建议:", "en": "Suggestions:"},
+    "diag_log_banner": {"zh": "【错误诊断结果】", "en": "[Error Diagnosis Results]"},
+    "diag_log_type": {"zh": "{icon} 错误类型: {error_type}", "en": "{icon} Error Type: {error_type}"},
+    "diag_log_desc": {"zh": "   描述: {desc}", "en": "   Description: {desc}"},
+    "diag_log_suggestions": {"zh": "   建议:", "en": "   Suggestions:"},
+    "diag_log_hint": {
+        "zh": "点击日志区域的'查看错误诊断'按钮查看详细信息",
+        "en": "Click the 'View Error Diagnosis' button in the log panel for details",
+    },
+    "diag_no_errors_title": {"zh": "提示", "en": "Notice"},
+    "diag_no_errors_msg": {
+        "zh": "当前没有可诊断的错误信息",
+        "en": "There are currently no error messages to diagnose",
+    },
 }
 
 

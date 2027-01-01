@@ -15,6 +15,7 @@ from gui.qt_compat import QTimer
 from gui.qt_compat import QMessageBox
 
 from gui.dialogs.error_diagnosis import ErrorDiagnosisDialog
+from gui.i18n import tr
 from gui.workers.gromacs_worker import GromacsWorker
 from simulation.engine_adapter import (
     ENGINE_DYNAMOL,
@@ -326,7 +327,7 @@ class TaskCoordinator:
         if gui._last_diagnoses:
             gui.add_log("", "diagnosis")
             gui.add_log("=" * 60, "diagnosis")
-            gui.add_log("【错误诊断结果】", "diagnosis")
+            gui.add_log(tr("diag_log_banner"), "diagnosis")
             gui.add_log("=" * 60, "diagnosis")
 
             for diag in gui._last_diagnoses:
@@ -338,14 +339,22 @@ class TaskCoordinator:
                     severity_icon = "🟡"
 
                 gui.add_log("", "diagnosis")
-                gui.add_log(f"{severity_icon} 错误类型: {diag['error_type']}", "diagnosis")
-                gui.add_log(f"   描述: {diag['description']}", "diagnosis")
-                gui.add_log("   建议:", "diagnosis")
+                gui.add_log(
+                    tr("diag_log_type").format(
+                        icon=severity_icon, error_type=diag["error_type"]
+                    ),
+                    "diagnosis",
+                )
+                gui.add_log(
+                    tr("diag_log_desc").format(desc=diag["description"]),
+                    "diagnosis",
+                )
+                gui.add_log(tr("diag_log_suggestions"), "diagnosis")
                 for i, suggestion in enumerate(diag["suggestions"]):
                     gui.add_log(f"      {i + 1}. {suggestion}", "info")
 
             gui.add_log("=" * 60, "diagnosis")
-            gui.add_log("点击日志区域的'查看错误诊断'按钮查看详细信息", "diagnosis")
+            gui.add_log(tr("diag_log_hint"), "diagnosis")
             gui.add_log("=" * 60, "diagnosis")
 
             self.show_diagnosis_dialog()
@@ -363,7 +372,9 @@ class TaskCoordinator:
                 all_error_text = "\n".join(gui._recent_errors)
                 gui._last_diagnoses = gui._error_diagnoser.diagnose(all_error_text, gui._current_command)
             else:
-                QMessageBox.information(gui, "提示", "当前没有可诊断的错误信息")
+                QMessageBox.information(
+                    gui, tr("diag_no_errors_title"), tr("diag_no_errors_msg")
+                )
                 return
         self.show_diagnosis_dialog()
 

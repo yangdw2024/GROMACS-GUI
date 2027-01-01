@@ -302,3 +302,23 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (**`ERRORS=0 | WARNS=0`**, exit code `0`).
 - **Next Candidate (Round 21)**: Audit remaining dialogs/widgets in `source/gui/dialogs/` (such as `analysis_dialogs.py`, `opv_wizard.py`, or `structure_viewer.py`) for English-mode i18n parity and parameter validation gaps (Priority 2).
+### Round 21 (2027-01-01): Bilingual Error Diagnosis Loop, HTML-Escape Safety & Null-Parent Copy Crash Fix
+- **Baseline**: `master` @ `be25cb4` (`ahead 15` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `1/2` background slot in use by another workspace (`task_4e9ad3fb7659`).
+- **Target (Priority 2 — Error Diagnosis UX, Crash Hardening & Zero-Omission zh/en i18n)**: Harden `ErrorDiagnoser`, `ErrorDiagnosisDialog`, and `TaskCoordinator` error-diagnosis reporting with full zh/en localization, null-parent copy safety, HTML-escaped matched-text rendering, expanded real GROMACS LINCS/SETTLE warning detection, and dedicated headless unit tests.
+- **Real Defects Uncovered & Fixed**:
+  - `ErrorDiagnosisDialog._on_copy()` unconditionally called `self.parent().add_log(...)`, raising `AttributeError` when opened with `parent=None` or a parent without `add_log`.
+  - `ErrorDiagnosisDialog` rendered `diag["matched_text"]` and `diag["description"]` inside Qt rich-text `QLabel` without `html.escape()`, silently stripping `<option>` / `<command>` angle-bracket tokens common in GROMACS CLI errors.
+  - `ErrorDiagnoser` missed real GROMACS explosion logs such as `Too many LINCS warnings`, `LINCS WARNING`, and `can not be settled`, and all 22 rules + dialog labels + `TaskCoordinator` diagnosis logs were hardcoded in Chinese.
+- **Changes (4 code/test files + playbook)**:
+  - `source/gui/i18n.py`: added 21 paired zh/en translation keys (`diag_*`) for `ErrorDiagnosisDialog` and `TaskCoordinator` diagnosis output.
+  - `source/gui/dialogs/error_diagnosis.py`: added English translations (`*_en` fields) alongside existing Chinese fields for backward compatibility, expanded the LINCS/constraint regex for `LINCS WARNING` / `Too many LINCS warnings` / `can not be settled`, guarded `None` inputs, escaped rich-text labels with `html.escape()`, and made `_on_copy()` safe when `parent` or clipboard is absent.
+  - `source/gui/services/task_coordinator.py`: localized `run_error_diagnosis()` log banners/entries and `show_error_diagnosis()` empty-state dialog via `tr(...)`.
+  - `tests/unit/test_error_diagnosis.py`: added 4 headless unit tests covering bilingual LINCS/unknown/None diagnosis, English UI zero-CJK parity, HTML angle-bracket escaping, and null-parent clipboard copy safety.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted tests (`pytest tests/unit/test_error_diagnosis.py -v`): **PASS** (`4 passed in 0.34s`).
+  - Real GROMACS 2026.3 scientific validation (`pytest tests/scientific_validation -v`): **PASS** (`7 passed in 7.33s`, `0` failed).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`343 passed in 319.09s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
+- **Next Candidate (Round 22)**: Harden and localize `source/gui/dialogs/custom_template.py` — fix the real `QMessageBox.error(...)` `AttributeError` crash on save failure, fix `_on_delete()` indentation bug that clears selection even when clicking `No`, add zh/en i18n keys, and add headless unit tests (Priority 2).
