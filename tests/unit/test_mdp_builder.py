@@ -35,12 +35,14 @@ class TestSimpleMdp(unittest.TestCase):
     def test_nvt_interp(self):
         s = build_nvt_mdp(0.002, 300.0)
         self.assertIn("dt          = 0.002", s)
+        self.assertIn("nsteps      = 50000", s)
         self.assertIn("ref_t       = 300.0 300.0", s)
 
     def test_npt_interp(self):
         s = build_npt_mdp(0.002, 310.0, 1.5)
         self.assertIn("ref_t       = 310.0 310.0", s)
         self.assertIn("ref_p       = 1.5", s)
+        self.assertIn("nsteps      = 50000", s)
 
     def test_md_interp(self):
         s = build_md_mdp(0.002, 500000, 300.0, 1.0)
@@ -72,12 +74,14 @@ class TestFullMdp(unittest.TestCase):
         self.assertIn("ref_t         = 300.0", s)
         self.assertIn("gen_temp      = 300.0", s)
         self.assertIn("lincs_order   = 4", s)
+        self.assertIn("nsteps        = 50000", s)
 
     def test_npt_full_interp(self):
         s = build_full_npt_mdp(0.002, 310.0, 1.5)
         self.assertIn("ref_t         = 310.0", s)
         self.assertIn("ref_p         = 1.5", s)
         self.assertIn("pcoupl        = C-rescale", s)
+        self.assertIn("nsteps        = 100000", s)
 
     def test_md_full_interp(self):
         s = build_full_md_mdp(0.002, 1000000, 300.0, 1.0)
@@ -88,7 +92,7 @@ class TestFullMdp(unittest.TestCase):
     def test_sa_full(self):
         s = build_full_sa_mdp()
         self.assertIn("ewald-rtol    = 1e-5", s)
-        self.assertIn("nstxtcout     = 1000", s)
+        self.assertIn("nstxout-compressed = 1000", s)
 
     def test_annealing_full(self):
         s = build_full_annealing_mdp()
@@ -173,6 +177,7 @@ class TestAnnealingMdp(unittest.TestCase):
             self.assertNotIn("nstcheckpoint", mdp)
             self.assertNotIn("ns-type", mdp)
             self.assertNotIn("ns_type", mdp)
+            self.assertNotIn("nstxtcout", mdp)
 
 
 if __name__ == "__main__":

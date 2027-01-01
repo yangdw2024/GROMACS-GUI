@@ -28,6 +28,7 @@ def test_mdp_editor_templates_have_no_obsolete_gromacs_2026_keys():
         assert "nstcheckpoint" not in params, f"{name} contains obsolete nstcheckpoint"
         assert "ns-type" not in params, f"{name} contains obsolete ns-type"
         assert "ns_type" not in params, f"{name} contains obsolete ns_type"
+        assert "nstxtcout" not in params, f"{name} contains deprecated nstxtcout"
 
 
 def test_mdp_editor_generate_mdp_emits_modern_keys_and_passes_validation():

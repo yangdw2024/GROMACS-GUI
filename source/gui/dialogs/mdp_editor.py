@@ -176,7 +176,7 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         layout.addRow("能量输出频率 (nstenergy):", self.nstenergy_spin)
         layout.addRow("日志输出频率 (nstlog):", self.nstlog_spin)
         layout.addRow("检查点频率 (nstcheckpoint):", self.nstcheckpoint_spin)
-        layout.addRow("XTC轨迹频率 (nstxtcout):", self.nstxtcout_spin)
+        layout.addRow("XTC轨迹频率 (nstxout-compressed):", self.nstxtcout_spin)
         layout.addRow("XTC精度 (xtc-precision):", self.xtc_precision_spin)
 
         self.tab_widget.addTab(tab, "输出控制")

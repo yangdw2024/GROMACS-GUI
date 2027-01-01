@@ -161,6 +161,25 @@ Append-only log of autonomous evolution rounds.
   - `repo_redlines_audit.py . --strict`: `ERRORS=0 | WARNS=1` (pre-existing historical git author identity warning only; 0 source warnings)
 - **Next Candidate (Round 12)**: Audit remaining i18n/error-hint edge cases in OPV analysis & plotting dialogs (Priority 2), or evaluate `source/gui/dialogs/mdp_editor.py` i18n coverage (currently hardcoded Chinese labels) so English-mode users see fully localized MDP Editor forms.
 
+### Round 12 — Fix 1000x–500,000x NVT/NPT `nsteps` Formula Overflow & Eliminate Deprecated `nstxtcout` Across Templates (2027-01-01)
+- **Baseline & Diagnosis**: Verified local `master` HEAD `74c4810` (`ahead 6`, clean tracked tree, untracked `docs/engineering/RTX5060TI_GPU_TUNING_GUIDE.md` intact), remote CI Run `53059697618` green, and `0/2` running background tasks. Auditing remaining MDP generation paths uncovered two high-impact scientific & GROMACS 2026 compatibility bugs:
+  1. **Severe `nsteps` unit-scaling bug in `source/simulation/mdp_builder.py`**:
+     - `build_nvt_mdp(0.002, ...)` and `build_npt_mdp(0.002, ...)` computed `int(1000/dt*1000)` = `500,000,000` steps (`1000 ns` = `1 μs` instead of `100 ps` = `50,000` steps).
+     - `build_full_nvt_mdp(0.002, ...)` computed `int(50000/dt*1000)` = `25,000,000,000` steps (`50 μs`), and `build_full_npt_mdp(0.002, ...)` computed `int(100000/dt*1000)` = `50,000,000,000` steps (`100 μs`).
+  2. **Residual deprecated `nstxtcout` keys**: 5 templates in `source/simulation/mdp_builder.py` and 7 presets in `source/gui/dialogs/mdp_templates_data.py` still emitted deprecated `nstxtcout` instead of modern `nstxout-compressed`.
+- **Changes (Direct orchestrator execution, 0 external CLI / Doubao quota)**:
+  - `source/simulation/mdp_builder.py`: corrected `build_nvt_mdp`, `build_npt_mdp`, and `build_full_nvt_mdp` to `max(1, int(round(100.0 / dt)))` (`100 ps`, `50,000` steps at `2 fs`) and `build_full_npt_mdp` to `max(1, int(round(200.0 / dt)))` (`200 ps`, `100,000` steps at `2 fs`); replaced all 5 `nstxtcout` entries with `nstxout-compressed`.
+  - `source/gui/dialogs/mdp_templates_data.py`: replaced all 7 `"nstxtcout"` keys with `"nstxout-compressed"`.
+  - `source/gui/dialogs/mdp_editor.py`: updated row label from `(nstxtcout)` to `(nstxout-compressed)` while preserving `self.nstxtcout_spin` attribute compatibility.
+  - `tests/unit/test_mdp_builder.py` & `tests/unit/test_mdp_editor_codec.py`: added explicit `nsteps` value assertions (`50000` / `100000` at `dt=0.002`) and zero-`nstxtcout` regression assertions across all builder templates and editor presets.
+- **Independent Gate Results (repo conda Python)**:
+  - `python -m ruff check source tests`: PASS (`All checks passed!`)
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/unit -q`: PASS (**330 passed, 0 failed, 0 warnings**, `302.54s`)
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/scientific_validation -q`: PASS (**3 passed, 0 failed**, `2.01s`)
+  - `QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`: PASS (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`)
+  - `repo_redlines_audit.py . --strict`: `ERRORS=0 | WARNS=1` (pre-existing historical git author identity warning only; 0 source warnings)
+- **Next Candidate (Round 13)**: Localize `source/gui/dialogs/mdp_editor.py` UI labels/tooltips for English-mode parity (Priority 2) or audit `source/simulation/mdp_builder.py` remaining templates (`xtc-precision` -> `compressed-x-precision` / `tc-grps` OPV defaults) against real GROMACS 2026 `gmx grompp` zero-warning parity.
+
 
 
 

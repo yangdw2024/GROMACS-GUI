@@ -47,7 +47,7 @@ def build_nvt_mdp(dt: float, temp: float) -> str:
 define      = -DPOSRES
 integrator  = md
 dt          = {dt}
-nsteps      = {int(1000/dt*1000)}
+nsteps      = {max(1, int(round(100.0 / dt)))}
 coulombtype = PME
 rcoulomb    = 1.0
 rvdw        = 1.0
@@ -71,7 +71,7 @@ def build_npt_mdp(dt: float, temp: float, press: float) -> str:
 define      = -DPOSRES
 integrator  = md
 dt          = {dt}
-nsteps      = {int(1000/dt*1000)}
+nsteps      = {max(1, int(round(100.0 / dt)))}
 coulombtype = PME
 rcoulomb    = 1.0
 rvdw        = 1.0
@@ -205,7 +205,7 @@ def build_full_nvt_mdp(dt: float, temp: float) -> str:
 define        = -DPOSRES
 integrator    = md
 dt            = {dt}
-nsteps        = {int(50000/dt*1000)}
+nsteps        = {max(1, int(round(100.0 / dt)))}
 tinit         = 0.0
 
 cutoff-scheme = Verlet
@@ -242,7 +242,7 @@ nstvout       = 0
 nstfout       = 0
 nstenergy     = 1000
 nstlog        = 1000
-nstxtcout     = 5000
+nstxout-compressed = 5000
 xtc-precision = 1000
 """
 
@@ -253,7 +253,7 @@ def build_full_npt_mdp(dt: float, temp: float, press: float) -> str:
 define        = -DPOSRES
 integrator    = md
 dt            = {dt}
-nsteps        = {int(100000/dt*1000)}
+nsteps        = {max(1, int(round(200.0 / dt)))}
 tinit         = 0.0
 
 cutoff-scheme = Verlet
@@ -294,7 +294,7 @@ nstvout       = 0
 nstfout       = 0
 nstenergy     = 1000
 nstlog        = 1000
-nstxtcout     = 5000
+nstxout-compressed = 5000
 xtc-precision = 1000
 """
 
@@ -345,7 +345,7 @@ nstvout       = 0
 nstfout       = 0
 nstenergy     = 5000
 nstlog        = 5000
-nstxtcout     = 10000
+nstxout-compressed = 10000
 xtc-precision = 1000
 
 energygrps    = System
@@ -398,7 +398,7 @@ nstvout       = 0
 nstfout       = 0
 nstenergy     = 1000
 nstlog        = 1000
-nstxtcout     = 1000
+nstxout-compressed = 1000
 xtc-precision = 1000
 
 energygrps    = System
@@ -456,7 +456,7 @@ nstvout       = 0
 nstfout       = 0
 nstenergy     = 10000
 nstlog        = 10000
-nstxtcout     = 10000
+nstxout-compressed = 10000
 xtc-precision = 1000
 
 energygrps    = System
