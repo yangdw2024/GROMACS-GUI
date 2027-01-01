@@ -243,7 +243,7 @@ nstfout       = 0
 nstenergy     = 1000
 nstlog        = 1000
 nstxout-compressed = 5000
-xtc-precision = 1000
+compressed-x-precision = 1000
 """
 
 
@@ -295,7 +295,7 @@ nstfout       = 0
 nstenergy     = 1000
 nstlog        = 1000
 nstxout-compressed = 5000
-xtc-precision = 1000
+compressed-x-precision = 1000
 """
 
 
@@ -346,7 +346,7 @@ nstfout       = 0
 nstenergy     = 5000
 nstlog        = 5000
 nstxout-compressed = 10000
-xtc-precision = 1000
+compressed-x-precision = 1000
 
 energygrps    = System
 """
@@ -399,7 +399,7 @@ nstfout       = 0
 nstenergy     = 1000
 nstlog        = 1000
 nstxout-compressed = 1000
-xtc-precision = 1000
+compressed-x-precision = 1000
 
 energygrps    = System
 """
@@ -457,7 +457,7 @@ nstfout       = 0
 nstenergy     = 10000
 nstlog        = 10000
 nstxout-compressed = 10000
-xtc-precision = 1000
+compressed-x-precision = 1000
 
 energygrps    = System
 """

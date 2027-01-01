@@ -61,7 +61,9 @@ class MdpCodecMixin:
             self.nstxtcout_spin.setValue(int(p["nstxout-compressed"]))
         elif "nstxtcout" in p:
             self.nstxtcout_spin.setValue(int(p["nstxtcout"]))
-        if "xtc-precision" in p:
+        if "compressed-x-precision" in p:
+            self.xtc_precision_spin.setValue(int(p["compressed-x-precision"]))
+        elif "xtc-precision" in p:
             self.xtc_precision_spin.setValue(int(p["xtc-precision"]))
 
         if "cutoff-scheme" in p:
@@ -202,7 +204,7 @@ class MdpCodecMixin:
         lines.append("nstenergy = " + str(self.nstenergy_spin.value()))
         lines.append("nstlog = " + str(self.nstlog_spin.value()))
         lines.append("nstxout-compressed = " + str(self.nstxtcout_spin.value()))
-        lines.append("xtc-precision = " + str(self.xtc_precision_spin.value()))
+        lines.append("compressed-x-precision = " + str(self.xtc_precision_spin.value()))
         lines.append("")
 
         lines.append("; ============================================================")

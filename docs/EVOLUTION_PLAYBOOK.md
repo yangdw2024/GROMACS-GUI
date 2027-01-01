@@ -180,6 +180,22 @@ Append-only log of autonomous evolution rounds.
   - `repo_redlines_audit.py . --strict`: `ERRORS=0 | WARNS=1` (pre-existing historical git author identity warning only; 0 source warnings)
 - **Next Candidate (Round 13)**: Localize `source/gui/dialogs/mdp_editor.py` UI labels/tooltips for English-mode parity (Priority 2) or audit `source/simulation/mdp_builder.py` remaining templates (`xtc-precision` -> `compressed-x-precision` / `tc-grps` OPV defaults) against real GROMACS 2026 `gmx grompp` zero-warning parity.
 
+### Round 13 (2027-01-01): Replace Deprecated `xtc-precision` with `compressed-x-precision` Across Builder, Presets & Editor
+- **Baseline**: `master` @ `b4fc01c` (`ahead 7` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0` active background tasks.
+- **Target (Priority 2 — GROMACS 2026+ MDP Parity)**: Eliminate remaining deprecated `xtc-precision` key emissions across the MDP builder, preset templates, codec serializer, and editor UI label while preserving backward-compatible parsing of legacy `.mdp` files containing `xtc-precision`.
+- **Changes (6 files)**:
+  - `source/simulation/mdp_builder.py`: replaced all 5 `xtc-precision = 1000` occurrences with `compressed-x-precision = 1000`.
+  - `source/gui/dialogs/mdp_templates_data.py`: replaced all 7 `"xtc-precision": "1000"` template entries with `"compressed-x-precision": "1000"`.
+  - `source/gui/dialogs/mdp_codec_mixin.py`: updated load path to read `compressed-x-precision` first with fallback to legacy `xtc-precision`, and updated `generate_mdp()` to emit `compressed-x-precision = `.
+  - `source/gui/dialogs/mdp_editor.py`: updated UI form label from `XTC精度 (xtc-precision):` to `XTC精度 (compressed-x-precision):` while retaining `self.xtc_precision_spin`.
+  - `tests/unit/test_mdp_builder.py` & `tests/unit/test_mdp_editor_codec.py`: added zero-`xtc-precision` regression checks across builder outputs, `MDP_TEMPLATES`, and `generate_mdp()`, plus legacy `xtc-precision = 2500` load-and-reserialize roundtrip verification.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted unit + real GROMACS 2026.3 scientific validation (`pytest tests/unit/test_mdp_builder.py tests/unit/test_mdp_editor_codec.py tests/scientific_validation -q`): **PASS** (`28 passed in 6.05s`, including `3/3` scientific validation tests).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`330 passed in 303.95s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+- **Next Candidate (Round 14)**: Localize `source/gui/dialogs/mdp_editor.py` UI labels/tooltips for English-mode parity (Priority 2) or audit `source/simulation/mdp_builder.py` `tc-grps` OPV defaults against real GROMACS 2026 `gmx grompp` zero-warning parity.
+
 
 
 

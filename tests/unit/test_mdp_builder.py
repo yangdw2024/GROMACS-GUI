@@ -178,6 +178,7 @@ class TestAnnealingMdp(unittest.TestCase):
             self.assertNotIn("ns-type", mdp)
             self.assertNotIn("ns_type", mdp)
             self.assertNotIn("nstxtcout", mdp)
+            self.assertNotIn("xtc-precision", mdp)
 
 
 if __name__ == "__main__":

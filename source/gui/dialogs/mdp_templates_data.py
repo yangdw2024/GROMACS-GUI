@@ -84,7 +84,7 @@ MDP_TEMPLATES = {
         "nstenergy": "50000",
         "nstlog": "50000",
         "nstxout-compressed": "50000",
-        "xtc-precision": "1000",
+        "compressed-x-precision": "1000",
         "energygrps": "System",
     },
     "NPT-2 (进一步平衡, 2ns)": {
@@ -125,7 +125,7 @@ MDP_TEMPLATES = {
         "nstenergy": "100000",
         "nstlog": "100000",
         "nstxout-compressed": "100000",
-        "xtc-precision": "1000",
+        "compressed-x-precision": "1000",
         "energygrps": "System",
     },
     "MD (生产模拟, 10ns)": {
@@ -166,7 +166,7 @@ MDP_TEMPLATES = {
         "nstenergy": "100000",
         "nstlog": "100000",
         "nstxout-compressed": "100000",
-        "xtc-precision": "1000",
+        "compressed-x-precision": "1000",
         "energygrps": "System",
     },
     "SA溶剂蒸发 (10ps/轮)": {
@@ -206,7 +206,7 @@ MDP_TEMPLATES = {
         "nstfout": "1000",
         "nstenergy": "1000",
         "nstxout-compressed": "1000",
-        "xtc-precision": "1000",
+        "compressed-x-precision": "1000",
     },
     "evapDIO (删添加剂, 1ns)": {
         "integrator": "md",
@@ -245,7 +245,7 @@ MDP_TEMPLATES = {
         "nstfout": "10000",
         "nstenergy": "1000",
         "nstxout-compressed": "1000",
-        "xtc-precision": "1000",
+        "compressed-x-precision": "1000",
     },
     "退火 (温度循环)": {
         "integrator": "md",
@@ -289,7 +289,7 @@ MDP_TEMPLATES = {
         "nstenergy": "10000",
         "nstlog": "10000",
         "nstxout-compressed": "10000",
-        "xtc-precision": "1000",
+        "compressed-x-precision": "1000",
         "energygrps": "System",
     },
     "MD2 (最终生产模拟)": {
@@ -330,7 +330,7 @@ MDP_TEMPLATES = {
         "nstenergy": "100000",
         "nstlog": "100000",
         "nstxout-compressed": "100000",
-        "xtc-precision": "1000",
+        "compressed-x-precision": "1000",
         "energygrps": "System",
     },
 }
