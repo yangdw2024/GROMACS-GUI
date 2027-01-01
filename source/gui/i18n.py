@@ -1050,6 +1050,26 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "mon_curve_x_axis": {"zh": "时间 (ps)", "en": "Time (ps)"},
     "mon_curve_current_fmt": {"zh": "当前: {val:.3f}", "en": "Current: {val:.3f}"},
     "mon_curve_no_data": {"zh": "暂无数据", "en": "No data"},
+    # 22. DataExtractorThread
+    "mon_ext_started": {"zh": "[INFO] 数据提取线程已启动", "en": "[INFO] Data extraction thread started"},
+    "mon_ext_stopped": {"zh": "[INFO] 数据提取线程已停止", "en": "[INFO] Data extraction thread stopped"},
+    "mon_ext_edr_missing": {"zh": "EDR文件不存在: {path}", "en": "EDR file does not exist: {path}"},
+    "mon_ext_loop_error": {"zh": "提取数据时出错: {err}", "en": "Error extracting data: {err}"},
+    "mon_ext_gmx_invalid": {
+        "zh": "GROMACS可执行文件无效或未设置: {path}",
+        "en": "GROMACS executable is invalid or not set: {path}",
+    },
+    "mon_ext_cmd_failed": {
+        "zh": "gmx energy 命令失败 (returncode={rc}): {out}",
+        "en": "gmx energy command failed (returncode={rc}): {out}",
+    },
+    "mon_ext_no_xvg": {"zh": "xvg输出文件未生成", "en": "XVG output file was not generated"},
+    "mon_ext_timeout": {"zh": "gmx energy 命令超时", "en": "gmx energy command timed out"},
+    "mon_ext_failed": {"zh": "数据提取失败: {err}", "en": "Data extraction failed: {err}"},
+    "mon_ext_points": {
+        "zh": "[INFO] 提取 {count} 个新数据点 (最新时间: {last_time:.2f} ps)",
+        "en": "[INFO] Extracted {count} new data point(s) (latest time: {last_time:.2f} ps)",
+    },
 }
 
 

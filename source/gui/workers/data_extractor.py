@@ -5,13 +5,17 @@
 """
 
 import os
+import re
 import subprocess
 import sys
 import time
 
+from gui.i18n import tr
 from gui.qt_compat import pyqtSignal, QThread
 
 from core.io_safety import kill_process_tree, read_text_file_safe
+
+_XVG_LEGEND_RE = re.compile(r'^@\s*s(\d+)\s+legend\s+"([^"]+)"')
 
 
 # =============================================================================
@@ -51,12 +55,12 @@ class DataExtractorThread(QThread):
     def run(self):
         self._running = True
         self._last_time = -1.0
-        self.log_signal.emit("[INFO] 数据提取线程已启动")
+        self.log_signal.emit(tr("mon_ext_started"))
 
         while self._running:
             try:
                 if not self._edr_path or not os.path.isfile(self._edr_path):
-                    self.error_signal.emit(f"EDR文件不存在: {self._edr_path}")
+                    self.error_signal.emit(tr("mon_ext_edr_missing").format(path=self._edr_path))
                     self._sleep_interval()
                     continue
 
@@ -65,11 +69,11 @@ class DataExtractorThread(QThread):
                     self.data_signal.emit(data)
 
             except Exception as e:
-                self.error_signal.emit(f"提取数据时出错: {str(e)}")
+                self.error_signal.emit(tr("mon_ext_loop_error").format(err=str(e)))
 
             self._sleep_interval()
 
-        self.log_signal.emit("[INFO] 数据提取线程已停止")
+        self.log_signal.emit(tr("mon_ext_stopped"))
 
     def _sleep_interval(self):
         for _ in range(self._interval * 10):
@@ -82,10 +86,11 @@ class DataExtractorThread(QThread):
 
         tmp_dir = tempfile.gettempdir()
         xvg_path = os.path.join(tmp_dir, f"sim_monitor_{int(time.time() * 1000)}.xvg")
+        process = None
 
         try:
             if not self._gmx_exe or not os.path.isfile(self._gmx_exe):
-                raise Exception(f"GROMACS可执行文件无效或未设置: {self._gmx_exe}")
+                raise Exception(tr("mon_ext_gmx_invalid").format(path=self._gmx_exe))
 
             input_str = "\n".join(self._energy_items) + "\n"
 
@@ -122,10 +127,12 @@ class DataExtractorThread(QThread):
             stdout, _ = process.communicate(input=input_str, timeout=30)
 
             if process.returncode != 0:
-                raise Exception(f"gmx energy 命令失败 (returncode={process.returncode}): {stdout[-500:]}")
+                raise Exception(
+                    tr("mon_ext_cmd_failed").format(rc=process.returncode, out=stdout[-500:])
+                )
 
             if not os.path.isfile(xvg_path):
-                raise Exception("xvg输出文件未生成")
+                raise Exception(tr("mon_ext_no_xvg"))
 
             result = self._parse_xvg(xvg_path)
             return result
@@ -133,9 +140,9 @@ class DataExtractorThread(QThread):
         except subprocess.TimeoutExpired:
             if process:
                 kill_process_tree(process)
-            raise Exception("gmx energy 命令超时")
+            raise Exception(tr("mon_ext_timeout"))
         except Exception as e:
-            raise Exception(f"数据提取失败: {str(e)}")
+            raise Exception(tr("mon_ext_failed").format(err=str(e)))
         finally:
             if os.path.isfile(xvg_path):
                 try:
@@ -144,21 +151,42 @@ class DataExtractorThread(QThread):
                     pass
 
     def _parse_xvg(self, xvg_path):
+        canonical_keys = [item.replace("-", " ") for item in self._energy_items]
+        key_lookup = {k.lower(): k for k in canonical_keys}
         result = {"time": []}
-        for item in self._energy_items:
-            key = item.replace("-", " ")
+        for key in canonical_keys:
             result[key] = []
 
         content = read_text_file_safe(xvg_path)
-        for line in content.splitlines():
-            line = line.strip()
-            if not line:
+        lines = content.splitlines()
+
+        # Map @ sN legend "..." headers so EDR term order cannot scramble columns
+        legend_map = {}
+        for raw_line in lines:
+            line = raw_line.strip()
+            if not line.startswith("@"):
                 continue
-            if line.startswith("#") or line.startswith("@"):
+            m = _XVG_LEGEND_RE.match(line)
+            if m:
+                col_idx = int(m.group(1))
+                norm_name = m.group(2).strip().replace("-", " ").lower()
+                if norm_name in key_lookup:
+                    legend_map[col_idx] = key_lookup[norm_name]
+
+        col_pairs = (
+            sorted(legend_map.items())
+            if legend_map
+            else list(enumerate(canonical_keys))
+        )
+        min_cols = max((idx for idx, _ in col_pairs), default=-1) + 2
+
+        for raw_line in lines:
+            line = raw_line.strip()
+            if not line or line.startswith("#") or line.startswith("@"):
                 continue
 
             parts = line.split()
-            if len(parts) < len(self._energy_items) + 1:
+            if len(parts) < min_cols:
                 continue
 
             try:
@@ -166,10 +194,9 @@ class DataExtractorThread(QThread):
                 if t <= self._last_time:
                     continue
 
+                row_vals = [(key, float(parts[col_idx + 1])) for col_idx, key in col_pairs]
                 result["time"].append(t)
-                for i, item in enumerate(self._energy_items):
-                    key = item.replace("-", " ")
-                    val = float(parts[i + 1])
+                for key, val in row_vals:
                     result[key].append(val)
 
             except (ValueError, IndexError):
@@ -177,6 +204,8 @@ class DataExtractorThread(QThread):
 
         if result["time"]:
             self._last_time = result["time"][-1]
-            self.log_signal.emit(f"[INFO] 提取 {len(result['time'])} 个新数据点 (最新时间: {self._last_time:.2f} ps)")
+            self.log_signal.emit(
+                tr("mon_ext_points").format(count=len(result["time"]), last_time=self._last_time)
+            )
 
         return result

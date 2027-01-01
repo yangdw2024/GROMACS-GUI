@@ -242,3 +242,18 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): `ERRORS=0` (0 source/doc warnings; only pre-existing historical git author placeholder warning).
 - **Next Candidate (Round 17)**: Expand `tests/scientific_validation/` real GROMACS 2026 coverage for `mdp_builder.py` OPV/system workflows (Priority 4) or audit remaining dialog/worker modules (such as `source/gui/workers/data_extractor.py`) for English-mode i18n parity (Priority 2).
+
+### Round 17 (2027-01-01): Fix XVG Legend Column-Scrambling Bug & Localize `DataExtractorThread`
+- **Baseline**: `master` @ `dcb160d` (`ahead 11` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0` active background tasks.
+- **Target (Priority 2 — Real-Time Monitor Scientific Accuracy & i18n Parity)**: Fix a real scientific column-scrambling bug in `DataExtractorThread._parse_xvg()` where GROMACS `gmx energy` outputs columns in EDR term index order (e.g. `Potential`, `Total Energy`, `Temperature`, `Pressure`) rather than stdin selection order, guard `process` against `UnboundLocalError` on timeout, and localize all 10 hardcoded Chinese worker logs/errors for full English-mode parity with `SimulationMonitorDialog`.
+- **Changes (3 code/test files)**:
+  - `source/gui/i18n.py`: added section 22 (`mon_ext_*` keys, 10 complete `zh`/`en` pairs) covering thread lifecycle logs, missing-EDR/invalid-GROMACS/command-failure/timeout errors, and incremental point-extraction logs.
+  - `source/gui/workers/data_extractor.py`: parsed `@ s<N> legend "<name>"` headers in `_parse_xvg()` to map each XVG column by canonical energy term name (with backward-compatible positional fallback when legends are absent), initialized `process = None` before `try:` in `_extract_data()`, and wired all 10 log/error messages through `tr()`.
+  - `tests/unit/test_data_extractor.py`: added 3 headless unit tests verifying EDR-order legend column mapping (`Potential`, `Total Energy`, `Temperature`, `Pressure`) + incremental `_last_time` filtering, legend-less positional fallback, and localized `en`/`zh` error messages with zero CJK in English mode.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted extractor + monitor + i18n suite (`pytest tests/unit/test_data_extractor.py tests/unit/test_simulation_monitor.py tests/unit/test_i18n.py tests/unit/test_sprint3_all_tabs_i18n.py -q`): **PASS** (`24 passed in 31.52s`).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`339 passed in 309.20s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): `ERRORS=0` (0 source/doc warnings; only pre-existing historical git author placeholder warning).
+- **Next Candidate (Round 18)**: Expand `tests/scientific_validation/test_real_gromacs_parity.py` with real GROMACS 2026.3 `gmx energy` -> `DataExtractorThread._parse_xvg()` and `mdp_builder.py` OPV/system `gmx grompp` zero-warning parity tests (Priority 4).
