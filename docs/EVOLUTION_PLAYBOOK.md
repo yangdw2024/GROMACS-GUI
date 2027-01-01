@@ -257,3 +257,19 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): `ERRORS=0` (0 source/doc warnings; only pre-existing historical git author placeholder warning).
 - **Next Candidate (Round 18)**: Expand `tests/scientific_validation/test_real_gromacs_parity.py` with real GROMACS 2026.3 `gmx energy` -> `DataExtractorThread._parse_xvg()` and `mdp_builder.py` OPV/system `gmx grompp` zero-warning parity tests (Priority 4).
+
+### Round 18 (2027-01-01): Expand Real GROMACS 2026.3 Scientific Parity & Fix Windows `%TEMP%` Extraction Failure
+- **Baseline**: `master` @ `ac2804a` (`ahead 12` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0` active background tasks.
+- **Target (Priority 4 — Real GROMACS 2026.3 Scientific Validation Coverage)**: Expand `tests/scientific_validation/test_real_gromacs_parity.py` to verify all 5 simplified `mdp_builder.py` templates under real `gmx grompp -maxwarn 0` and cross-check `DataExtractorThread._extract_data()` directly against independent single-term `gmx energy` oracles on a real NVT run.
+- **Real Production Bug Uncovered & Fixed**:
+  - Executing `DataExtractorThread._extract_data()` against real GROMACS 2026.3 on Windows immediately exposed a `File input/output error` when writing temporary `.xvg` files to system `%TEMP%` under Low-Integrity/sandboxed `gmx.exe` permissions, plus missing `gmx` `bin/` `PATH` prepending for bundled DLL resolution and missing explicit `0\n` stdin terminator.
+- **Changes (2 code/test files)**:
+  - `source/gui/workers/data_extractor.py`: staged the temporary `.sim_monitor_<ts>.xvg` inside the writable simulation `work_dir` (with `tempfile.gettempdir()` fallback only if `work_dir` is missing), prepended `os.path.dirname(self._gmx_exe)` to subprocess `PATH`, and appended `0\n` to `gmx energy` stdin.
+  - `tests/scientific_validation/test_real_gromacs_parity.py`: added `test_real_gmx_builder_templates_grompp_zero_warning_parity` (all 5 simplified templates: `ions`, `em`, `nvt`, `npt`, `md` compile with `-maxwarn 0` and zero obsolete/deprecated notices) and `test_real_gmx_data_extractor_multi_series_parity` (real NVT `.edr` -> `DataExtractorThread._extract_data()` matches independent single-term `Potential` and `Temperature` `gmx energy` oracles within `1e-3`, plus incremental `_last_time` empty-second-pass check).
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Real GROMACS 2026.3 scientific validation (`pytest tests/scientific_validation -v`): **PASS** (**5 passed in 2.34s**, `0` failed).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`339 passed in 336.07s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): `ERRORS=0` (0 source/doc warnings; only pre-existing historical git author placeholder warning).
+- **Next Candidate (Round 19)**: Audit remaining dialogs/wizards (e.g., `source/gui/dialogs/` or OPV analysis/plotting dialogs) for English-mode i18n parity (Priority 2), or extend `tests/scientific_validation/test_real_gromacs_parity.py` to cover full-template `build_full_*_mdp()` functions under real `gmx grompp -maxwarn 0` (Priority 4).

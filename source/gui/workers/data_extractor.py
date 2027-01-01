@@ -84,45 +84,44 @@ class DataExtractorThread(QThread):
     def _extract_data(self):
         import tempfile
 
-        tmp_dir = tempfile.gettempdir()
-        xvg_path = os.path.join(tmp_dir, f"sim_monitor_{int(time.time() * 1000)}.xvg")
+        work_dir = self._work_dir if self._work_dir else os.path.dirname(self._edr_path)
+        if not work_dir:
+            work_dir = os.getcwd()
+
+        xvg_dir = work_dir if os.path.isdir(work_dir) else tempfile.gettempdir()
+        xvg_path = os.path.join(xvg_dir, f".sim_monitor_{int(time.time() * 1000)}.xvg")
         process = None
 
         try:
             if not self._gmx_exe or not os.path.isfile(self._gmx_exe):
                 raise Exception(tr("mon_ext_gmx_invalid").format(path=self._gmx_exe))
 
-            input_str = "\n".join(self._energy_items) + "\n"
+            input_str = "\n".join(self._energy_items) + "\n0\n"
 
             cmd = [self._gmx_exe, "energy", "-f", self._edr_path, "-o", xvg_path]
 
-            work_dir = self._work_dir if self._work_dir else os.path.dirname(self._edr_path)
-            if not work_dir:
-                work_dir = os.getcwd()
+            env = os.environ.copy()
+            gmx_bin_dir = os.path.dirname(os.path.abspath(self._gmx_exe))
+            if gmx_bin_dir:
+                env["PATH"] = gmx_bin_dir + os.pathsep + env.get("PATH", "")
 
+            popen_kwargs = {
+                "cwd": work_dir,
+                "env": env,
+                "stdin": subprocess.PIPE,
+                "stdout": subprocess.PIPE,
+                "stderr": subprocess.STDOUT,
+                "text": True,
+                "encoding": "utf-8",
+                "errors": "replace",
+                "shell": False,
+            }
             if sys.platform.startswith("win"):
                 startupinfo = subprocess.STARTUPINFO()
                 startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-                process = subprocess.Popen(
-                    cmd,
-                    cwd=work_dir,
-                    stdin=subprocess.PIPE,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    text=True, encoding="utf-8", errors="replace",
-                    startupinfo=startupinfo,
-                    shell=False
-                )
-            else:
-                process = subprocess.Popen(
-                    cmd,
-                    cwd=work_dir,
-                    stdin=subprocess.PIPE,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    text=True, encoding="utf-8", errors="replace",
-                    shell=False
-                )
+                popen_kwargs["startupinfo"] = startupinfo
+
+            process = subprocess.Popen(cmd, **popen_kwargs)
 
             stdout, _ = process.communicate(input=input_str, timeout=30)
 

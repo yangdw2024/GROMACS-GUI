@@ -23,7 +23,16 @@ from pathlib import Path
 import pytest
 
 from core.env_diagnostics import parse_gmx_version_output, probe_gromacs_environments
-from simulation.mdp_builder import build_annealing_mdp
+from gui.qt_compat import QApplication
+from gui.workers.data_extractor import DataExtractorThread
+from simulation.mdp_builder import (
+    build_annealing_mdp,
+    build_em_mdp,
+    build_ions_mdp,
+    build_md_mdp,
+    build_npt_mdp,
+    build_nvt_mdp,
+)
 from simulation.scientific_plotting import (
     export_xvg_data_table,
     parse_xvg_dataset,
@@ -293,4 +302,178 @@ def _run_real_gmx_sa_and_plot(gmx_exe: str, work_dir: Path):
         )
     assert Path(saved[0]).is_file()
     assert not caught, f"Unexpected plotting warnings on real SA XVG: {[str(w.message) for w in caught]}"
+def _write_opv_dimer_system(work_dir: Path) -> None:
+    """Write a neutral 4-dimer polar OPV-like test system (8 atoms, 3.6 nm cubic box)."""
+    dimer_origins = [
+        (0.9, 0.9, 0.9),
+        (2.1, 0.9, 0.9),
+        (0.9, 2.1, 2.1),
+        (2.1, 2.1, 2.1),
+    ]
+    gro_lines = ["Four Neutral Polar Dimers Parity", f"{len(dimer_origins) * 2}"]
+    atom_idx = 0
+    for mol_idx, (x, y, z) in enumerate(dimer_origins, start=1):
+        atom_idx += 1
+        gro_lines.append(f"{mol_idx:5d}DON     C1{atom_idx:5d}{x:8.3f}{y:8.3f}{z:8.3f}")
+        atom_idx += 1
+        gro_lines.append(f"{mol_idx:5d}DON     C2{atom_idx:5d}{x + 0.140:8.3f}{y:8.3f}{z:8.3f}")
+    gro_lines.append("   3.60000   3.60000   3.60000")
+    (work_dir / "opv_dimer.gro").write_text("\n".join(gro_lines) + "\n", encoding="utf-8")
 
+    (work_dir / "opv_dimer.top").write_text(
+        "[ defaults ]\n"
+        "1 2 yes 0.5 0.8333\n\n"
+        "[ atomtypes ]\n"
+        "CA 6 12.011 0.000 A 0.340 0.360\n\n"
+        "[ moleculetype ]\n"
+        "DON 1\n\n"
+        "[ atoms ]\n"
+        "1 CA 1 DON C1 1  0.150 12.011\n"
+        "2 CA 1 DON C2 1 -0.150 12.011\n\n"
+        "[ bonds ]\n"
+        "1 2 1 0.140 250000.0\n\n"
+        "[ system ]\n"
+        "Four Neutral Polar Dimers Parity\n\n"
+        "[ molecules ]\n"
+        f"DON {len(dimer_origins)}\n",
+        encoding="utf-8",
+    )
+
+
+def _adapt_system_mdp(mdp_text: str) -> str:
+    """Adapt Protein/Non-Protein template coupling groups to a single-group organic System."""
+    return (
+        mdp_text.replace("define      = -DPOSRES\n", "")
+        .replace("tc-grps     = Protein Non-Protein", "tc-grps     = System")
+        .replace("tau_t       = 0.1 0.1", "tau_t       = 0.1")
+        .replace("ref_t       = 300 300", "ref_t       = 300")
+        .replace("ref_t       = 300.0 300.0", "ref_t       = 300.0")
+    )
+
+
+def test_real_gmx_builder_templates_grompp_zero_warning_parity(gmx_exe: str, tmp_path: Path):
+    """Verify all 5 simplified mdp_builder templates compile cleanly under real GROMACS grompp -maxwarn 0."""
+    run_dir, cleanup = _make_gmx_run_dir(gmx_exe, tmp_path)
+    try:
+        _write_opv_dimer_system(run_dir)
+        templates = {
+            "ions": build_ions_mdp(),
+            "em": build_em_mdp(),
+            "nvt": _adapt_system_mdp(build_nvt_mdp(0.002, 300.0)),
+            "npt": _adapt_system_mdp(build_npt_mdp(0.002, 300.0, 1.0)),
+            "md": _adapt_system_mdp(build_md_mdp(0.002, 50, 300.0, 1.0)),
+        }
+        for name, mdp_text in templates.items():
+            mdp_file = run_dir / f"{name}.mdp"
+            mdp_file.write_text(mdp_text, encoding="utf-8")
+            grompp = _run_gmx(
+                gmx_exe,
+                [
+                    "grompp",
+                    "-f",
+                    f"{name}.mdp",
+                    "-c",
+                    "opv_dimer.gro",
+                    "-p",
+                    "opv_dimer.top",
+                    "-o",
+                    f"{name}.tpr",
+                    "-maxwarn",
+                    "0",
+                ],
+                run_dir,
+            )
+            assert grompp.returncode == 0, f"{name}.mdp grompp failed:\n{grompp.stderr}"
+            combined_out = (grompp.stdout + "\n" + grompp.stderr).lower()
+            assert "ignoring obsolete mdp entry" not in combined_out, (
+                f"{name}.mdp triggered obsolete entry notice:\n{grompp.stderr}"
+            )
+            assert "deprecated" not in combined_out, (
+                f"{name}.mdp triggered deprecation notice:\n{grompp.stderr}"
+            )
+    finally:
+        if cleanup and run_dir.exists():
+            shutil.rmtree(run_dir, ignore_errors=True)
+
+
+def test_real_gmx_data_extractor_multi_series_parity(gmx_exe: str, tmp_path: Path):
+    """Verify DataExtractorThread._extract_data() matches independent single-term gmx energy oracles."""
+    app = QApplication.instance()
+    if app is None:
+        app = QApplication([])
+
+    run_dir, cleanup = _make_gmx_run_dir(gmx_exe, tmp_path)
+    try:
+        _write_opv_dimer_system(run_dir)
+        nvt_mdp = (
+            _adapt_system_mdp(build_nvt_mdp(0.002, 300.0))
+            .replace("nsteps      = 50000", "nsteps      = 20")
+            .replace("nstenergy   = 5000", "nstenergy   = 5")
+            .replace("nstlog      = 5000", "nstlog      = 5")
+            + "gen-vel     = yes\ngen-temp    = 300\ngen-seed    = 42\n"
+        )
+        (run_dir / "nvt_mon.mdp").write_text(nvt_mdp, encoding="utf-8")
+
+        grompp = _run_gmx(
+            gmx_exe,
+            [
+                "grompp",
+                "-f",
+                "nvt_mon.mdp",
+                "-c",
+                "opv_dimer.gro",
+                "-p",
+                "opv_dimer.top",
+                "-o",
+                "nvt_mon.tpr",
+                "-maxwarn",
+                "0",
+            ],
+            run_dir,
+        )
+        assert grompp.returncode == 0, f"nvt_mon grompp failed:\n{grompp.stderr}"
+
+        mdrun = _run_gmx(
+            gmx_exe,
+            ["mdrun", "-deffnm", "nvt_mon", "-nt", "1", "-nb", "cpu", "-pme", "cpu"],
+            run_dir,
+        )
+        assert mdrun.returncode == 0, f"nvt_mon mdrun failed:\n{mdrun.stderr}"
+
+        # Independent single-term gmx energy oracles
+        pot_res = _run_gmx(
+            gmx_exe,
+            ["energy", "-f", "nvt_mon.edr", "-o", "oracle_pot.xvg"],
+            run_dir,
+            stdin_text="Potential\n0\n",
+        )
+        assert pot_res.returncode == 0, f"oracle Potential failed:\n{pot_res.stderr}"
+        temp_res = _run_gmx(
+            gmx_exe,
+            ["energy", "-f", "nvt_mon.edr", "-o", "oracle_temp.xvg"],
+            run_dir,
+            stdin_text="Temperature\n0\n",
+        )
+        assert temp_res.returncode == 0, f"oracle Temperature failed:\n{temp_res.stderr}"
+
+        oracle_pot = parse_xvg_dataset(str(run_dir / "oracle_pot.xvg"))
+        oracle_temp = parse_xvg_dataset(str(run_dir / "oracle_temp.xvg"))
+
+        # Multi-series extraction via DataExtractorThread (must map by @ sN legend, not stdin order)
+        worker = DataExtractorThread()
+        worker.set_gmx_exe(gmx_exe)
+        worker.set_edr_path(str(run_dir / "nvt_mon.edr"), str(run_dir))
+
+        extracted = worker._extract_data()
+        assert len(extracted["time"]) >= 3
+        assert extracted["time"] == pytest.approx(oracle_temp["x"], abs=1e-4)
+        assert extracted["Temperature"] == pytest.approx(oracle_temp["y_series"][0], abs=1e-3)
+        assert extracted["Potential"] == pytest.approx(oracle_pot["y_series"][0], abs=1e-3)
+        assert all(val > 0.0 for val in extracted["Temperature"])
+
+        # Second call with unchanged EDR emits 0 new points due to _last_time filtering
+        incremental = worker._extract_data()
+        assert incremental["time"] == []
+    finally:
+        if cleanup and run_dir.exists():
+            shutil.rmtree(run_dir, ignore_errors=True)
