@@ -10,6 +10,7 @@ from gui.qt_compat import QWidget, QSizePolicy
 from gui.qt_compat import Qt, QRect, QPointF
 
 
+from gui.i18n import tr
 from gui.qt_compat import QFont, QColor, QPainter, QPen
 
 
@@ -118,7 +119,7 @@ class CurveWidget(QWidget):
                 painter.setFont(QFont("Arial", 8))
                 painter.drawText(QRect(plot_rect.left(), plot_rect.bottom() + 20,
                                        plot_rect.width(), 15),
-                                 Qt.AlignCenter, "时间 (ps)")
+                                 Qt.AlignCenter, tr("mon_curve_x_axis"))
 
                 pen = QPen(self._color)
                 pen.setWidth(2)
@@ -140,13 +141,13 @@ class CurveWidget(QWidget):
                     last_t, last_v = self._data[-1]
                     painter.setPen(QColor(40, 40, 40))
                     painter.setFont(QFont("Arial", 9, QFont.Bold))
-                    text = f"当前: {last_v:.3f}"
+                    text = tr("mon_curve_current_fmt").format(val=last_v)
                     painter.drawText(QRect(plot_rect.right() - 120, 2, 115, 20),
                                      Qt.AlignRight | Qt.AlignVCenter, text)
             else:
                 painter.setPen(QColor(150, 150, 150))
                 painter.setFont(QFont("Arial", 10))
-                painter.drawText(plot_rect, Qt.AlignCenter, "暂无数据")
+                painter.drawText(plot_rect, Qt.AlignCenter, tr("mon_curve_no_data"))
                 painter.setPen(QColor(50, 50, 50))
                 painter.setFont(QFont("Arial", 9, QFont.Bold))
                 painter.drawText(QRect(plot_rect.left(), 2, plot_rect.width(), 20),

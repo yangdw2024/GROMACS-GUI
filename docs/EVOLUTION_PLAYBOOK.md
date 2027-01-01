@@ -227,8 +227,18 @@ Append-only log of autonomous evolution rounds.
   - Redlines audit (`repo_redlines_audit.py . --strict`): `ERRORS=0` (0 source/doc warnings; only pre-existing historical git author placeholder warning).
 - **Next Candidate (Round 16)**: Localize `source/gui/dialogs/simulation_monitor.py` for English-mode parity (Priority 2) or expand `tests/scientific_validation/` real GROMACS 2026 coverage for `mdp_builder.py` OPV/system workflows (Priority 4).
 
-
-
-
-
-
+### Round 16 (2027-01-01): Full `zh`/`en` Localization of `SimulationMonitorDialog` & `CurveWidget`
+- **Baseline**: `master` @ `ee89cb3` (`ahead 10` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`).
+- **Target (Priority 2 — Internationalization Parity)**: Eliminate all hardcoded Chinese UI strings in `SimulationMonitorDialog` and its custom-painted `CurveWidget` canvas so English mode renders with zero CJK leakage across controls, curve axes, live readouts, file/warning dialogs, and monitor logs, backed by dedicated headless unit tests.
+- **Changes (4 code/test files)**:
+  - `source/gui/i18n.py`: added section 21 (`mon_*` keys, 36 complete `zh`/`en` pairs) covering dialog title, group boxes, control buttons, curve axis/empty/current labels, formatted live readouts, file picker dialogs, start validation warnings, and runtime log entries.
+  - `source/gui/dialogs/simulation_monitor.py`: wired all static widgets, curve `y_label`s, live value formatting in `_on_data_received()`, reset labels in `_on_clear()`, file picker, warning boxes, and log messages through `tr()`.
+  - `source/gui/widgets/curve_widget.py`: localized the 3 custom-painted canvas strings (`"时间 (ps)"`, `"当前: {val:.3f}"`, `"暂无数据"`) through `tr()` so the monitor plots match the active language.
+  - `tests/unit/test_simulation_monitor.py`: added 3 headless PySide6 unit tests covering English-mode zero-CJK inspection, `load_edr()` / `_on_data_received()` / `_on_clear()` runtime flow + `CurveWidget.grab()` repaint, localized start-validation warnings, and Chinese-mode parity.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted monitor + i18n suite (`pytest tests/unit/test_simulation_monitor.py tests/unit/test_i18n.py tests/unit/test_sprint3_all_tabs_i18n.py -q`): **PASS** (`21 passed in 27.26s`).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`336 passed in 318.92s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): `ERRORS=0` (0 source/doc warnings; only pre-existing historical git author placeholder warning).
+- **Next Candidate (Round 17)**: Expand `tests/scientific_validation/` real GROMACS 2026 coverage for `mdp_builder.py` OPV/system workflows (Priority 4) or audit remaining dialog/worker modules (such as `source/gui/workers/data_extractor.py`) for English-mode i18n parity (Priority 2).

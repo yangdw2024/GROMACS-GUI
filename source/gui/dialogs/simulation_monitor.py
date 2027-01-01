@@ -21,6 +21,7 @@ from gui.qt_compat import QFont, QColor
 from gui.widgets.curve_widget import CurveWidget
 
 
+from gui.i18n import tr
 from gui.workers.data_extractor import DataExtractorThread
 
 
@@ -30,7 +31,7 @@ from gui.workers.data_extractor import DataExtractorThread
 class SimulationMonitorDialog(QDialog):
     def __init__(self, parent=None, work_dir="", gmx_exe=""):
         super().__init__(parent)
-        self.setWindowTitle("实时模拟监控面板")
+        self.setWindowTitle(tr("mon_title"))
         self.resize(900, 700)
         self._work_dir = work_dir
         self._edr_path = ""
@@ -41,26 +42,26 @@ class SimulationMonitorDialog(QDialog):
     def _create_ui(self):
         main_layout = QVBoxLayout(self)
 
-        top_group = QGroupBox("控制设置")
+        top_group = QGroupBox(tr("mon_grp_controls"))
         top_layout = QHBoxLayout(top_group)
 
-        edr_label = QLabel("EDR文件:")
+        edr_label = QLabel(tr("mon_lbl_edr"))
         self.edr_edit = QLineEdit()
         self.edr_edit.setReadOnly(True)
-        self.btn_browse = QPushButton("浏览...")
+        self.btn_browse = QPushButton(tr("mon_btn_browse"))
         self.btn_browse.clicked.connect(self._browse_edr)
 
-        interval_label = QLabel("刷新间隔(秒):")
+        interval_label = QLabel(tr("mon_lbl_interval"))
         self.interval_spin = QSpinBox()
         self.interval_spin.setRange(1, 60)
         self.interval_spin.setValue(5)
 
-        self.btn_start = QPushButton("开始监控")
+        self.btn_start = QPushButton(tr("mon_btn_start"))
         self.btn_start.clicked.connect(self._on_start)
-        self.btn_stop = QPushButton("停止监控")
+        self.btn_stop = QPushButton(tr("mon_btn_stop"))
         self.btn_stop.clicked.connect(self._on_stop)
         self.btn_stop.setEnabled(False)
-        self.btn_clear = QPushButton("清空数据")
+        self.btn_clear = QPushButton(tr("mon_btn_clear"))
         self.btn_clear.clicked.connect(self._on_clear)
 
         top_layout.addWidget(edr_label)
@@ -76,7 +77,7 @@ class SimulationMonitorDialog(QDialog):
 
         main_layout.addWidget(top_group)
 
-        curves_group = QGroupBox("能量曲线")
+        curves_group = QGroupBox(tr("mon_grp_curves"))
         curves_layout = QVBoxLayout(curves_group)
 
         scroll_area = QScrollArea()
@@ -85,10 +86,10 @@ class SimulationMonitorDialog(QDialog):
         scroll_layout = QVBoxLayout(scroll_content)
         scroll_layout.setSpacing(10)
 
-        self.curve_temp = CurveWidget(y_label="温度 (Temperature, K)", color=QColor(220, 50, 50))
-        self.curve_press = CurveWidget(y_label="压力 (Pressure, bar)", color=QColor(50, 100, 220))
-        self.curve_pot = CurveWidget(y_label="势能 (Potential Energy, kJ/mol)", color=QColor(50, 180, 70))
-        self.curve_total = CurveWidget(y_label="总能量 (Total Energy, kJ/mol)", color=QColor(150, 50, 200))
+        self.curve_temp = CurveWidget(y_label=tr("mon_curve_temp"), color=QColor(220, 50, 50))
+        self.curve_press = CurveWidget(y_label=tr("mon_curve_press"), color=QColor(50, 100, 220))
+        self.curve_pot = CurveWidget(y_label=tr("mon_curve_pot"), color=QColor(50, 180, 70))
+        self.curve_total = CurveWidget(y_label=tr("mon_curve_total"), color=QColor(150, 50, 200))
 
         scroll_layout.addWidget(self.curve_temp)
         scroll_layout.addWidget(self.curve_press)
@@ -105,16 +106,16 @@ class SimulationMonitorDialog(QDialog):
         bottom_layout = QVBoxLayout(bottom_box)
         bottom_layout.setContentsMargins(0, 0, 0, 0)
 
-        values_group = QGroupBox("当前数值")
+        values_group = QGroupBox(tr("mon_grp_values"))
         values_layout = QGridLayout(values_group)
 
-        self.lbl_temp = QLabel("温度: -- K")
+        self.lbl_temp = QLabel(tr("mon_val_temp_empty"))
         self.lbl_temp.setStyleSheet("color: #dc3232; font-weight: bold; font-size: 13px;")
-        self.lbl_press = QLabel("压力: -- bar")
+        self.lbl_press = QLabel(tr("mon_val_press_empty"))
         self.lbl_press.setStyleSheet("color: #3264dc; font-weight: bold; font-size: 13px;")
-        self.lbl_pot = QLabel("势能: -- kJ/mol")
+        self.lbl_pot = QLabel(tr("mon_val_pot_empty"))
         self.lbl_pot.setStyleSheet("color: #32b446; font-weight: bold; font-size: 13px;")
-        self.lbl_total = QLabel("总能量: -- kJ/mol")
+        self.lbl_total = QLabel(tr("mon_val_total_empty"))
         self.lbl_total.setStyleSheet("color: #9632c8; font-weight: bold; font-size: 13px;")
 
         values_layout.addWidget(self.lbl_temp, 0, 0)
@@ -124,7 +125,7 @@ class SimulationMonitorDialog(QDialog):
 
         bottom_layout.addWidget(values_group)
 
-        log_group = QGroupBox("日志输出")
+        log_group = QGroupBox(tr("mon_grp_log"))
         log_layout = QVBoxLayout(log_group)
         self.log_edit = QPlainTextEdit()
         self.log_edit.setReadOnly(True)
@@ -141,7 +142,7 @@ class SimulationMonitorDialog(QDialog):
 
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
-        self.btn_close = QPushButton("关闭")
+        self.btn_close = QPushButton(tr("mon_btn_close"))
         self.btn_close.clicked.connect(self.reject)
         btn_layout.addWidget(self.btn_close)
         main_layout.addLayout(btn_layout)
@@ -149,8 +150,10 @@ class SimulationMonitorDialog(QDialog):
     def _browse_edr(self):
         start_dir = self._work_dir if self._work_dir else os.getcwd()
         filepath, _ = QFileDialog.getOpenFileName(
-            self, "选择EDR能量文件", start_dir,
-            "EDR能量文件 (*.edr);;所有文件 (*.*)"
+            self,
+            tr("mon_dlg_select_edr"),
+            start_dir,
+            tr("mon_dlg_edr_filter"),
         )
         if filepath:
             self.load_edr(filepath)
@@ -158,14 +161,14 @@ class SimulationMonitorDialog(QDialog):
     def load_edr(self, filepath):
         self._edr_path = filepath
         self.edr_edit.setText(filepath)
-        self._append_log(f"[INFO] 已加载EDR文件: {filepath}")
+        self._append_log(tr("mon_log_loaded").format(path=filepath))
 
     def _on_start(self):
         if not self._edr_path:
-            QMessageBox.warning(self, "提示", "请先选择EDR文件！")
+            QMessageBox.warning(self, tr("mon_warn_title"), tr("mon_warn_no_edr"))
             return
         if not os.path.isfile(self._edr_path):
-            QMessageBox.warning(self, "提示", "EDR文件不存在！")
+            QMessageBox.warning(self, tr("mon_warn_title"), tr("mon_warn_edr_missing"))
             return
 
         interval = self.interval_spin.value()
@@ -186,7 +189,8 @@ class SimulationMonitorDialog(QDialog):
         self.btn_stop.setEnabled(True)
         self.btn_browse.setEnabled(False)
         self.interval_spin.setEnabled(False)
-        self._append_log(f"[INFO] 开始监控... (GROMACS: {os.path.basename(self._gmx_exe) if self._gmx_exe else '未设置'})")
+        gmx_name = os.path.basename(self._gmx_exe) if self._gmx_exe else tr("mon_gmx_unset")
+        self._append_log(tr("mon_log_started").format(gmx=gmx_name))
 
     def _on_stop(self):
         if self._extract_thread:
@@ -197,20 +201,20 @@ class SimulationMonitorDialog(QDialog):
         self.btn_stop.setEnabled(False)
         self.btn_browse.setEnabled(True)
         self.interval_spin.setEnabled(True)
-        self._append_log("[INFO] 已停止监控")
+        self._append_log(tr("mon_log_stopped"))
 
     def _on_clear(self):
         self.curve_temp.clear()
         self.curve_press.clear()
         self.curve_pot.clear()
         self.curve_total.clear()
-        self.lbl_temp.setText("温度: -- K")
-        self.lbl_press.setText("压力: -- bar")
-        self.lbl_pot.setText("势能: -- kJ/mol")
-        self.lbl_total.setText("总能量: -- kJ/mol")
+        self.lbl_temp.setText(tr("mon_val_temp_empty"))
+        self.lbl_press.setText(tr("mon_val_press_empty"))
+        self.lbl_pot.setText(tr("mon_val_pot_empty"))
+        self.lbl_total.setText(tr("mon_val_total_empty"))
         if self._extract_thread:
             self._extract_thread.reset()
-        self._append_log("[INFO] 已清空数据")
+        self._append_log(tr("mon_log_cleared"))
 
     def _on_data_received(self, data):
         times = data.get("time", [])
@@ -238,13 +242,13 @@ class SimulationMonitorDialog(QDialog):
         last_total = self.curve_total.get_last_value()
 
         if last_temp is not None:
-            self.lbl_temp.setText(f"温度: {last_temp:.3f} K")
+            self.lbl_temp.setText(tr("mon_val_temp_fmt").format(val=last_temp))
         if last_press is not None:
-            self.lbl_press.setText(f"压力: {last_press:.3f} bar")
+            self.lbl_press.setText(tr("mon_val_press_fmt").format(val=last_press))
         if last_pot is not None:
-            self.lbl_pot.setText(f"势能: {last_pot:.3f} kJ/mol")
+            self.lbl_pot.setText(tr("mon_val_pot_fmt").format(val=last_pot))
         if last_total is not None:
-            self.lbl_total.setText(f"总能量: {last_total:.3f} kJ/mol")
+            self.lbl_total.setText(tr("mon_val_total_fmt").format(val=last_total))
 
     def _on_error(self, msg):
         self._append_log(f"[ERROR] {msg}")
