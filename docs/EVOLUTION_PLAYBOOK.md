@@ -116,5 +116,20 @@ Append-only log of autonomous evolution rounds.
 - **Pattern Learned**: Matplotlib's Agg backend emits missing-glyph `UserWarning`s when the primary sans-serif font (`Arial`) lacks Unicode subscript/superscript codepoints (`U+2080–U+209C`, `U+2070–U+207F`) even with `DejaVu Sans` in the fallback stack; normalizing those runs to upright `dejavusans` mathtext at the plotting layer eliminates both tofu boxes and warnings without mutating exported numerical tables.
 - **Next Candidate (Round 9)**: Expand `tests/scientific_validation/test_real_gromacs_parity.py` with a real GROMACS OPV Demo 02 SA annealing smoke parity check (or audit remaining i18n/error-hint edge cases in OPV analysis & plotting dialogs).
 
+## Round 9 — 2027-01-01 (Priority 4: Real GROMACS Simulated Annealing & Zero-Warning Plotting End-to-End Parity)
+- **Diagnosis & Scope**:
+  - Verified GitHub Actions CI (`53059697618`) green on `ef414af` and local `master` clean at `397aa34` (ahead 3). `tests/scientific_validation/test_real_gromacs_parity.py` previously covered only `gmx --version` and an uncharged 2-atom Argon steepest-descent EM run, leaving GUI-generated Simulated Annealing (SA) MDPs, PME electrostatics, bonded dimers, and real-XVG-to-publication-figure rendering unverified against live GROMACS.
+  - Added `test_real_gmx_sa_annealing_and_plotting_parity` in `tests/scientific_validation/test_real_gromacs_parity.py` exercising the full closed loop on 4 neutral polar OPV-like dimers (8 atoms, harmonic bond, `±0.15 e` partial charges in a `3.6 nm` cubic box): `build_annealing_mdp()` → `validate_mdp_parameters()` (`PASS`) → real `gmx grompp -maxwarn 0` (PME + V-rescale + single-mode 3-point SA `300→420→300 K`) → real `gmx mdrun` → `validate_gro_structure()` + `validate_md_log()` → real `gmx energy` (`Temperature`) → `parse_xvg_dataset()` → `render_publication_xvg_figure()` (asserting zero `UserWarning`s on Unicode subscripts/superscripts).
+  - Also surfaced an empirical GROMACS 2026.3 diagnostic: `build_annealing_mdp()` emits two obsolete keys (`nstcheckpoint`, `ns_type`) that GROMACS ignores cleanly today — logged as a clean Round 10 modernization candidate.
+- **Independent Gate Results (repo conda Python)**:
+  - `python -m ruff check source tests`: PASS (`All checks passed!`, `5.63s`)
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/scientific_validation -v`: PASS (**3 passed, 0 failed**, `8.43s`)
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/unit -q`: PASS (**326 passed, 0 failed, 0 warnings**, `332.33s`)
+  - `QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`: PASS (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`, `22.76s`)
+  - `repo_redlines_audit.py . --strict`: `ERRORS=0 | WARNS=1` (only pre-existing historical git author identity warning; 0 source warnings)
+- **Pattern Learned**: Testing real GROMACS `grompp -maxwarn 0` with `coulombtype = PME` requires non-zero neutral partial charges (otherwise GROMACS emits a PME-without-charges warning); using minimal neutral polar dimers validates bonded, PME, V-rescale, and SA physics in `< 1s` without any `-maxwarn` relaxation.
+- **Next Candidate (Round 10)**: Remove obsolete GROMACS 2026 MDP keys (`nstcheckpoint`, `ns_type`) from `source/simulation/mdp_builder.py` (verifying full unit + scientific parity compatibility) or audit remaining i18n/error-hint edge cases in OPV analysis & plotting dialogs.
+
+
 
 

@@ -17,13 +17,23 @@ import shutil
 import subprocess
 import tempfile
 import uuid
+import warnings
 from pathlib import Path
 
 import pytest
 
 from core.env_diagnostics import parse_gmx_version_output, probe_gromacs_environments
-from simulation.scientific_plotting import export_xvg_data_table, parse_xvg_dataset
-from simulation.validation import validate_gro_structure, validate_md_log
+from simulation.mdp_builder import build_annealing_mdp
+from simulation.scientific_plotting import (
+    export_xvg_data_table,
+    parse_xvg_dataset,
+    render_publication_xvg_figure,
+)
+from simulation.validation import (
+    validate_gro_structure,
+    validate_md_log,
+    validate_mdp_parameters,
+)
 
 
 def _find_real_gmx() -> str | None:
@@ -175,3 +185,111 @@ def _run_real_gmx_em_and_energy(gmx_exe: str, work_dir: Path):
 
     csv_path = export_xvg_data_table(str(work_dir / "potential.xvg"), str(work_dir / "potential.csv"), fmt="csv")
     assert Path(csv_path).is_file()
+
+
+def test_real_gmx_sa_annealing_and_plotting_parity(gmx_exe: str, tmp_path: Path):
+    """Verify GUI-generated SA MDP -> real GROMACS grompp/mdrun/energy -> zero-warning publication plot."""
+    run_dir, cleanup = _make_gmx_run_dir(gmx_exe, tmp_path)
+    try:
+        _run_real_gmx_sa_and_plot(gmx_exe, run_dir)
+    finally:
+        if cleanup and run_dir.exists():
+            shutil.rmtree(run_dir, ignore_errors=True)
+
+
+def _run_real_gmx_sa_and_plot(gmx_exe: str, work_dir: Path):
+    # 4 neutral polar dimers (8 atoms) in a 3.6 nm cubic box (> 2 * rvdw=1.5 nm) so PME runs with -maxwarn 0
+    dimer_origins = [
+        (0.9, 0.9, 0.9),
+        (2.1, 0.9, 0.9),
+        (0.9, 2.1, 2.1),
+        (2.1, 2.1, 2.1),
+    ]
+    gro_lines = ["Four Neutral Polar Dimers SA Parity", f"{len(dimer_origins) * 2}"]
+    atom_idx = 0
+    for mol_idx, (x, y, z) in enumerate(dimer_origins, start=1):
+        atom_idx += 1
+        gro_lines.append(f"{mol_idx:5d}DON     C1{atom_idx:5d}{x:8.3f}{y:8.3f}{z:8.3f}")
+        atom_idx += 1
+        gro_lines.append(f"{mol_idx:5d}DON     C2{atom_idx:5d}{x + 0.140:8.3f}{y:8.3f}{z:8.3f}")
+    gro_lines.append("   3.60000   3.60000   3.60000")
+    (work_dir / "opv_dimer.gro").write_text("\n".join(gro_lines) + "\n", encoding="utf-8")
+
+    (work_dir / "opv_dimer.top").write_text(
+        "[ defaults ]\n"
+        "1 2 yes 0.5 0.8333\n\n"
+        "[ atomtypes ]\n"
+        "CA 6 12.011 0.000 A 0.340 0.360\n\n"
+        "[ moleculetype ]\n"
+        "DON 1\n\n"
+        "[ atoms ]\n"
+        "1 CA 1 DON C1 1  0.150 12.011\n"
+        "2 CA 1 DON C2 1 -0.150 12.011\n\n"
+        "[ bonds ]\n"
+        "1 2 1 0.140 250000.0\n\n"
+        "[ system ]\n"
+        "Four Neutral Polar Dimers SA Parity\n\n"
+        "[ molecules ]\n"
+        f"DON {len(dimer_origins)}\n",
+        encoding="utf-8",
+    )
+
+    # Generate SA MDP via GROMACS-GUI's own builder and tailor for short NVT smoke parity
+    raw_mdp = build_annealing_mdp("sa_parity", [0, 0.02, 0.04], [300, 420, 300], dt=0.002)
+    sa_mdp = (
+        raw_mdp.replace("nstenergy           = 1000", "nstenergy           = 5")
+        .replace("nstlog              = 1000", "nstlog              = 5")
+        .replace("continuation            = yes", "continuation            = no")
+        .replace("Pcoupl          = Parrinello-Rahman", "Pcoupl          = no")
+        .replace("gen_vel         = no", "gen_vel         = yes\ngen_temp        = 300\ngen_seed        = 42")
+    )
+    mdp_res = validate_mdp_parameters(sa_mdp)
+    assert mdp_res.status == "PASS", f"SA MDP validation failed: {mdp_res.issues}"
+    (work_dir / "sa_parity.mdp").write_text(sa_mdp, encoding="utf-8")
+
+    grompp = _run_gmx(
+        gmx_exe,
+        ["grompp", "-f", "sa_parity.mdp", "-c", "opv_dimer.gro", "-p", "opv_dimer.top", "-o", "sa_parity.tpr", "-maxwarn", "0"],
+        work_dir,
+    )
+    assert grompp.returncode == 0, f"SA grompp failed:\n{grompp.stderr}"
+
+    mdrun = _run_gmx(
+        gmx_exe,
+        ["mdrun", "-deffnm", "sa_parity", "-nt", "1", "-nb", "cpu", "-pme", "cpu"],
+        work_dir,
+    )
+    assert mdrun.returncode == 0, f"SA mdrun failed:\n{mdrun.stderr}"
+
+    gro_res = validate_gro_structure(str(work_dir / "sa_parity.gro"))
+    assert gro_res.status == "PASS", f"SA GRO validation failed: {gro_res.issues}"
+
+    log_res = validate_md_log(str(work_dir / "sa_parity.log"))
+    assert log_res.status in ("PASS", "WARNING"), f"SA log blocked: {log_res.issues}"
+
+    energy = _run_gmx(
+        gmx_exe,
+        ["energy", "-f", "sa_parity.edr", "-o", "sa_temp.xvg"],
+        work_dir,
+        stdin_text="Temperature\n0\n",
+    )
+    assert energy.returncode == 0, f"SA energy failed:\n{energy.stderr}"
+
+    parsed = parse_xvg_dataset(str(work_dir / "sa_temp.xvg"))
+    assert len(parsed["x"]) >= 3, f"Expected >= 3 energy frames, got {len(parsed['x'])}"
+    assert len(parsed["y_series"]) == 1
+    assert all(val > 0.0 for val in parsed["y_series"][0]), "Expected positive finite temperatures"
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", UserWarning)
+        saved = render_publication_xvg_figure(
+            str(work_dir / "sa_temp.xvg"),
+            str(work_dir / "sa_temp.png"),
+            preset_key="acs_bold",
+            dpi=150,
+            export_vector=False,
+            title="OPV SA Temperature (H₂O / cm⁻¹)",
+        )
+    assert Path(saved[0]).is_file()
+    assert not caught, f"Unexpected plotting warnings on real SA XVG: {[str(w.message) for w in caught]}"
+
