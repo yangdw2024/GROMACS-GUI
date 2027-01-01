@@ -444,6 +444,15 @@ class WindowAssemblyMixin:
         self.gpu_badge_btn.setToolTip(tr("tip_gpu_badge", lang=lang))
         self.lbl_engine_row.setText(tr("lbl_engine", lang=lang))
         self.lbl_kernel_row.setText(tr("kernel_version", lang=lang))
+        if hasattr(self, "ver_combo"):
+            zh_nd = tr("gmx_not_detected_full", lang="zh")
+            en_nd = tr("gmx_not_detected_full", lang="en")
+            target_nd = tr("gmx_not_detected_full", lang=lang)
+            for idx in range(self.ver_combo.count()):
+                if self.ver_combo.itemText(idx) in (zh_nd, en_nd):
+                    self.ver_combo.setItemText(idx, target_nd)
+            if getattr(self, "gmx_version_label", "") in (zh_nd, en_nd):
+                self.gmx_version_label = target_nd
         self.lbl_nt_row.setText(tr("threads_label", lang=lang))
         self.cfg_nt.setSuffix(" " + tr("unit_cores", lang=lang))
         self.cfg_mem_label.setText(tr("lbl_total_mem", lang=lang).format(gb=self.sys_memory_gb))

@@ -913,6 +913,8 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
                 pass
         self._save_persistent_config()
         super().closeEvent(event)
+        if event.isAccepted():
+            self.deleteLater()
 
 
     def _run_file_check(self):

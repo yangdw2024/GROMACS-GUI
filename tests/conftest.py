@@ -49,3 +49,21 @@ def test_dir():
 def simple_test_dir():
     """简单测试数据目录"""
     return PROJECT_ROOT / "test" / "test_simple"
+
+
+@pytest.fixture(autouse=True)
+def _qt_flush_deferred_deletes():
+    """释放每个测试关闭的 Qt 顶层窗口，避免 QApplication.setStyleSheet 呈 O(N^2) 退化。"""
+    yield
+    try:
+        import gc
+        from gui.qt_compat import QApplication
+
+        app = QApplication.instance()
+        if app is not None:
+            app.sendPostedEvents(None, 0)
+            app.processEvents()
+        gc.collect()
+    except Exception:
+        pass
+

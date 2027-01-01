@@ -366,3 +366,36 @@ def test_pipeline_stepper_and_chips_follow_theme_switch(gui):
     gui.apply_theme("dark")
     # 主题切换后文案不受影响
     assert md.pipeline_stage_btns["prep"].text() == "1. Structure & Topology"
+
+
+def test_ver_combo_not_detected_placeholder_follows_language_switch(gui):
+    """CI/无 GROMACS 环境下 ver_combo 的未检测占位项必须随语言切换同步更新。"""
+    from gui.i18n import tr
+
+    zh_nd = tr("gmx_not_detected_full", lang="zh")
+    en_nd = tr("gmx_not_detected_full", lang="en")
+    orig_items = [(gui.ver_combo.itemText(i), gui.ver_combo.itemData(i)) for i in range(gui.ver_combo.count())]
+    orig_label = gui.gmx_version_label
+    try:
+        gui.ver_combo.blockSignals(True)
+        gui.ver_combo.clear()
+        gui.ver_combo.addItem(zh_nd, "")
+        gui.ver_combo.blockSignals(False)
+        gui.gmx_version_label = zh_nd
+
+        gui.set_language("en")
+        assert gui.ver_combo.itemText(0) == en_nd
+        assert gui.gmx_version_label == en_nd
+        assert not CJK_RE.search(gui.ver_combo.itemText(0))
+
+        gui.set_language("zh")
+        assert gui.ver_combo.itemText(0) == zh_nd
+        assert gui.gmx_version_label == zh_nd
+    finally:
+        gui.ver_combo.blockSignals(True)
+        gui.ver_combo.clear()
+        for text, data in orig_items:
+            gui.ver_combo.addItem(text, data)
+        gui.ver_combo.blockSignals(False)
+        gui.gmx_version_label = orig_label
+        gui.set_language("en")
