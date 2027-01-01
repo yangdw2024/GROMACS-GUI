@@ -212,6 +212,21 @@ Append-only log of autonomous evolution rounds.
   - Redlines audit (`repo_redlines_audit.py . --strict`): `ERRORS=0` (0 source/doc warnings; only pre-existing historical git author placeholder warning).
 - **Next Candidate (Round 15)**: Audit `source/simulation/mdp_builder.py` OPV/system `tc-grps` defaults and `source/gui/services/config_state_service.py` hardcoded Chinese dialogs/logs for English-mode parity (Priority 2), or expand `tests/scientific_validation/` real GROMACS 2026 coverage (Priority 4).
 
+### Round 15 (2027-01-01): Fix Cross-Language Config Restore & Localize `ConfigStateService`
+- **Baseline**: `master` @ `92289f0` (`ahead 9` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0` active background tasks.
+- **Target (Priority 2 — Cross-Language Config Persistence & i18n Parity)**: Fix the silent cross-language `box_type` / `size_mode` restoration bug in `ConfigStateService` (where saving a workspace JSON in `zh` mode and loading it in `en` mode or vice versa silently failed `setCurrentText()`), localize all 12 hardcoded Chinese dialogs/logs in `ConfigStateService`, and add its first dedicated unit test suite.
+- **Changes (3 files)**:
+  - `source/gui/i18n.py`: added section 20 (`cfg_*` keys, 14 complete `zh`/`en` pairs) covering persistent/workspace config logs, file dialog titles/filters, version-mismatch warning, security-guard log, and error popups.
+  - `source/gui/services/config_state_service.py`: added `_select_box_type_combo()` (exact match + leading English keyword token match across `zh`/`en`) and `_select_size_mode_combo()` (`itemData` `"margin"`/`"box"` + exact text + legacy keyword inference); updated `save_config()` to persist canonical `size_mode` (`itemData` fallback to text), `load_config()` to restore global and step-card box combos via the helpers, and localized all dialogs/logs via `tr()`.
+  - `tests/unit/test_config_state_service.py`: added 2 unit tests covering `zh <-> en` `box_type`/`size_mode` restoration (both legacy localized strings and canonical keys) and full `ConfigStateService` `save_config` -> `load_config` roundtrip with zero CJK in English-mode logs.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted config + i18n suite (`pytest tests/unit/test_config_state_service.py tests/unit/test_i18n.py tests/unit/test_sprint3_all_tabs_i18n.py -q`): **PASS** (`20 passed in 30.58s`).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`333 passed in 310.14s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): `ERRORS=0` (0 source/doc warnings; only pre-existing historical git author placeholder warning).
+- **Next Candidate (Round 16)**: Localize `source/gui/dialogs/simulation_monitor.py` for English-mode parity (Priority 2) or expand `tests/scientific_validation/` real GROMACS 2026 coverage for `mdp_builder.py` OPV/system workflows (Priority 4).
+
 
 
 

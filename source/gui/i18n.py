@@ -975,6 +975,37 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "zh": "检测到潜在非物理或参数冲突：\n\n{details}\n\n是否仍要写入文件？",
         "en": "Potential non-physical or conflicting parameters detected:\n\n{details}\n\nWrite the file anyway?",
     },
+
+    # ==================== 20. 配置与状态管理服务 (ConfigStateService) ====================
+    "cfg_persistent_loaded": {"zh": "持久化配置已加载", "en": "Persistent configuration loaded"},
+    "cfg_persistent_load_failed": {
+        "zh": "加载持久化配置失败: {err}",
+        "en": "Failed to load persistent configuration: {err}",
+    },
+    "cfg_mdp_confirmed": {
+        "zh": "MDP编辑器已确认，可将内容保存为MDP文件",
+        "en": "MDP editor confirmed; content is ready to save as an MDP file",
+    },
+    "cfg_dlg_save_title": {"zh": "保存配置文件", "en": "Save Configuration File"},
+    "cfg_dlg_load_title": {"zh": "加载配置文件", "en": "Load Configuration File"},
+    "cfg_dlg_filter": {
+        "zh": "JSON配置文件 (*.json);;所有文件 (*.*)",
+        "en": "JSON Config Files (*.json);;All Files (*.*)",
+    },
+    "cfg_saved_log": {"zh": "配置已保存到: {path}", "en": "Configuration saved to: {path}"},
+    "cfg_save_failed_log": {"zh": "保存配置失败: {err}", "en": "Failed to save configuration: {err}"},
+    "cfg_loaded_log": {"zh": "配置已从 {path} 加载", "en": "Configuration loaded from {path}"},
+    "cfg_load_failed_log": {"zh": "加载配置失败: {err}", "en": "Failed to load configuration: {err}"},
+    "cfg_err_title": {"zh": "错误", "en": "Error"},
+    "cfg_warn_title": {"zh": "警告", "en": "Warning"},
+    "cfg_version_incompatible": {
+        "zh": "配置文件版本不兼容，请使用V1.0版本的配置文件",
+        "en": "Incompatible configuration version; please use a V1.0 configuration file",
+    },
+    "cfg_gmx_blocked_log": {
+        "zh": "[安全拦截] 配置中的 gmx_path 被忽略: {reason}",
+        "en": "[Security Guard] Ignored gmx_path from config: {reason}",
+    },
 }
 
 

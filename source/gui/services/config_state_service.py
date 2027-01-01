@@ -14,7 +14,48 @@ from gui.qt_compat import QDialog, QFileDialog, QMessageBox
 from core.io_safety import validate_gmx_executable_path
 from gui.dialogs.mdp_editor import MdpEditorDialog
 from gui.dialogs.simulation_monitor import SimulationMonitorDialog
-from gui.i18n import get_language as i18n_get_language
+from gui.i18n import get_language as i18n_get_language, tr
+
+
+def _select_box_type_combo(combo, raw_value: str) -> bool:
+    """Select box type across zh/en localized labels by exact match or leading keyword token."""
+    if not raw_value:
+        return False
+    val = str(raw_value).strip()
+    idx = combo.findText(val)
+    if idx >= 0:
+        combo.setCurrentIndex(idx)
+        return True
+    token = val.split("(")[0].strip().lower()
+    if token:
+        for i in range(combo.count()):
+            item_token = combo.itemText(i).split("(")[0].strip().lower()
+            if item_token == token:
+                combo.setCurrentIndex(i)
+                return True
+    return False
+
+
+def _select_size_mode_combo(combo, raw_value: str) -> bool:
+    """Select box size mode across zh/en labels and canonical itemData ('margin' / 'box')."""
+    if not raw_value:
+        return False
+    val = str(raw_value).strip()
+    idx = combo.findData(val)
+    if idx >= 0:
+        combo.setCurrentIndex(idx)
+        return True
+    idx = combo.findText(val)
+    if idx >= 0:
+        combo.setCurrentIndex(idx)
+        return True
+    low = val.lower()
+    canonical = "box" if ("-box" in low or "边长" in val or "dimensions" in low or low == "box") else "margin"
+    idx = combo.findData(canonical)
+    if idx >= 0:
+        combo.setCurrentIndex(idx)
+        return True
+    return False
 
 
 class ConfigStateService:
@@ -53,9 +94,9 @@ class ConfigStateService:
             if work_dir and os.path.isdir(work_dir):
                 gui.path_edit.setText(work_dir)
 
-            gui.add_log("持久化配置已加载", "info")
+            gui.add_log(tr("cfg_persistent_loaded"), "info")
         except Exception as e:
-            gui.add_log(f"加载持久化配置失败: {e}", "warning")
+            gui.add_log(tr("cfg_persistent_load_failed").format(err=e), "warning")
 
     def save_persistent_config(self) -> None:
         """保存 UI 控件当前值到 app_config。"""
@@ -104,15 +145,15 @@ class ConfigStateService:
             dlg.set_default_dir(wd)
         if exec_dialog(dlg) == QDialog.Accepted:
             dlg.get_mdp_content()
-            gui.add_log("MDP编辑器已确认，可将内容保存为MDP文件", "success")
+            gui.add_log(tr("cfg_mdp_confirmed"), "success")
 
     def save_config(self) -> None:
         gui = self._gui
         try:
             wd = gui._get_work_dir() or os.getcwd()
             filepath, _ = QFileDialog.getSaveFileName(
-                gui, "保存配置文件", wd,
-                "JSON配置文件 (*.json);;所有文件 (*.*)",
+                gui, tr("cfg_dlg_save_title"), wd,
+                tr("cfg_dlg_filter"),
             )
             if not filepath:
                 return
@@ -127,7 +168,7 @@ class ConfigStateService:
                     "gpu_id": gui.cfg_gpu_id.currentIndex(),
                     "gpu_auto": gui.cfg_gpu_auto.isChecked(),
                     "box_type": gui.md_box_type.currentText(),
-                    "size_mode": gui.md_box_size_mode.currentText(),
+                    "size_mode": gui.md_box_size_mode.currentData() or gui.md_box_size_mode.currentText(),
                     "box_size": gui.md_box_size.value(),
                     "box_a": gui.md_box_a.value(),
                     "box_x": gui.md_box_x.value(),
@@ -174,7 +215,7 @@ class ConfigStateService:
                 if "box_type_combo" in step_info:
                     step_data["box_type"] = step_info["box_type_combo"].currentText()
                 if "size_mode_combo" in step_info:
-                    step_data["size_mode"] = step_info["size_mode_combo"].currentText()
+                    step_data["size_mode"] = step_info["size_mode_combo"].currentData() or step_info["size_mode_combo"].currentText()
                 if "box_size_spin" in step_info:
                     step_data["box_size"] = step_info["box_size_spin"].value()
                 if "box_a_spin" in step_info:
@@ -206,18 +247,19 @@ class ConfigStateService:
             with open(filepath, "w", encoding="utf-8") as f:
                 json.dump(config, f, indent=2, ensure_ascii=False)
 
-            gui.add_log(f"配置已保存到: {filepath}", "success")
+            gui.add_log(tr("cfg_saved_log").format(path=filepath), "success")
         except Exception as e:
-            gui.add_log(f"保存配置失败: {str(e)}", "error")
-            QMessageBox.critical(gui, "错误", f"保存配置失败: {str(e)}")
+            msg = tr("cfg_save_failed_log").format(err=str(e))
+            gui.add_log(msg, "error")
+            QMessageBox.critical(gui, tr("cfg_err_title"), msg)
 
     def load_config(self) -> None:
         gui = self._gui
         try:
             wd = gui._get_work_dir() or os.getcwd()
             filepath, _ = QFileDialog.getOpenFileName(
-                gui, "加载配置文件", wd,
-                "JSON配置文件 (*.json);;所有文件 (*.*)",
+                gui, tr("cfg_dlg_load_title"), wd,
+                tr("cfg_dlg_filter"),
             )
             if not filepath:
                 return
@@ -226,7 +268,7 @@ class ConfigStateService:
                 config = json.load(f)
 
             if config.get("version") != "1.0":
-                QMessageBox.warning(gui, "警告", "配置文件版本不兼容，请使用V1.0版本的配置文件")
+                QMessageBox.warning(gui, tr("cfg_warn_title"), tr("cfg_version_incompatible"))
                 return
 
             global_config = config.get("global", {})
@@ -239,7 +281,7 @@ class ConfigStateService:
                 if ok_gmx:
                     gui.gmx_path = loaded_gmx
                 else:
-                    gui.add_log(f"[安全拦截] 配置中的 gmx_path 被忽略: {reason_gmx}", "warning")
+                    gui.add_log(tr("cfg_gmx_blocked_log").format(reason=reason_gmx), "warning")
 
             gui.cfg_nt.setValue(global_config.get("num_threads", gui.cfg_nt.value()))
             if gui.sys_gpu_info["available"]:
@@ -251,8 +293,8 @@ class ConfigStateService:
                 gui.cfg_gpu.setEnabled(False)
                 gui.cfg_gpu_id.setEnabled(False)
 
-            gui.md_box_type.setCurrentText(global_config.get("box_type", "cubic (立方体)"))
-            gui.md_box_size_mode.setCurrentText(global_config.get("size_mode", "按边距 (-d)"))
+            _select_box_type_combo(gui.md_box_type, global_config.get("box_type", "cubic"))
+            _select_size_mode_combo(gui.md_box_size_mode, global_config.get("size_mode", "margin"))
             gui.md_box_size.setValue(global_config.get("box_size", 1.0))
             gui.md_box_a.setValue(global_config.get("box_a", 5.0))
             gui.md_box_x.setValue(global_config.get("box_x", 1.0))
@@ -300,9 +342,9 @@ class ConfigStateService:
                         if i < len(values):
                             edit.setText(values[i])
                     if "box_type_combo" in step_info and "box_type" in step_data:
-                        step_info["box_type_combo"].setCurrentText(step_data["box_type"])
+                        _select_box_type_combo(step_info["box_type_combo"], step_data["box_type"])
                     if "size_mode_combo" in step_info and "size_mode" in step_data:
-                        step_info["size_mode_combo"].setCurrentText(step_data["size_mode"])
+                        _select_size_mode_combo(step_info["size_mode_combo"], step_data["size_mode"])
                     if "box_size_spin" in step_info and "box_size" in step_data:
                         step_info["box_size_spin"].setValue(step_data["box_size"])
                     if "box_a_spin" in step_info and "box_a" in step_data:
@@ -352,7 +394,8 @@ class ConfigStateService:
             if "language" in config:
                 gui.set_language(config["language"])
 
-            gui.add_log(f"配置已从 {filepath} 加载", "success")
+            gui.add_log(tr("cfg_loaded_log").format(path=filepath), "success")
         except Exception as e:
-            gui.add_log(f"加载配置失败: {str(e)}", "error")
-            QMessageBox.critical(gui, "错误", f"加载配置失败: {str(e)}")
+            msg = tr("cfg_load_failed_log").format(err=str(e))
+            gui.add_log(msg, "error")
+            QMessageBox.critical(gui, tr("cfg_err_title"), msg)
