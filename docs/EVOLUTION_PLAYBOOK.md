@@ -88,3 +88,17 @@ Append-only log of autonomous evolution rounds.
 - **Pattern Learned**: When re-exporting extracted module constants from a parent tab module for backward compatibility, declare `__all__` explicitly so `ruff` (`F401`) recognizes them as intentional public re-exports; dispatch full monolithic `pytest tests/unit -q` via background `agent_dispatch_task` to avoid synchronous HTTP gateway timeouts (~3m15s runtime).
 - **Next Candidate (Round 7)**: Modularize the next largest non-bundled source file `source/plugins/viewport/viewport_dock.py` (1,048 lines) or expand `tests/scientific_validation/` real GROMACS parity coverage (e.g., OPV Demo 02 SA evaporation loop smoke parity).
 
+## Round 7 — 2026-12-31 (Priority 3: Modularize `ViewportDockPanel` via `native_canvas.py`)
+- **Diagnosis & Scope**:
+  - Verified GitHub Actions CI (`53059697618`) green on `ef414af` and `0` active background tasks; `source/plugins/viewport/viewport_dock.py` (1,048 lines) was the sole remaining non-bundled Python module in `source/` above 1,000 lines.
+  - Extracted the self-contained 3D rendering, live-file polling, and async MolNova worker classes (`NativeQt3DCanvas`, `LiveTrajectoryWatcher`, `_MolNovaRenderWorker`) into `source/plugins/viewport/native_canvas.py` (395 lines) and re-exported them cleanly via `__all__` in `source/plugins/viewport/viewport_dock.py` (**1,048 → 682 lines**, −366 lines / −34.9%), dropping every non-bundled Python file in `source/` below 1,000 lines with zero unused imports (`math`, `numpy`, `ELEMENT_COLORS_HEX`, `qt_enum_value` all moved cleanly into `native_canvas.py`).
+  - Added `test_native_canvas_modular_reexports_and_offscreen_render` in `tests/unit/test_viewport_plugin_v444.py` covering backward-compatible package/module re-exports, offscreen `QImage` rendering, LOD stride state, and `reset_camera()`.
+- **Independent Gate Results (repo conda Python)**:
+  - `python -m ruff check source tests`: PASS (`All checks passed!`, `73 ms`)
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/unit -q`: PASS (**325 passed, 0 failed**, 2 pre-existing Arial subscript glyph warnings, `188.32s`)
+  - `QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`: PASS (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`, `3.70s`)
+  - `pytest tests/scientific_validation -v`: PASS (**2 passed, 0 failed**, `0.94s`)
+  - `repo_redlines_audit.py . --strict`: `ERRORS=0 | WARNS=1` (only pre-existing historical git author identity warning; 0 source warnings)
+- **Next Candidate (Round 8)**: Fix the 2 remaining `UserWarning: Glyph 8322 (\N{SUBSCRIPT TWO}) missing from font(s) Arial` warnings in `source/simulation/scientific_plotting.py` (clean font fallback / mathtext subscript normalization for zero-warning publication plots) or expand `tests/scientific_validation/test_real_gromacs_parity.py` with a real GROMACS OPV Demo 02 SA NPT smoke parity test.
+
+

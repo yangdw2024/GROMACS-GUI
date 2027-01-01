@@ -258,3 +258,34 @@ def test_live_molnova_gpu_interop_if_available(tmp_path):
     )
     assert ok is True, f"MolNova GPU render failed: {detail}"
     assert out_png.is_file() and out_png.stat().st_size > 2048
+
+def test_native_canvas_modular_reexports_and_offscreen_render(qapp, tmp_path):
+    """Verify NativeQt3DCanvas/LiveTrajectoryWatcher modularization and offscreen render."""
+    import plugins.viewport as vp_pkg
+    from plugins.viewport import native_canvas, viewport_dock
+
+    assert viewport_dock.NativeQt3DCanvas is native_canvas.NativeQt3DCanvas
+    assert viewport_dock.LiveTrajectoryWatcher is native_canvas.LiveTrajectoryWatcher
+    assert vp_pkg.NativeQt3DCanvas is native_canvas.NativeQt3DCanvas
+    assert vp_pkg.LiveTrajectoryWatcher is native_canvas.LiveTrajectoryWatcher
+
+    gro = _write_opv_blend_gro(tmp_path / "blend_canvas.gro")
+    frame = parse_gro_frame(gro)
+    sa = compute_sa_deletion_preview(frame, "CF", atoms_per_mol=5, delete_molecules=2, mode="z_top")
+
+    canvas = native_canvas.NativeQt3DCanvas()
+    canvas.set_scene_data(frame, highlighted_atoms={1}, sa_preview=sa)
+    canvas.yaw_deg = 15.0
+    canvas.zoom = 2.0
+    img = canvas.render_to_image(320, 240)
+    assert not img.isNull()
+    assert img.width() == 320 and img.height() == 240
+    assert canvas.last_lod_stride == 1
+    assert canvas.is_large_system is False
+
+    canvas.reset_camera()
+    assert canvas.yaw_deg == pytest.approx(-32.0)
+    assert canvas.pitch_deg == pytest.approx(18.0)
+    assert canvas.zoom == pytest.approx(1.0)
+    assert canvas.pan_px == (0.0, 0.0)
+    canvas.deleteLater()
