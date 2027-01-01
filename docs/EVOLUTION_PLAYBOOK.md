@@ -360,3 +360,24 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
 - **Next Candidate (Round 24)**: Localize `source/gui/widgets/capability_notice.py` (`▸ 详情` / `▾ 收起` toggle button + dynamic `retranslate_ui()` hook) and audit `source/gui/services/diagnostics_cleanup_mixin.py` for English-mode i18n parity and edge-case tests (Priority 2).
+### Round 24 (2027-01-01): Harden & Localize CapabilityNotice and DiagnosticsCleanupMixin (GPU Diag / Cleanup / About)
+- **Baseline**: `master` @ `f3a9a8d` (`ahead 18` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0/2` background slots active.
+- **Target (Priority 2 — Diagnostics/Cleanup/Widget Reliability & Zero-Omission zh/en Parity)**: Fix real edge-case bugs in `source/gui/widgets/capability_notice.py` and `source/gui/services/diagnostics_cleanup_mixin.py`, achieve 100% zh/en i18n parity across both modules, and add dedicated headless unit tests.
+- **Real Defects Uncovered & Fixed**:
+  - `CapabilityNotice.set_content()` reset `_expanded = False` when clearing detail text but did not reset `_toggle_btn` text, leaving a stale collapse label when detail was later restored while collapsed; added `_sync_toggle_label()` and dynamic `retranslate_ui()`.
+  - `DiagnosticsCleanupMixin.on_gpu_diagnose()` invoked `nvidia-smi` without `subprocess.CREATE_NO_WINDOW` on Windows (console flash), failed to recognize modern GROMACS 2024–2026 `SYCL`/`HIP`/`CUDA (12.x)` GPU support strings, and crashed into a broad `except` block when `nvidia-smi --query-gpu=compute_cap` returned `"N/A"`.
+  - `DiagnosticsCleanupMixin.on_system_cleanup()` did not prune `.git`, `.venv`, `venv`, or `node_modules` during cache traversal.
+  - `DiagnosticsCleanupMixin.show_version()` fell back to a hardcoded stale string `gromacs-2026.1-plumed-CUDA` when no versions were detected instead of a localized empty state.
+- **Changes (4 code/test files + playbook)**:
+  - `source/gui/i18n.py`: added paired zh/en keys (`notice_btn_*`, `gpu_diag_*`, `cleanup_*`, `sysinfo_*`, `ver_*`).
+  - `source/gui/widgets/capability_notice.py`: localized toggle labels, added `retranslate_ui()`, and fixed `set_content()` stale collapsed button label bug.
+  - `source/gui/services/diagnostics_cleanup_mixin.py`: added `_gromacs_gpu_supported()`, `_subprocess_no_window_kwargs()`, `_CLEANUP_SKIP_DIRS`, safe `compute_cap` parsing, and complete zh/en localization across GPU diagnostics, system cleanup, startup system info logging, and About/Version dialog.
+  - `tests/unit/test_diagnostics_cleanup_and_notice.py`: added 5 headless unit tests covering `CapabilityNotice` i18n/reset regression, modern GPU backend detection, `N/A` compute_cap + `CREATE_NO_WINDOW`, `.git`/error-log cleanup safety, and English-mode `log_system_info`/`show_version` parity.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted tests (`pytest tests/unit/test_diagnostics_cleanup_and_notice.py tests/unit/test_playbook_upgrades.py -v`): **PASS** (`18 passed in 2.38s`).
+  - Real GROMACS 2026.3 scientific validation (`pytest tests/scientific_validation -v`): **PASS** (`7 passed in 3.20s`, `0` failed).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`354 passed in 314.76s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
+- **Next Candidate (Round 25)**: Audit and localize `source/gui/services/system_maintenance_service.py` (dependency/environment checks, update checker dialogs, and maintenance actions) for English-mode i18n parity, Windows `CREATE_NO_WINDOW` consistency, and headless unit tests (Priority 2).

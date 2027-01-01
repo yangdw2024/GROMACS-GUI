@@ -7,6 +7,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from gui.i18n import get_language, tr
 from gui.qt_compat import exec_dialog
 from gui.qt_compat import (
     QCheckBox, QDialog, QDialogButtonBox, QHBoxLayout,
@@ -20,6 +21,31 @@ from gui.app_context import (
 )
 
 
+_CLEANUP_SKIP_DIRS = frozenset({
+    "gromacs", "miniconda3", "dist", "release",
+    ".git", ".venv", "venv", "node_modules",
+})
+
+
+def _gromacs_gpu_supported(gpu_value: str) -> bool:
+    """Return True when GROMACS --version GPU support string indicates an active GPU backend."""
+    val = str(gpu_value or "").strip().lower()
+    if not val or val in ("no", "none", "disabled", "false", "否", "未知", "unknown"):
+        return False
+    return any(tok in val for tok in ("cuda", "sycl", "hip", "opencl", "yes", "enabled"))
+
+
+def _subprocess_no_window_kwargs(timeout: int = 10) -> dict:
+    kw = {
+        "capture_output": True,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "timeout": timeout,
+    }
+    if hasattr(subprocess, "CREATE_NO_WINDOW"):
+        kw["creationflags"] = subprocess.CREATE_NO_WINDOW
+    return kw
 
 
 class DiagnosticsCleanupMixin:
@@ -27,7 +53,7 @@ class DiagnosticsCleanupMixin:
         """GPU 加速五步诊断报告。"""
         gui = self._gui
         gui.add_log("=" * 60, "cmd")
-        gui.add_log("GPU加速诊断报告", "diagnosis")
+        gui.add_log(tr("gpu_diag_title"), "diagnosis")
         gui.add_log("=" * 60, "cmd")
 
         issues = []
@@ -35,158 +61,166 @@ class DiagnosticsCleanupMixin:
         success_items = []
 
         gui.add_log("", "info")
-        gui.add_log("【1/5】NVIDIA GPU检测", "info")
+        gui.add_log(tr("gpu_diag_step1"), "info")
         nvidia_available = False
         try:
             result = subprocess.run(
                 ["nvidia-smi", "--query-gpu=index,name,driver_version,memory.total", "--format=csv,noheader"],
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
+                **_subprocess_no_window_kwargs(timeout=10),
             )
             if result.returncode == 0:
                 nvidia_available = True
-                lines = [l.strip() for l in result.stdout.strip().split("\n") if l.strip()]
+                lines = [line.strip() for line in result.stdout.strip().split("\n") if line.strip()]
                 for line in lines:
                     parts = [p.strip() for p in line.split(",")]
                     if len(parts) >= 4:
                         gui.add_log(f"  ✓ GPU {parts[0]}: {parts[1]} ({parts[3]})", "success")
-                        gui.add_log(f"      驱动版本: {parts[2]}", "info")
-                success_items.append("检测到NVIDIA GPU")
+                        gui.add_log(tr("gpu_diag_driver").format(ver=parts[2]), "info")
+                success_items.append(tr("gpu_diag_ok_gpu"))
             else:
-                gui.add_log("  ✗ nvidia-smi命令执行失败", "error")
-                gui.add_log(f"      错误: {result.stderr.strip()}", "error")
-                issues.append("NVIDIA GPU未检测到（nvidia-smi不可用）")
+                gui.add_log(tr("gpu_diag_nvsmi_fail"), "error")
+                gui.add_log(tr("gpu_diag_err_detail").format(err=result.stderr.strip()), "error")
+                issues.append(tr("gpu_diag_issue_nvsmi"))
         except FileNotFoundError:
-            gui.add_log("  ✗ nvidia-smi未找到", "error")
-            gui.add_log("      可能原因: NVIDIA显卡驱动未安装或未正确配置", "warning")
-            issues.append("NVIDIA显卡驱动未安装或未配置")
+            gui.add_log(tr("gpu_diag_nvsmi_missing"), "error")
+            gui.add_log(tr("gpu_diag_nvsmi_hint"), "warning")
+            issues.append(tr("gpu_diag_issue_driver"))
         except Exception as e:
-            gui.add_log(f"  ✗ 检测失败: {str(e)}", "error")
-            issues.append(f"GPU检测异常: {str(e)}")
+            gui.add_log(tr("gpu_diag_detect_fail").format(err=str(e)), "error")
+            issues.append(tr("gpu_diag_issue_exc").format(err=str(e)))
 
         gui.add_log("", "info")
-        gui.add_log("【2/5】CUDA版本检测", "info")
+        gui.add_log(tr("gpu_diag_step2"), "info")
         try:
             result = subprocess.run(
                 ["nvidia-smi", "--query-gpu=compute_cap", "--format=csv,noheader"],
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
+                **_subprocess_no_window_kwargs(timeout=10),
             )
             if result.returncode == 0:
-                cc_lines = [l.strip() for l in result.stdout.strip().split("\n") if l.strip()]
+                cc_lines = [line.strip() for line in result.stdout.strip().split("\n") if line.strip()]
                 if cc_lines:
                     cc = cc_lines[0]
-                    gui.add_log(f"  ✓ CUDA计算能力: {cc}", "success")
-                    success_items.append(f"CUDA计算能力 {cc}")
-                    if float(cc) < 3.5:
-                        warnings.append(f"CUDA计算能力 {cc} 较低，可能影响性能")
+                    try:
+                        cc_val = float(cc)
+                    except ValueError:
+                        gui.add_log(tr("gpu_diag_warn_cc_na").format(cc=cc), "warning")
+                        warnings.append(tr("gpu_diag_warn_cc_fail"))
+                    else:
+                        gui.add_log(tr("gpu_diag_cc_ok").format(cc=cc), "success")
+                        success_items.append(tr("gpu_diag_ok_cc").format(cc=cc))
+                        if cc_val < 3.5:
+                            warnings.append(tr("gpu_diag_warn_cc_low").format(cc=cc))
         except Exception as e:
-            gui.add_log(f"  ⚠ CUDA信息检测失败: {str(e)}", "warning")
-            warnings.append("CUDA信息检测失败")
+            gui.add_log(tr("gpu_diag_cc_fail").format(err=str(e)), "warning")
+            warnings.append(tr("gpu_diag_warn_cc_fail"))
 
         gui.add_log("", "info")
-        gui.add_log("【3/5】GROMACS GPU支持检测", "info")
+        gui.add_log(tr("gpu_diag_step3"), "info")
         gmx_path = gui.gmx_path
         if os.path.isfile(gmx_path):
             ginfo = get_gromacs_version_info(gmx_path)
-            gui.add_log(f"  GROMACS版本: {ginfo['version']}", "info")
-            gui.add_log(f"  GPU支持: {ginfo['gpu']}", "info")
-            gui.add_log(f"  PLUMED支持: {ginfo['plumed']}", "info")
-            if ginfo["gpu"].lower() in ("cuda", "opencl", "yes", "enabled"):
-                gui.add_log("  ✓ GROMACS编译时包含GPU支持", "success")
-                success_items.append("GROMACS支持GPU")
+            gui.add_log(tr("gpu_diag_gmx_ver").format(ver=ginfo["version"]), "info")
+            gui.add_log(tr("gpu_diag_gmx_gpu").format(gpu=ginfo["gpu"]), "info")
+            gui.add_log(tr("gpu_diag_gmx_plumed").format(plumed=ginfo["plumed"]), "info")
+            if _gromacs_gpu_supported(ginfo["gpu"]):
+                gui.add_log(tr("gpu_diag_gmx_gpu_ok"), "success")
+                success_items.append(tr("gpu_diag_ok_gmx_gpu"))
             else:
-                gui.add_log("  ✗ GROMACS编译时未包含GPU支持", "error")
-                issues.append("GROMACS编译时未包含GPU支持")
-                gui.add_log("    建议: 使用支持CUDA的GROMACS版本", "warning")
+                gui.add_log(tr("gpu_diag_gmx_gpu_no"), "error")
+                issues.append(tr("gpu_diag_issue_gmx_gpu"))
+                gui.add_log(tr("gpu_diag_gmx_gpu_tip"), "warning")
         else:
-            gui.add_log(f"  ✗ GROMACS可执行文件不存在: {gmx_path}", "error")
-            issues.append("GROMACS可执行文件不存在")
+            gui.add_log(tr("gpu_diag_gmx_missing").format(path=gmx_path), "error")
+            issues.append(tr("gpu_diag_issue_gmx_missing"))
 
         gui.add_log("", "info")
-        gui.add_log("【4/5】GROMACS GPU运行测试", "info")
+        gui.add_log(tr("gpu_diag_step4"), "info")
         if os.path.isfile(gmx_path) and nvidia_available:
-            gui.add_log("  正在检查mdrun GPU参数支持...", "info")
+            gui.add_log(tr("gpu_diag_checking_mdrun"), "info")
             try:
-                kw = {"capture_output": True, "text": True, "timeout": 15}
-                if hasattr(subprocess, "CREATE_NO_WINDOW"):
-                    kw["creationflags"] = subprocess.CREATE_NO_WINDOW
-                result = subprocess.run([gmx_path, "mdrun", "-h"], **kw)
+                result = subprocess.run([gmx_path, "mdrun", "-h"], **_subprocess_no_window_kwargs(timeout=15))
                 mdrun_help = result.stdout + result.stderr
                 gpu_params = [p for p in ["-nb", "-pme", "-gpu_id", "-update", "-bonded"] if p in mdrun_help]
                 if gpu_params:
-                    gui.add_log(f"  ✓ mdrun支持GPU相关参数: {', '.join(gpu_params)}", "success")
-                    success_items.append("mdrun支持GPU参数")
+                    gui.add_log(
+                        tr("gpu_diag_mdrun_flags_ok").format(flags=", ".join(gpu_params)),
+                        "success",
+                    )
+                    success_items.append(tr("gpu_diag_ok_mdrun_flags"))
                 else:
-                    gui.add_log("  ⚠ mdrun未检测到GPU相关参数", "warning")
-                    warnings.append("mdrun GPU参数检测不完整")
+                    gui.add_log(tr("gpu_diag_mdrun_flags_warn"), "warning")
+                    warnings.append(tr("gpu_diag_warn_mdrun_flags"))
                 if result.returncode == 0:
-                    gui.add_log("  ✓ mdrun可正常执行", "success")
-                    success_items.append("mdrun可正常执行")
+                    gui.add_log(tr("gpu_diag_mdrun_ok"), "success")
+                    success_items.append(tr("gpu_diag_ok_mdrun"))
                 else:
-                    gui.add_log("  ⚠ mdrun执行返回非零状态", "warning")
+                    gui.add_log(tr("gpu_diag_mdrun_rc"), "warning")
             except Exception as e:
-                gui.add_log(f"  ⚠ GPU支持检查失败: {str(e)}", "warning")
-                warnings.append(f"GPU支持检查失败: {str(e)}")
+                gui.add_log(tr("gpu_diag_mdrun_err").format(err=str(e)), "warning")
+                warnings.append(tr("gpu_diag_warn_mdrun_err").format(err=str(e)))
         else:
-            gui.add_log("  ⚠ 跳过测试（GROMACS或NVIDIA GPU不可用）", "warning")
+            gui.add_log(tr("gpu_diag_step4_skip"), "warning")
 
         gui.add_log("", "info")
-        gui.add_log("【5/5】当前配置检查", "info")
+        gui.add_log(tr("gpu_diag_step5"), "info")
         gpu_enabled = gui.cfg_gpu.isChecked()
-        gui.add_log(f"  GPU加速启用: {'是' if gpu_enabled else '否'}", "info")
+        yes_no = tr("gpu_diag_yes") if gpu_enabled else tr("gpu_diag_no")
+        gui.add_log(tr("gpu_diag_cfg_enabled").format(val=yes_no), "info")
         if gpu_enabled:
             gpu_id = gui.cfg_gpu_id.currentData()
-            gui.add_log(f"  GPU ID: {gpu_id}", "info")
+            gui.add_log(tr("gpu_diag_cfg_gpu_id").format(gpu_id=gpu_id), "info")
             auto_mode = gui.cfg_gpu_auto.isChecked()
-            gui.add_log(f"  自动模式: {'是' if auto_mode else '否'}", "info")
+            auto_str = tr("gpu_diag_yes") if auto_mode else tr("gpu_diag_no")
+            gui.add_log(tr("gpu_diag_cfg_auto").format(val=auto_str), "info")
             nt = gui.cfg_nt.value()
-            gui.add_log(f"  CPU线程数: {nt}", "info")
+            gui.add_log(tr("gpu_diag_cfg_nt").format(nt=nt), "info")
             if nvidia_available:
                 if nt > 8:
-                    warnings.append(f"线程数 {nt} 较多，GPU模式下建议4-6线程")
+                    warnings.append(tr("gpu_diag_warn_nt_high").format(nt=nt))
                 else:
-                    success_items.append(f"线程数 {nt} 合理")
+                    success_items.append(tr("gpu_diag_ok_nt").format(nt=nt))
         else:
-            gui.add_log("  ⚠ GPU加速未启用，所有计算将使用CPU", "warning")
-            warnings.append("GPU加速未启用")
+            gui.add_log(tr("gpu_diag_cfg_disabled"), "warning")
+            warnings.append(tr("gpu_diag_warn_disabled"))
 
         gui.add_log("", "info")
         gui.add_log("=" * 60, "cmd")
-        gui.add_log("诊断汇总", "diagnosis")
+        gui.add_log(tr("gpu_diag_summary"), "diagnosis")
         gui.add_log("=" * 60, "cmd")
         if issues:
-            gui.add_log(f"  问题 ({len(issues)}):", "error")
+            gui.add_log(tr("gpu_diag_summary_issues").format(count=len(issues)), "error")
             for i, issue in enumerate(issues, 1):
                 gui.add_log(f"    {i}. {issue}", "error")
         if warnings:
-            gui.add_log(f"  警告 ({len(warnings)}):", "warning")
+            gui.add_log(tr("gpu_diag_summary_warnings").format(count=len(warnings)), "warning")
             for i, warning in enumerate(warnings, 1):
                 gui.add_log(f"    {i}. {warning}", "warning")
         if success_items:
-            gui.add_log(f"  正常 ({len(success_items)}):", "success")
+            gui.add_log(tr("gpu_diag_summary_ok").format(count=len(success_items)), "success")
             for i, item in enumerate(success_items, 1):
                 gui.add_log(f"    {i}. {item}", "success")
         if not issues and not warnings:
-            gui.add_log("  ✓ 所有检测通过，GPU加速配置正常！", "success")
+            gui.add_log(tr("gpu_diag_all_ok"), "success")
         gui.add_log("=" * 60, "cmd")
 
     def on_system_cleanup(self) -> None:
         """系统清理：分选项安全清理缓存和过期日志。"""
         gui = self._gui
         dlg = QDialog(gui)
-        dlg.setWindowTitle("系统清理")
+        dlg.setWindowTitle(tr("cleanup_title"))
         dlg.setMinimumWidth(380)
         layout = QVBoxLayout(dlg)
 
-        cb_cache = QCheckBox("清理临时缓存（__pycache__、.pyc、spec、旧exe、残留文件）")
+        cb_cache = QCheckBox(tr("cleanup_cb_cache"))
         cb_cache.setChecked(True)
         layout.addWidget(cb_cache)
 
-        cb_logs = QCheckBox("清理过期日志（INFO/DEBUG/WARNING超过指定天数，ERROR永久保留）")
+        cb_logs = QCheckBox(tr("cleanup_cb_logs"))
         cb_logs.setChecked(True)
         layout.addWidget(cb_logs)
 
         days_layout = QHBoxLayout()
-        days_layout.addWidget(QLabel("日志保留天数:"))
+        days_layout.addWidget(QLabel(tr("cleanup_label_days")))
         days_spin = QSpinBox()
         days_spin.setRange(1, 365)
         days_spin.setValue(30)
@@ -217,15 +251,16 @@ class DiagnosticsCleanupMixin:
             if config_file.exists():
                 backup_path = app_root / "config" / "app_config.json.backup"
                 shutil.copy2(str(config_file), str(backup_path))
-                gui.add_log("已备份配置文件", "info")
+                gui.add_log(tr("cleanup_backup_ok"), "info")
         except Exception as e:
-            gui.add_log(f"配置文件备份失败: {e}", "error")
-            QMessageBox.warning(gui, "清理失败", f"配置文件备份失败: {e}")
+            msg = tr("cleanup_backup_fail_log").format(err=e)
+            gui.add_log(msg, "error")
+            QMessageBox.warning(gui, tr("cleanup_fail_title"), msg)
             return
 
         if do_cache:
             for root, dirs, files in os.walk(str(app_root)):
-                dirs[:] = [d for d in dirs if d.lower() not in ("gromacs", "miniconda3", "dist", "release")]
+                dirs[:] = [d for d in dirs if d.lower() not in _CLEANUP_SKIP_DIRS]
                 for d in list(dirs):
                     if d == "__pycache__":
                         p = Path(root) / d
@@ -289,82 +324,97 @@ class DiagnosticsCleanupMixin:
                             pass
 
         freed_mb = round(freed_bytes / (1024 * 1024), 2)
-        gui.add_log(f"系统清理完成: 清理 {cleaned_files} 个文件/目录, 释放 {freed_mb} MB", "info")
+        gui.add_log(tr("cleanup_done_log").format(count=cleaned_files, mb=freed_mb), "info")
+        detail_parts = []
+        if do_cache:
+            detail_parts.append(tr("cleanup_done_cache"))
+        if do_logs:
+            detail_parts.append(tr("cleanup_done_logs").format(days=log_days))
+        sep = "，" if get_language() == "zh" else ", "
         QMessageBox.information(
             gui,
-            "清理完成",
-            f"清理文件/目录数: {cleaned_files}\n释放磁盘空间: {freed_mb} MB\n"
-            f"{'缓存已清理' if do_cache else ''}"
-            f"{'，' if do_cache and do_logs else ''}"
-            f"{f'过期日志已清理（>{log_days}天）' if do_logs else ''}\n\n"
-            f"ERROR日志永久保留",
+            tr("cleanup_done_title"),
+            tr("cleanup_done_body").format(
+                count=cleaned_files,
+                mb=freed_mb,
+                details=sep.join(detail_parts),
+            ),
         )
 
     def log_system_info(self) -> None:
         """启动时在日志中记录系统信息。"""
         gui = self._gui
+        unknown = tr("sysinfo_unknown")
         gui.add_log("=" * 60, "cmd")
-        gui.add_log("系统配置检测完成", "success")
+        gui.add_log(tr("sysinfo_done"), "success")
         gui.add_log(f"  CPU:       {gui.sys_cpu_info['name']}", "info")
-        gui.add_log(f"  CPU核心数: {gui.sys_cpu_cores} 核", "info")
-        gui.add_log(f"  系统内存:  {gui.sys_memory_gb} GB", "info")
+        gui.add_log(tr("sysinfo_cpu_cores").format(cores=gui.sys_cpu_cores), "info")
+        gui.add_log(tr("sysinfo_memory").format(mem=gui.sys_memory_gb), "info")
 
         simd_support = gui.sys_cpu_info.get("simd_support", [])
         if simd_support:
-            gui.add_log(f"  CPU指令集: {', '.join(simd_support).upper()}", "info")
+            gui.add_log(tr("sysinfo_simd").format(simd=", ".join(simd_support).upper()), "info")
         if gui.sys_cpu_info.get("avx512"):
-            gui.add_log("  AVX-512:   支持 ✅", "success")
+            gui.add_log(tr("sysinfo_avx512"), "success")
         elif gui.sys_cpu_info.get("avx2"):
-            gui.add_log("  AVX2:      支持 ✅", "success")
+            gui.add_log(tr("sysinfo_avx2"), "success")
 
         all_gpus = gui.sys_gpu_info.get("all_gpus", [])
         if all_gpus:
-            gui.add_log("  所有显卡:", "info")
+            gui.add_log(tr("sysinfo_all_gpus"), "info")
             for i, gpu in enumerate(all_gpus):
-                gui.add_log(f"    显卡 {i+1}: {gpu.get('name', '未知')} ({gpu.get('memory', '未知')})", "info")
+                gui.add_log(
+                    tr("sysinfo_gpu_item").format(
+                        idx=i + 1,
+                        name=gpu.get("name", unknown),
+                        mem=gpu.get("memory", unknown),
+                    ),
+                    "info",
+                )
 
         if gui.sys_gpu_info["available"]:
-            gui.add_log("  NVIDIA GPU (可用于GROMACS加速):", "success")
+            gui.add_log(tr("sysinfo_nv_header"), "success")
             for i, name in enumerate(gui.sys_gpu_info["names"]):
-                mem = gui.sys_gpu_info["memories"][i] if i < len(gui.sys_gpu_info["memories"]) else "未知"
+                mem = gui.sys_gpu_info["memories"][i] if i < len(gui.sys_gpu_info["memories"]) else unknown
                 gui.add_log(f"    GPU {gui.sys_gpu_info['ids'][i]}: {name} ({mem})", "success")
             gui.add_log(f"  CUDA:      {gui.sys_gpu_info['cuda_version']}", "info")
         else:
-            gui.add_log("  NVIDIA GPU: 未检测到（GROMACS无法使用GPU加速）", "warning")
+            gui.add_log(tr("sysinfo_nv_none"), "warning")
 
-        gui.add_log(f"  GROMACS版本: {gui.gmx_version_label}", "info")
+        gui.add_log(tr("sysinfo_gmx_ver").format(label=gui.gmx_version_label), "info")
         if os.path.isfile(gui.gmx_path):
             ginfo = get_gromacs_version_info(gui.gmx_path)
-            gui.add_log(f"    版本号:   {ginfo['version']}", "info")
-            gui.add_log(f"    GPU支持:  {ginfo['gpu']}", "info")
-            gui.add_log(f"    PLUMED:   {ginfo['plumed']}", "info")
-            gui.add_log(f"    SIMD:     {ginfo['simd']}", "info")
-            gui.add_log(f"    精度:     {ginfo['precision']}", "info")
-            gui.add_log(f"    OpenMP:   {ginfo['openmp']}", "info")
+            gui.add_log(tr("sysinfo_gmx_num").format(val=ginfo["version"]), "info")
+            gui.add_log(tr("sysinfo_gmx_gpu").format(val=ginfo["gpu"]), "info")
+            gui.add_log(tr("sysinfo_gmx_plumed").format(val=ginfo["plumed"]), "info")
+            gui.add_log(tr("sysinfo_gmx_simd").format(val=ginfo["simd"]), "info")
+            gui.add_log(tr("sysinfo_gmx_prec").format(val=ginfo["precision"]), "info")
+            gui.add_log(tr("sysinfo_gmx_omp").format(val=ginfo["openmp"]), "info")
 
             gui._perf_recommendations = get_performance_recommendations(
                 gui.sys_cpu_info, ginfo, gui.sys_gpu_info
             )
             if gui._perf_recommendations:
                 gui.add_log("", "info")
-                gui.add_log("  🚀 性能优化建议:", "warning")
+                gui.add_log(tr("sysinfo_perf_header"), "warning")
                 for i, rec in enumerate(gui._perf_recommendations):
                     level_icon = "🔴" if rec["level"] == "high" else "🟡" if rec["level"] == "medium" else "🔵"
                     gui.add_log(f"    {level_icon} {i+1}. {rec['title']}", "warning")
                     gui.add_log(f"       {rec['description']}", "info")
                     for j, sug in enumerate(rec["suggestions"]):
-                        gui.add_log(f"       建议{j+1}: {sug}", "info")
+                        gui.add_log(tr("sysinfo_perf_sug").format(idx=j + 1, sug=sug), "info")
         else:
-            gui.add_log(f"    路径: {gui.gmx_path}", "warning")
-            gui.add_log("    ⚠ 未找到GROMACS可执行文件！", "error")
-            gui.add_log('    请点击"浏览..."按钮手动选择gmx.exe文件位置', "warning")
+            gui.add_log(tr("sysinfo_gmx_path").format(path=gui.gmx_path), "warning")
+            gui.add_log(tr("sysinfo_gmx_not_found"), "error")
+            gui.add_log(tr("sysinfo_gmx_browse_hint"), "warning")
         gui.add_log("=" * 60, "cmd")
 
     def show_version(self) -> None:
         """显示软件版本与硬件配置弹窗。"""
         gui = self._gui
         ginfo = get_gromacs_version_info(gui.gmx_path)
-        gpu_text = "未检测到"
+        not_detected = tr("ver_not_detected")
+        gpu_text = not_detected
         if gui.sys_gpu_info["available"]:
             gpu_text = "<br>".join([f"  {n}" for n in gui.sys_gpu_info["names"]])
             gpu_text += f"<br>  CUDA: {gui.sys_gpu_info['cuda_version']}"
@@ -372,34 +422,34 @@ class DiagnosticsCleanupMixin:
         versions_text = (
             "<br>".join([f"  {k}" for k in sorted(gui.sys_gmx_versions.keys())])
             if gui.sys_gmx_versions
-            else "  gromacs-2026.1-plumed-CUDA"
+            else f"  {not_detected}"
         )
 
         QMessageBox.about(
             gui,
-            "版本信息",
+            tr("ver_title"),
             f"<h2>{VERSION_CONFIG['display_name']} {VERSION_CONFIG['full_version']}</h2>"
-            "<p>基于 PySide6 / PyQt5 双栈架构的 GROMACS 科研工作台。</p>"
-            "<p><b>功能模块:</b></p>"
+            f"<p>{tr('ver_subtitle')}</p>"
+            f"<p><b>{tr('ver_modules_title')}</b></p>"
             "<ul>"
-            "<li>Part 1: 完整 MD 流程 (pdb2gmx → editconf → solvate → genion → grompp → mdrun)</li>"
-            "<li>Part 2: 结构处理工具 (editconf/pdb2gmx/make_ndx/genrestr等)</li>"
-            "<li>Part 3: 高级模拟 (伞形采样、WHAM、元动力学、ABF)</li>"
-            "<li>Part 4: 轨迹处理工具 (trjconv/trjcat/trjorder等)</li>"
-            "<li>Part 5: 20+ 种结果分析与可视化工具</li>"
-            "<li>Part 6: MMPBSA 结合自由能计算</li>"
-            "<li>Part 7: 自定义脚本 (PowerShell/Batch/Shell)</li>"
+            f"<li>{tr('ver_mod_1')}</li>"
+            f"<li>{tr('ver_mod_2')}</li>"
+            f"<li>{tr('ver_mod_3')}</li>"
+            f"<li>{tr('ver_mod_4')}</li>"
+            f"<li>{tr('ver_mod_5')}</li>"
+            f"<li>{tr('ver_mod_6')}</li>"
+            f"<li>{tr('ver_mod_7')}</li>"
             "</ul>"
-            "<p><b>系统配置:</b></p>"
+            f"<p><b>{tr('ver_sys_title')}</b></p>"
             "<ul>"
-            f"<li>CPU: {gui.sys_cpu_cores} 核</li>"
-            f"<li>内存: {gui.sys_memory_gb} GB</li>"
+            f"<li>{tr('ver_cpu_line').format(cores=gui.sys_cpu_cores)}</li>"
+            f"<li>{tr('ver_mem_line').format(mem=gui.sys_memory_gb)}</li>"
             f"<li>GPU:<br>{gpu_text}</li>"
             "</ul>"
-            f"<p><b>当前GROMACS:</b> {gui.gmx_version_label}</p>"
-            f"<p>  版本号: {ginfo['version']}<br>"
-            f"  GPU支持: {ginfo['gpu']}<br>"
+            f"<p><b>{tr('ver_cur_gmx')}</b> {gui.gmx_version_label}</p>"
+            f"<p>  {tr('ver_gmx_ver').format(val=ginfo['version'])}<br>"
+            f"  {tr('ver_gmx_gpu').format(val=ginfo['gpu'])}<br>"
             f"  PLUMED: {ginfo['plumed']}</p>"
-            f"<p><b>可用版本:</b><br>{versions_text}</p>"
-            "<p><b>特色:</b> 支持多版本切换、自动GPU检测、智能线程分配</p>",
+            f"<p><b>{tr('ver_avail_vers')}</b><br>{versions_text}</p>"
+            f"<p>{tr('ver_features')}</p>",
         )

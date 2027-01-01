@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from gui.i18n import tr
 from gui.qt_compat import Qt
 from gui.qt_compat import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
@@ -36,7 +37,7 @@ class CapabilityNotice(QFrame):
         self._summary_label.setProperty("role", "warningBanner" if level == "warning" else "hint")
         header.addWidget(self._summary_label, stretch=1)
 
-        self._toggle_btn = QPushButton("▸ 详情")
+        self._toggle_btn = QPushButton(tr("notice_btn_details"))
         self._toggle_btn.setProperty("role", "secondaryTool")
         self._toggle_btn.setCursor(Qt.PointingHandCursor)
         self._toggle_btn.clicked.connect(self.toggle)
@@ -52,13 +53,21 @@ class CapabilityNotice(QFrame):
         self._detail_label.setVisible(False)
         outer.addWidget(self._detail_label)
 
+    def _sync_toggle_label(self) -> None:
+        key = "notice_btn_collapse" if self._expanded else "notice_btn_details"
+        self._toggle_btn.setText(tr(key))
+
+    def retranslate_ui(self) -> None:
+        """动态切换语言时刷新展开/收起按钮文本。"""
+        self._sync_toggle_label()
+
     def is_expanded(self) -> bool:
         return self._expanded
 
     def toggle(self) -> None:
         self._expanded = not self._expanded
         self._detail_label.setVisible(self._expanded)
-        self._toggle_btn.setText("▾ 收起" if self._expanded else "▸ 详情")
+        self._sync_toggle_label()
 
     def set_content(self, summary: str, detail: str = "") -> None:
         self._summary = summary
@@ -70,3 +79,4 @@ class CapabilityNotice(QFrame):
         if not has_detail:
             self._expanded = False
             self._detail_label.setVisible(False)
+        self._sync_toggle_label()
