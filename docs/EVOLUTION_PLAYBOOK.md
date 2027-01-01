@@ -143,6 +143,25 @@ Append-only log of autonomous evolution rounds.
   - `repo_redlines_audit.py . --strict`: `ERRORS=0 | WARNS=1` (pre-existing historical git author identity warning only; 0 source warnings)
 - **Next Candidate (Round 11)**: Audit remaining i18n/error-hint edge cases in OPV analysis & plotting dialogs (Priority 2), or evaluate `source/gui/dialogs/mdp_templates_data.py` & `mdp_codec_mixin.py` modernization to stop emitting obsolete `nstcheckpoint` / `ns-type` on newly saved editor templates while still reading legacy `.mdp` files gracefully.
 
+### Round 11 — 2027-01-01 (Priority 2: Modernize MDP Editor Serialization & Fix Default `dt=0.002` Constraints Guard)
+- **Diagnosis & Scope**:
+  - Verified GitHub Actions CI (`53059697618`) green on `ef414af` and local `master` clean at `7853420` (ahead 5, untracked `docs/engineering/RTX5060TI_GPU_TUNING_GUIDE.md` preserved untouched).
+  - Following Round 10's `mdp_builder.py` cleanup, audited `source/gui/dialogs/mdp_templates_data.py`, `source/gui/dialogs/mdp_codec_mixin.py`, and `source/gui/dialogs/mdp_editor.py`:
+    1. All 9 presets in `mdp_templates_data.py` still carried 14 obsolete GROMACS 2020+ keys (`nstcheckpoint`, `ns-type`), and `MdpCodecMixin.generate_mdp()` unconditionally emitted `nstcheckpoint`, `ns-type`, and deprecated `nstxtcout`.
+    2. Writing dedicated unit tests also uncovered a real physical-default bug in `MdpEditorDialog`: the editor opened with `dt = 0.002 ps` (`2 fs`) while `constraints_combo` defaulted to index `0` (`"none"`), triggering `MDP_DT_WITHOUT_CONSTRAINTS` (`BLOCKED`) in `validate_mdp_parameters()`.
+  - Applied minimal, backward-compatible fixes:
+    - `source/gui/dialogs/mdp_templates_data.py`: removed all 14 obsolete `nstcheckpoint` / `ns-type` entries.
+    - `source/gui/dialogs/mdp_codec_mixin.py`: kept full legacy read support (`nstcheckpoint`, `ns-type`/`ns_type`, `nstxtcout`) while adding `nstxout-compressed` read support and emitting clean modern GROMACS 2026+ keys (`nstxout-compressed`, omitting obsolete `nstcheckpoint` and `ns-type`) in `generate_mdp()`.
+    - `source/gui/dialogs/mdp_editor.py`: set `constraints_combo` default and reset value to `"h-bonds"` so default `dt = 0.002 ps` passes physical validation out of the box.
+    - `tests/unit/test_mdp_editor_codec.py` (added): 3 headless PySide6 unit tests verifying preset cleanliness, modern serialization + `validate_mdp_parameters()` pass, and legacy `.mdp` read/re-serialize roundtrip.
+- **Independent Gate Results (repo conda Python)**:
+  - `python -m ruff check source tests`: PASS (`All checks passed!`)
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/unit -q`: PASS (**330 passed, 0 failed, 0 warnings**, `308.94s`)
+  - `QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`: PASS (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`, `5.96s`)
+  - `repo_redlines_audit.py . --strict`: `ERRORS=0 | WARNS=1` (pre-existing historical git author identity warning only; 0 source warnings)
+- **Next Candidate (Round 12)**: Audit remaining i18n/error-hint edge cases in OPV analysis & plotting dialogs (Priority 2), or evaluate `source/gui/dialogs/mdp_editor.py` i18n coverage (currently hardcoded Chinese labels) so English-mode users see fully localized MDP Editor forms.
+
+
 
 
 

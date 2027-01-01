@@ -57,7 +57,9 @@ class MdpCodecMixin:
             self.nstlog_spin.setValue(int(p["nstlog"]))
         if "nstcheckpoint" in p:
             self.nstcheckpoint_spin.setValue(int(p["nstcheckpoint"]))
-        if "nstxtcout" in p:
+        if "nstxout-compressed" in p:
+            self.nstxtcout_spin.setValue(int(p["nstxout-compressed"]))
+        elif "nstxtcout" in p:
             self.nstxtcout_spin.setValue(int(p["nstxtcout"]))
         if "xtc-precision" in p:
             self.xtc_precision_spin.setValue(int(p["xtc-precision"]))
@@ -68,8 +70,9 @@ class MdpCodecMixin:
                 self.cutoff_scheme_combo.setCurrentIndex(idx)
         if "nstlist" in p:
             self.nstlist_spin.setValue(int(p["nstlist"]))
-        if "ns-type" in p:
-            idx = self.ns_type_combo.findText(p["ns-type"])
+        ns_type_val = p.get("ns-type") or p.get("ns_type")
+        if ns_type_val:
+            idx = self.ns_type_combo.findText(ns_type_val)
             if idx >= 0:
                 self.ns_type_combo.setCurrentIndex(idx)
         if "rlist" in p:
@@ -198,8 +201,7 @@ class MdpCodecMixin:
         lines.append("nstfout = " + str(self.nstfout_spin.value()))
         lines.append("nstenergy = " + str(self.nstenergy_spin.value()))
         lines.append("nstlog = " + str(self.nstlog_spin.value()))
-        lines.append("nstcheckpoint = " + str(self.nstcheckpoint_spin.value()))
-        lines.append("nstxtcout = " + str(self.nstxtcout_spin.value()))
+        lines.append("nstxout-compressed = " + str(self.nstxtcout_spin.value()))
         lines.append("xtc-precision = " + str(self.xtc_precision_spin.value()))
         lines.append("")
 
@@ -208,7 +210,6 @@ class MdpCodecMixin:
         lines.append("; ============================================================")
         lines.append("cutoff-scheme = " + self.cutoff_scheme_combo.currentText())
         lines.append("nstlist = " + str(self.nstlist_spin.value()))
-        lines.append("ns-type = " + self.ns_type_combo.currentText())
         lines.append("rlist = " + str(self.rlist_spin.value()))
         lines.append("pbc = " + self.pbc_combo.currentText())
         lines.append("")

@@ -390,6 +390,7 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
 
         self.constraints_combo = QComboBox()
         self.constraints_combo.addItems(["none", "h-bonds", "all-bonds", "h-angles", "all-angles"])
+        self.constraints_combo.setCurrentText("h-bonds")
         self.constraints_combo.currentIndexChanged.connect(self._on_param_changed)
 
         self.constraint_algorithm_combo = QComboBox()
@@ -522,7 +523,7 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         self.gen_vel_combo.setCurrentIndex(0)
         self.gen_temp_spin.setValue(300.0)
         self.gen_seed_spin.setValue(-1)
-        self.constraints_combo.setCurrentIndex(0)
+        self.constraints_combo.setCurrentText("h-bonds")
         self.constraint_algorithm_combo.setCurrentIndex(0)
         self.lincs_iter_spin.setValue(1)
         self.lincs_order_spin.setValue(4)
