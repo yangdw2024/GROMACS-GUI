@@ -130,6 +130,20 @@ Append-only log of autonomous evolution rounds.
 - **Pattern Learned**: Testing real GROMACS `grompp -maxwarn 0` with `coulombtype = PME` requires non-zero neutral partial charges (otherwise GROMACS emits a PME-without-charges warning); using minimal neutral polar dimers validates bonded, PME, V-rescale, and SA physics in `< 1s` without any `-maxwarn` relaxation.
 - **Next Candidate (Round 10)**: Remove obsolete GROMACS 2026 MDP keys (`nstcheckpoint`, `ns_type`) from `source/simulation/mdp_builder.py` (verifying full unit + scientific parity compatibility) or audit remaining i18n/error-hint edge cases in OPV analysis & plotting dialogs.
 
+### Round 10 — 2027-01-01 (Priority 2 + 4: Remove Obsolete GROMACS 2026 MDP Keys & Real `grompp` Zero-Notice Parity)
+- **Diagnosis & Scope**:
+  - Verified GitHub Actions CI (`53059697618`) green on `ef414af` and local `master` clean at `0a52dce` (ahead 4, untracked `docs/engineering/RTX5060TI_GPU_TUNING_GUIDE.md` preserved untouched).
+  - Following Round 9's live GROMACS 2026.3 diagnostic, audited `source/simulation/mdp_builder.py` and found 14 occurrences of GROMACS 2020+ obsolete MDP keys (`nstcheckpoint`, `ns-type`, `ns_type`) across the 7 full templates (`build_full_*_mdp`) and `build_annealing_mdp()`.
+  - Removed all 14 obsolete key lines from `source/simulation/mdp_builder.py` (leaving `mdp_editor.py` UI widgets untouched to preserve backward compatibility with existing user `.mdp` files), added `TestAnnealingMdp.test_no_obsolete_gromacs_2026_mdp_keys` in `tests/unit/test_mdp_builder.py` covering all 14 builder outputs, and strengthened `test_real_gmx_sa_annealing_and_plotting_parity` in `tests/scientific_validation/test_real_gromacs_parity.py` to assert zero `"Ignoring obsolete mdp entry"` notices from real `gmx grompp -maxwarn 0`.
+- **Independent Gate Results (repo conda Python)**:
+  - `python -m ruff check source tests`: PASS (`All checks passed!`)
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/scientific_validation -v`: PASS (**3 passed, 0 failed**, zero obsolete MDP notices from GROMACS 2026.3)
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/unit -q`: PASS (**327 passed, 0 failed, 0 warnings**, `296.95s`)
+  - `QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`: PASS (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`, `8.21s`)
+  - `repo_redlines_audit.py . --strict`: `ERRORS=0 | WARNS=1` (pre-existing historical git author identity warning only; 0 source warnings)
+- **Next Candidate (Round 11)**: Audit remaining i18n/error-hint edge cases in OPV analysis & plotting dialogs (Priority 2), or evaluate `source/gui/dialogs/mdp_templates_data.py` & `mdp_codec_mixin.py` modernization to stop emitting obsolete `nstcheckpoint` / `ns-type` on newly saved editor templates while still reading legacy `.mdp` files gracefully.
+
+
 
 
 

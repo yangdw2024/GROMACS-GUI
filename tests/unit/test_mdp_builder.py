@@ -161,6 +161,19 @@ class TestAnnealingMdp(unittest.TestCase):
         s = build_annealing_mdp("a", ["0", "50"], ["300", "400"], annealing_mode="periodic")
         self.assertIn("annealing           = periodic", s)
 
+    def test_no_obsolete_gromacs_2026_mdp_keys(self):
+        """所有 MDP 模板不得输出 GROMACS 2020+ 已废弃的 nstcheckpoint / ns-type / ns_type 键。"""
+        samples = [
+            *(build_simple_mdp(k) for k in ("ions", "em", "nvt", "npt", "md")),
+            *(build_full_mdp(k) for k in ("ions", "em", "nvt", "npt", "md", "sa", "annealing")),
+            build_annealing_mdp("sa_check", ["0", "100"], ["300", "400"]),
+            *(content for _, content in build_umbrella_mdp_files("umbrella", "Protein", "Lig", 1000.0, 0.0, 1.0, 1)),
+        ]
+        for mdp in samples:
+            self.assertNotIn("nstcheckpoint", mdp)
+            self.assertNotIn("ns-type", mdp)
+            self.assertNotIn("ns_type", mdp)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

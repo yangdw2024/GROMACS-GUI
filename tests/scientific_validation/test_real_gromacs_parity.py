@@ -253,6 +253,7 @@ def _run_real_gmx_sa_and_plot(gmx_exe: str, work_dir: Path):
         work_dir,
     )
     assert grompp.returncode == 0, f"SA grompp failed:\n{grompp.stderr}"
+    assert "Ignoring obsolete mdp entry" not in grompp.stderr, f"Obsolete MDP entry remained:\n{grompp.stderr}"
 
     mdrun = _run_gmx(
         gmx_exe,

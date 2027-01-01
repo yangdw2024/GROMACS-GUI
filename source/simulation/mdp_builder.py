@@ -155,7 +155,6 @@ emstep        = 0.01
 
 cutoff-scheme = Verlet
 nstlist       = 10
-ns-type       = grid
 rlist         = 1.0
 pbc           = xyz
 
@@ -182,7 +181,6 @@ nsteps        = 50000
 
 cutoff-scheme = Verlet
 nstlist       = 10
-ns-type       = grid
 rlist         = 1.0
 pbc           = xyz
 
@@ -212,7 +210,6 @@ tinit         = 0.0
 
 cutoff-scheme = Verlet
 nstlist       = 10
-ns-type       = grid
 rlist         = 1.0
 pbc           = xyz
 
@@ -245,7 +242,6 @@ nstvout       = 0
 nstfout       = 0
 nstenergy     = 1000
 nstlog        = 1000
-nstcheckpoint = 10000
 nstxtcout     = 5000
 xtc-precision = 1000
 """
@@ -262,7 +258,6 @@ tinit         = 0.0
 
 cutoff-scheme = Verlet
 nstlist       = 10
-ns-type       = grid
 rlist         = 1.0
 pbc           = xyz
 
@@ -299,7 +294,6 @@ nstvout       = 0
 nstfout       = 0
 nstenergy     = 1000
 nstlog        = 1000
-nstcheckpoint = 10000
 nstxtcout     = 5000
 xtc-precision = 1000
 """
@@ -315,7 +309,6 @@ tinit         = 0.0
 
 cutoff-scheme = Verlet
 nstlist       = 10
-ns-type       = grid
 rlist         = 1.0
 pbc           = xyz
 
@@ -352,7 +345,6 @@ nstvout       = 0
 nstfout       = 0
 nstenergy     = 5000
 nstlog        = 5000
-nstcheckpoint = 50000
 nstxtcout     = 10000
 xtc-precision = 1000
 
@@ -370,7 +362,6 @@ tinit         = 0.0
 
 cutoff-scheme = Verlet
 nstlist       = 100
-ns-type       = grid
 rlist         = 1.5
 pbc           = xyz
 
@@ -407,7 +398,6 @@ nstvout       = 0
 nstfout       = 0
 nstenergy     = 1000
 nstlog        = 1000
-nstcheckpoint = 10000
 nstxtcout     = 1000
 xtc-precision = 1000
 
@@ -425,7 +415,6 @@ tinit         = 0.0
 
 cutoff-scheme = Verlet
 nstlist       = 100
-ns-type       = grid
 rlist         = 1.5
 pbc           = xyz
 
@@ -467,7 +456,6 @@ nstvout       = 0
 nstfout       = 0
 nstenergy     = 10000
 nstlog        = 10000
-nstcheckpoint = 10000
 nstxtcout     = 10000
 xtc-precision = 1000
 
@@ -612,7 +600,6 @@ nstfout             = 1000
 nstxout-compressed  = 1000
 nstenergy           = 1000
 nstlog              = 1000
-nstcheckpoint       = 1000
 
 ; Bond parameters
 constraint_algorithm    = lincs
@@ -624,7 +611,6 @@ lincs_order             = 4
 ; Neighbor searching
 cutoff-scheme   = Verlet
 nstlist         = 100
-ns_type         = grid
 rlist           = 1.5
 pbc             = xyz
 
