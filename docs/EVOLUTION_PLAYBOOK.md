@@ -196,6 +196,22 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
 - **Next Candidate (Round 14)**: Localize `source/gui/dialogs/mdp_editor.py` UI labels/tooltips for English-mode parity (Priority 2) or audit `source/simulation/mdp_builder.py` `tc-grps` OPV defaults against real GROMACS 2026 `gmx grompp` zero-warning parity.
 
+### Round 14 (2027-01-01): Full `zh`/`en` Localization of `MdpEditorDialog` & `MdpCodecMixin`
+- **Baseline**: `master` @ `3cfde91` (`ahead 8` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`).
+- **Target (Priority 2 — Internationalization Parity)**: Eliminate all hardcoded Chinese UI strings in the 9-tab `MdpEditorDialog` and `MdpCodecMixin` file/warning dialogs so English mode renders with zero CJK leakage while preserving canonical `MDP_TEMPLATES` key compatibility.
+- **Changes (4 files)**:
+  - `source/gui/i18n.py`: added section 19 (`mdp_ed_*` and `mdp_tmpl_*` keys, complete non-empty `zh`/`en` pairs) covering dialog title, 9 tab titles, 46 form labels, 5 action buttons, 9 preset template display labels, 3 placeholders, hint text, file dialogs, and error/warning message boxes.
+  - `source/gui/dialogs/mdp_editor.py`: wired all labels, tabs, buttons, placeholders, and file dialogs through `tr()`; mapped `template_combo` display labels via `_TEMPLATE_I18N_KEYS` while storing canonical `MDP_TEMPLATES` keys in `itemData` and resolving them in `_on_template_selected()`.
+  - `source/gui/dialogs/mdp_codec_mixin.py`: localized load-error, physical-parameter warning, and save-error `QMessageBox` dialogs via `tr()`.
+  - `tests/unit/test_mdp_editor_codec.py`: added `test_mdp_editor_dialog_english_mode_has_zero_cjk_and_loads_templates` verifying zero CJK across window title, all 9 tabs, labels, buttons, placeholders, and template combo items in `"en"` mode, template selection via `itemData`, and `"zh"` mode parity.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted i18n + codec suite (`pytest tests/unit/test_mdp_editor_codec.py tests/unit/test_i18n.py tests/unit/test_sprint3_all_tabs_i18n.py -q`): **PASS** (`22 passed in 33.06s`).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`331 passed in 308.11s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): `ERRORS=0` (0 source/doc warnings; only pre-existing historical git author placeholder warning).
+- **Next Candidate (Round 15)**: Audit `source/simulation/mdp_builder.py` OPV/system `tc-grps` defaults and `source/gui/services/config_state_service.py` hardcoded Chinese dialogs/logs for English-mode parity (Priority 2), or expand `tests/scientific_validation/` real GROMACS 2026 coverage (Priority 4).
+
 
 
 

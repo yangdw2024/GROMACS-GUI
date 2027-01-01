@@ -303,7 +303,9 @@ class MdpCodecMixin:
             self.parse_mdp(content)
             return True
         except Exception as e:
-            QMessageBox.critical(self, "加载失败", "无法加载文件:\n" + str(e))
+            from gui.i18n import tr
+
+            QMessageBox.critical(self, tr("mdp_ed_load_failed"), tr("mdp_ed_load_err").format(err=e))
             return False
 
     def save_to_file(self, filepath):
@@ -313,11 +315,13 @@ class MdpCodecMixin:
 
             vres = validate_mdp_parameters(content)
             if vres.status == "BLOCKED" and os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+                from gui.i18n import tr
+
                 details = "\n".join(f"- [{i.code}] {i.message}" for i in vres.issues[:5])
                 reply = QMessageBox.warning(
                     self,
-                    "MDP 物理参数告警",
-                    f"检测到潜在非物理或参数冲突：\n\n{details}\n\n是否仍要写入文件？",
+                    tr("mdp_ed_warn_title"),
+                    tr("mdp_ed_warn_body").format(details=details),
                     QMessageBox.Yes | QMessageBox.No,
                     QMessageBox.No,
                 )
@@ -328,5 +332,7 @@ class MdpCodecMixin:
                 f.write(content)
             return True
         except Exception as e:
-            QMessageBox.critical(self, "保存失败", "无法保存文件:\n" + str(e))
+            from gui.i18n import tr
+
+            QMessageBox.critical(self, tr("mdp_ed_save_failed"), tr("mdp_ed_save_err").format(err=e))
             return False

@@ -20,6 +20,19 @@ from gui.qt_compat import QFont
 
 from gui.dialogs.mdp_codec_mixin import MdpCodecMixin
 from gui.dialogs.mdp_templates_data import MDP_TEMPLATES as _DEFAULT_MDP_TEMPLATES
+from gui.i18n import tr
+
+_TEMPLATE_I18N_KEYS = {
+    "EM-1 (最速下降法)": "mdp_tmpl_em1",
+    "EM-2 (共轭梯度法)": "mdp_tmpl_em2",
+    "NPT-1 (初始平衡)": "mdp_tmpl_npt1",
+    "NPT-2 (进一步平衡, 2ns)": "mdp_tmpl_npt2",
+    "MD (生产模拟, 10ns)": "mdp_tmpl_md",
+    "SA溶剂蒸发 (10ps/轮)": "mdp_tmpl_sa",
+    "evapDIO (删添加剂, 1ns)": "mdp_tmpl_evap_dio",
+    "退火 (温度循环)": "mdp_tmpl_annealing",
+    "MD2 (最终生产模拟)": "mdp_tmpl_md2",
+}
 
 
 # =============================================================================
@@ -30,7 +43,7 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
 
     def __init__(self, parent=None, mdp_content=""):
         super().__init__(parent)
-        self.setWindowTitle("高级MDP参数编辑器")
+        self.setWindowTitle(tr("mdp_ed_title"))
         self.resize(1100, 750)
         self._params = {}
         self._updating = False
@@ -49,11 +62,13 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         left_layout.setContentsMargins(0, 0, 0, 0)
 
         template_layout = QHBoxLayout()
-        template_label = QLabel("常用模板:")
+        template_label = QLabel(tr("mdp_ed_template_label"))
         self.template_combo = QComboBox()
-        self.template_combo.addItem("--- 选择模板 ---")
+        self.template_combo.addItem(tr("mdp_ed_template_select"), "")
         for name in self.MDP_TEMPLATES.keys():
-            self.template_combo.addItem(name)
+            i18n_key = _TEMPLATE_I18N_KEYS.get(name)
+            display_name = tr(i18n_key, default=name) if i18n_key else name
+            self.template_combo.addItem(display_name, name)
         self.template_combo.currentIndexChanged.connect(self._on_template_selected)
         template_layout.addWidget(template_label)
         template_layout.addWidget(self.template_combo, 1)
@@ -72,11 +87,11 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         left_layout.addWidget(self.tab_widget, 1)
 
         button_layout = QHBoxLayout()
-        self.btn_load = QPushButton("从文件加载")
-        self.btn_save = QPushButton("保存到文件")
-        self.btn_reset = QPushButton("重置")
-        self.btn_ok = QPushButton("确定")
-        self.btn_cancel = QPushButton("取消")
+        self.btn_load = QPushButton(tr("mdp_ed_btn_load"))
+        self.btn_save = QPushButton(tr("mdp_ed_btn_save"))
+        self.btn_reset = QPushButton(tr("mdp_ed_btn_reset"))
+        self.btn_ok = QPushButton(tr("mdp_ed_btn_ok"))
+        self.btn_cancel = QPushButton(tr("mdp_ed_btn_cancel"))
         self.btn_load.clicked.connect(self._on_load_file)
         self.btn_save.clicked.connect(self._on_save_file)
         self.btn_reset.clicked.connect(self._on_reset)
@@ -93,7 +108,7 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         right_widget = QWidget()
         right_layout = QVBoxLayout(right_widget)
         right_layout.setContentsMargins(0, 0, 0, 0)
-        preview_label = QLabel("实时预览 (MDP内容)")
+        preview_label = QLabel(tr("mdp_ed_preview_label"))
         self.preview_edit = QPlainTextEdit()
         self.preview_edit.setReadOnly(True)
         self.preview_edit.setFont(QFont("Consolas", 9))
@@ -148,14 +163,14 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         self.emstep_spin.setValue(0.01)
         self.emstep_spin.valueChanged.connect(self._on_param_changed)
 
-        layout.addRow("积分器 (integrator):", self.integrator_combo)
-        layout.addRow("时间步长 (dt, ps):", self.dt_spin)
-        layout.addRow("模拟步数 (nsteps):", self.nsteps_spin)
-        layout.addRow("初始时间 (tinit, ps):", self.tinit_spin)
-        layout.addRow("能量最小化容差 (emtol, kJ/mol):", self.emtol_spin)
-        layout.addRow("能量最小化步长 (emstep, nm):", self.emstep_spin)
+        layout.addRow(tr("mdp_ed_lbl_integrator"), self.integrator_combo)
+        layout.addRow(tr("mdp_ed_lbl_dt"), self.dt_spin)
+        layout.addRow(tr("mdp_ed_lbl_nsteps"), self.nsteps_spin)
+        layout.addRow(tr("mdp_ed_lbl_tinit"), self.tinit_spin)
+        layout.addRow(tr("mdp_ed_lbl_emtol"), self.emtol_spin)
+        layout.addRow(tr("mdp_ed_lbl_emstep"), self.emstep_spin)
 
-        self.tab_widget.addTab(tab, "运行参数")
+        self.tab_widget.addTab(tab, tr("mdp_ed_tab_run"))
 
     def _create_output_tab(self):
         tab = QWidget()
@@ -170,16 +185,16 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         self.nstxtcout_spin = self._create_int_spin(0, 1000000, 5000)
         self.xtc_precision_spin = self._create_int_spin(1, 100000, 1000)
 
-        layout.addRow("坐标输出频率 (nstxout):", self.nstxout_spin)
-        layout.addRow("速度输出频率 (nstvout):", self.nstvout_spin)
-        layout.addRow("力输出频率 (nstfout):", self.nstfout_spin)
-        layout.addRow("能量输出频率 (nstenergy):", self.nstenergy_spin)
-        layout.addRow("日志输出频率 (nstlog):", self.nstlog_spin)
-        layout.addRow("检查点频率 (nstcheckpoint):", self.nstcheckpoint_spin)
-        layout.addRow("XTC轨迹频率 (nstxout-compressed):", self.nstxtcout_spin)
-        layout.addRow("XTC精度 (compressed-x-precision):", self.xtc_precision_spin)
+        layout.addRow(tr("mdp_ed_lbl_nstxout"), self.nstxout_spin)
+        layout.addRow(tr("mdp_ed_lbl_nstvout"), self.nstvout_spin)
+        layout.addRow(tr("mdp_ed_lbl_nstfout"), self.nstfout_spin)
+        layout.addRow(tr("mdp_ed_lbl_nstenergy"), self.nstenergy_spin)
+        layout.addRow(tr("mdp_ed_lbl_nstlog"), self.nstlog_spin)
+        layout.addRow(tr("mdp_ed_lbl_nstcheckpoint"), self.nstcheckpoint_spin)
+        layout.addRow(tr("mdp_ed_lbl_nstxtcout"), self.nstxtcout_spin)
+        layout.addRow(tr("mdp_ed_lbl_xtc_precision"), self.xtc_precision_spin)
 
-        self.tab_widget.addTab(tab, "输出控制")
+        self.tab_widget.addTab(tab, tr("mdp_ed_tab_output"))
 
     def _create_int_spin(self, min_val, max_val, default):
         spin = QSpinBox()
@@ -218,13 +233,13 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         self.pbc_combo.addItems(["xyz", "xy", "no"])
         self.pbc_combo.currentIndexChanged.connect(self._on_param_changed)
 
-        layout.addRow("截断方案 (cutoff-scheme):", self.cutoff_scheme_combo)
-        layout.addRow("近邻列表更新频率 (nstlist):", self.nstlist_spin)
-        layout.addRow("近邻搜索类型 (ns-type):", self.ns_type_combo)
-        layout.addRow("近邻列表截断 (rlist, nm):", self.rlist_spin)
-        layout.addRow("周期性边界 (pbc):", self.pbc_combo)
+        layout.addRow(tr("mdp_ed_lbl_cutoff_scheme"), self.cutoff_scheme_combo)
+        layout.addRow(tr("mdp_ed_lbl_nstlist"), self.nstlist_spin)
+        layout.addRow(tr("mdp_ed_lbl_ns_type"), self.ns_type_combo)
+        layout.addRow(tr("mdp_ed_lbl_rlist"), self.rlist_spin)
+        layout.addRow(tr("mdp_ed_lbl_pbc"), self.pbc_combo)
 
-        self.tab_widget.addTab(tab, "近邻列表")
+        self.tab_widget.addTab(tab, tr("mdp_ed_tab_nblist"))
 
     def _create_coulomb_tab(self):
         tab = QWidget()
@@ -264,13 +279,13 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         self.ewald_rtol_spin.setValue(1e-5)
         self.ewald_rtol_spin.valueChanged.connect(self._on_param_changed)
 
-        layout.addRow("静电类型 (coulombtype):", self.coulombtype_combo)
-        layout.addRow("静电截断 (rcoulomb, nm):", self.rcoulomb_spin)
-        layout.addRow("PME插值阶数 (pme_order):", self.pme_order_spin)
-        layout.addRow("傅里叶网格间距 (fourierspacing):", self.fourierspacing_spin)
-        layout.addRow("Ewald相对容差 (ewald-rtol):", self.ewald_rtol_spin)
+        layout.addRow(tr("mdp_ed_lbl_coulombtype"), self.coulombtype_combo)
+        layout.addRow(tr("mdp_ed_lbl_rcoulomb"), self.rcoulomb_spin)
+        layout.addRow(tr("mdp_ed_lbl_pme_order"), self.pme_order_spin)
+        layout.addRow(tr("mdp_ed_lbl_fourierspacing"), self.fourierspacing_spin)
+        layout.addRow(tr("mdp_ed_lbl_ewald_rtol"), self.ewald_rtol_spin)
 
-        self.tab_widget.addTab(tab, "静电相互作用")
+        self.tab_widget.addTab(tab, tr("mdp_ed_tab_coulomb"))
 
     def _create_vdw_tab(self):
         tab = QWidget()
@@ -294,11 +309,11 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         self.dispcorr_combo.addItems(["no", "EnerPres", "Ener", "AllEner", "AllEnerPres"])
         self.dispcorr_combo.currentIndexChanged.connect(self._on_param_changed)
 
-        layout.addRow("范德华类型 (vdw-type):", self.vdw_type_combo)
-        layout.addRow("范德华截断 (rvdw, nm):", self.rvdw_spin)
-        layout.addRow("长程色散校正 (DispCorr):", self.dispcorr_combo)
+        layout.addRow(tr("mdp_ed_lbl_vdw_type"), self.vdw_type_combo)
+        layout.addRow(tr("mdp_ed_lbl_rvdw"), self.rvdw_spin)
+        layout.addRow(tr("mdp_ed_lbl_dispcorr"), self.dispcorr_combo)
 
-        self.tab_widget.addTab(tab, "范德华相互作用")
+        self.tab_widget.addTab(tab, tr("mdp_ed_tab_vdw"))
 
     def _create_tcoupl_tab(self):
         tab = QWidget()
@@ -319,16 +334,16 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         self.ref_t_edit = QLineEdit("300")
         self.ref_t_edit.textChanged.connect(self._on_param_changed)
 
-        layout.addRow("温度耦合方式 (tcoupl):", self.tcoupl_combo)
-        layout.addRow("温度耦合组 (tc-grps):", self.tc_grps_edit)
-        layout.addRow("耦合时间常数 (tau_t, ps):", self.tau_t_edit)
-        layout.addRow("参考温度 (ref_t, K):", self.ref_t_edit)
+        layout.addRow(tr("mdp_ed_lbl_tcoupl"), self.tcoupl_combo)
+        layout.addRow(tr("mdp_ed_lbl_tc_grps"), self.tc_grps_edit)
+        layout.addRow(tr("mdp_ed_lbl_tau_t"), self.tau_t_edit)
+        layout.addRow(tr("mdp_ed_lbl_ref_t"), self.ref_t_edit)
 
-        hint = QLabel("提示: 多组参数之间用空格分隔")
+        hint = QLabel(tr("mdp_ed_hint_multigroup"))
         hint.setStyleSheet("color: gray; font-size: 11px;")
         layout.addRow(hint)
 
-        self.tab_widget.addTab(tab, "温度耦合")
+        self.tab_widget.addTab(tab, tr("mdp_ed_tab_tcoupl"))
 
     def _create_pcoupl_tab(self):
         tab = QWidget()
@@ -359,14 +374,14 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         self.refcoord_scaling_combo.addItems(["no", "com", "all"])
         self.refcoord_scaling_combo.currentIndexChanged.connect(self._on_param_changed)
 
-        layout.addRow("压力耦合方式 (pcoupl):", self.pcoupl_combo)
-        layout.addRow("压力耦合类型 (pcoupltype):", self.pcoupltype_combo)
-        layout.addRow("耦合时间常数 (tau_p, ps):", self.tau_p_edit)
-        layout.addRow("参考压力 (ref_p, bar):", self.ref_p_edit)
-        layout.addRow("等温压缩系数 (compressibility):", self.compressibility_edit)
-        layout.addRow("参考坐标缩放 (refcoord_scaling):", self.refcoord_scaling_combo)
+        layout.addRow(tr("mdp_ed_lbl_pcoupl"), self.pcoupl_combo)
+        layout.addRow(tr("mdp_ed_lbl_pcoupltype"), self.pcoupltype_combo)
+        layout.addRow(tr("mdp_ed_lbl_tau_p"), self.tau_p_edit)
+        layout.addRow(tr("mdp_ed_lbl_ref_p"), self.ref_p_edit)
+        layout.addRow(tr("mdp_ed_lbl_compressibility"), self.compressibility_edit)
+        layout.addRow(tr("mdp_ed_lbl_refcoord_scaling"), self.refcoord_scaling_combo)
 
-        self.tab_widget.addTab(tab, "压力耦合")
+        self.tab_widget.addTab(tab, tr("mdp_ed_tab_pcoupl"))
 
     def _create_genvel_tab(self):
         tab = QWidget()
@@ -411,16 +426,16 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         self.continuation_combo.addItems(["no", "yes"])
         self.continuation_combo.currentIndexChanged.connect(self._on_param_changed)
 
-        layout.addRow("生成速度 (gen_vel):", self.gen_vel_combo)
-        layout.addRow("生成温度 (gen_temp, K):", self.gen_temp_spin)
-        layout.addRow("随机种子 (gen_seed):", self.gen_seed_spin)
-        layout.addRow("约束 (constraints):", self.constraints_combo)
-        layout.addRow("约束算法 (constraint_algorithm):", self.constraint_algorithm_combo)
-        layout.addRow("LINCS迭代次数 (lincs_iter):", self.lincs_iter_spin)
-        layout.addRow("LINCS阶数 (lincs_order):", self.lincs_order_spin)
-        layout.addRow("续跑模式 (continuation):", self.continuation_combo)
+        layout.addRow(tr("mdp_ed_lbl_gen_vel"), self.gen_vel_combo)
+        layout.addRow(tr("mdp_ed_lbl_gen_temp"), self.gen_temp_spin)
+        layout.addRow(tr("mdp_ed_lbl_gen_seed"), self.gen_seed_spin)
+        layout.addRow(tr("mdp_ed_lbl_constraints"), self.constraints_combo)
+        layout.addRow(tr("mdp_ed_lbl_constraint_algorithm"), self.constraint_algorithm_combo)
+        layout.addRow(tr("mdp_ed_lbl_lincs_iter"), self.lincs_iter_spin)
+        layout.addRow(tr("mdp_ed_lbl_lincs_order"), self.lincs_order_spin)
+        layout.addRow(tr("mdp_ed_lbl_continuation"), self.continuation_combo)
 
-        self.tab_widget.addTab(tab, "速度生成 & 约束")
+        self.tab_widget.addTab(tab, tr("mdp_ed_tab_genvel"))
 
     def _create_annealing_tab(self):
         tab = QWidget()
@@ -436,24 +451,24 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         self.annealing_npoints_spin.valueChanged.connect(self._on_param_changed)
 
         self.annealing_time_edit = QLineEdit()
-        self.annealing_time_edit.setPlaceholderText("例如: 0 100 200")
+        self.annealing_time_edit.setPlaceholderText(tr("mdp_ed_ph_annealing_time"))
         self.annealing_time_edit.textChanged.connect(self._on_param_changed)
 
         self.annealing_temp_edit = QLineEdit()
-        self.annealing_temp_edit.setPlaceholderText("例如: 300 400 500")
+        self.annealing_temp_edit.setPlaceholderText(tr("mdp_ed_ph_annealing_temp"))
         self.annealing_temp_edit.textChanged.connect(self._on_param_changed)
 
         self.energygrps_edit = QLineEdit()
-        self.energygrps_edit.setPlaceholderText("例如: Protein SOL")
+        self.energygrps_edit.setPlaceholderText(tr("mdp_ed_ph_energygrps"))
         self.energygrps_edit.textChanged.connect(self._on_param_changed)
 
-        layout.addRow("退火模式 (annealing):", self.annealing_combo)
-        layout.addRow("退火点数 (annealing_npoints):", self.annealing_npoints_spin)
-        layout.addRow("退火时间点 (annealing_time, ps):", self.annealing_time_edit)
-        layout.addRow("退火温度点 (annealing_temp, K):", self.annealing_temp_edit)
-        layout.addRow("能量组 (energygrps):", self.energygrps_edit)
+        layout.addRow(tr("mdp_ed_lbl_annealing"), self.annealing_combo)
+        layout.addRow(tr("mdp_ed_lbl_annealing_npoints"), self.annealing_npoints_spin)
+        layout.addRow(tr("mdp_ed_lbl_annealing_time"), self.annealing_time_edit)
+        layout.addRow(tr("mdp_ed_lbl_annealing_temp"), self.annealing_temp_edit)
+        layout.addRow(tr("mdp_ed_lbl_energygrps"), self.energygrps_edit)
 
-        self.tab_widget.addTab(tab, "退火 & 能量组")
+        self.tab_widget.addTab(tab, tr("mdp_ed_tab_annealing"))
 
     def _on_param_changed(self):
         if self._updating:
@@ -468,7 +483,7 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
     def _on_load_file(self):
         start_dir = self._default_dir if self._default_dir else ""
         filepath, _ = QFileDialog.getOpenFileName(
-            self, "加载MDP文件", start_dir, "MDP文件 (*.mdp);;所有文件 (*.*)"
+            self, tr("mdp_ed_dlg_open_title"), start_dir, tr("mdp_ed_dlg_filter")
         )
         if filepath:
             self.load_from_file(filepath)
@@ -476,7 +491,7 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
     def _on_save_file(self):
         start_dir = os.path.join(self._default_dir, "untitled.mdp") if self._default_dir else "untitled.mdp"
         filepath, _ = QFileDialog.getSaveFileName(
-            self, "保存MDP文件", start_dir, "MDP文件 (*.mdp);;所有文件 (*.*)"
+            self, tr("mdp_ed_dlg_save_title"), start_dir, tr("mdp_ed_dlg_filter")
         )
         if filepath:
             self.save_to_file(filepath)
@@ -540,7 +555,7 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
     def _on_template_selected(self, index):
         if index <= 0:
             return
-        template_name = self.template_combo.itemText(index)
+        template_name = self.template_combo.itemData(index) or self.template_combo.itemText(index)
         if template_name in self.MDP_TEMPLATES:
             template = self.MDP_TEMPLATES[template_name]
             mdp_lines = []

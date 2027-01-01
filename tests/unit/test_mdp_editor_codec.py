@@ -83,3 +83,54 @@ def test_mdp_editor_reads_legacy_mdp_and_reserializes_cleanly():
     finally:
         dlg.close()
         dlg.deleteLater()
+
+
+def test_mdp_editor_dialog_english_mode_has_zero_cjk_and_loads_templates():
+    """In English mode, MdpEditorDialog has zero CJK UI strings and selects templates via itemData."""
+    import re
+    from gui.i18n import get_language, set_language
+    from gui.qt_compat import QLabel, QLineEdit, QPushButton
+
+    cjk_re = re.compile(r"[\u4e00-\u9fff]")
+    _ensure_qapp()
+    prev_lang = get_language()
+    try:
+        set_language("en")
+        dlg = MdpEditorDialog()
+        try:
+            assert not cjk_re.search(dlg.windowTitle()), dlg.windowTitle()
+            for i in range(dlg.tab_widget.count()):
+                tab_text = dlg.tab_widget.tabText(i)
+                assert tab_text and not cjk_re.search(tab_text), f"CJK in tab {i}: {tab_text}"
+            for lbl in dlg.findChildren(QLabel):
+                txt = lbl.text()
+                assert not cjk_re.search(txt), f"CJK in QLabel: {txt}"
+            for btn in dlg.findChildren(QPushButton):
+                txt = btn.text()
+                assert not cjk_re.search(txt), f"CJK in QPushButton: {txt}"
+            for edit in dlg.findChildren(QLineEdit):
+                ph = edit.placeholderText()
+                assert not cjk_re.search(ph), f"CJK in placeholder: {ph}"
+            for i in range(dlg.template_combo.count()):
+                txt = dlg.template_combo.itemText(i)
+                assert not cjk_re.search(txt), f"CJK in template_combo[{i}]: {txt}"
+
+            # Selecting localized English template item must resolve canonical MDP_TEMPLATES via itemData
+            dlg.template_combo.setCurrentIndex(1)
+            assert dlg.integrator_combo.currentText() == "steep"
+            assert dlg.emtol_spin.value() == 100.0
+        finally:
+            dlg.close()
+            dlg.deleteLater()
+
+        set_language("zh")
+        dlg_zh = MdpEditorDialog()
+        try:
+            assert cjk_re.search(dlg_zh.windowTitle())
+            assert cjk_re.search(dlg_zh.tab_widget.tabText(0))
+        finally:
+            dlg_zh.close()
+            dlg_zh.deleteLater()
+    finally:
+        set_language(prev_lang)
+
