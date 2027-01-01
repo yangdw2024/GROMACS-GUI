@@ -341,3 +341,22 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
 - **Next Candidate (Round 23)**: Localize `source/gui/dialogs/help_dialog.py` (the last remaining Chinese-only dialog under `source/gui/dialogs/`) for complete zh/en parity across all dialogs, plus add headless unit tests (Priority 2).
+### Round 23 (2027-01-01): Localize HelpDialog (100% Dialog i18n Parity) & Fix GROMACS 2026 Documentation Errors
+- **Baseline**: `master` @ `fe1fcaf` (`ahead 17` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0/2` background slots active.
+- **Target (Priority 2 — Help Documentation Accuracy & 100% `source/gui/dialogs/` zh/en Parity)**: Localize `source/gui/dialogs/help_dialog.py` (the last Chinese-only dialog under `source/gui/dialogs/`), fix 3 misleading GROMACS scientific/CLI documentation errors, and add dedicated headless unit tests.
+- **Real Scientific/Docs Defects Uncovered & Fixed**:
+  - MDP help previously documented `dt` in `fs` instead of GROMACS `ps` (0.002 ps = 2 fs), which could mislead users into a 1000x timestep explosion.
+  - MDP help still listed removed/deprecated `cutoff-scheme = group` and `berendsen` barostat; updated to modern GROMACS 2026 defaults (`Verlet`, `V-rescale`, `C-rescale` / `Parrinello-Rahman`).
+  - Index help showed invalid CLI syntax `gmx make_ndx -f protein.gro -o index.ndx -select 'protein'` (`-select` belongs to `gmx select`, not `gmx make_ndx`); corrected to separate interactive `gmx make_ndx` and non-interactive `gmx select -on index.ndx -select ...`.
+- **Changes (3 code/test files + playbook)**:
+  - `source/gui/i18n.py`: added 8 paired zh/en keys (`help_window_title`, 6 `help_tab_*` titles, `help_btn_close`).
+  - `source/gui/dialogs/help_dialog.py`: refactored 6 tabs to loop over `_HELP_TABS` with `_HELP_CONTENT_ZH` / `_HELP_CONTENT_EN`, exposed `self.tab_widget` and `self.close_btn`, and corrected the 3 GROMACS 2026 parameter/command errors.
+  - `tests/unit/test_help_dialog.py`: added 2 headless unit tests verifying 6-tab English zero-CJK parity, Chinese rendering, and corrected `0.002 ps` / `gmx select` guidance.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted tests (`pytest tests/unit/test_help_dialog.py -v`): **PASS** (`2 passed in 0.28s`).
+  - Real GROMACS 2026.3 scientific validation (`pytest tests/scientific_validation -v`): **PASS** (`7 passed in 7.22s`, `0` failed).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`349 passed in 314.70s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
+- **Next Candidate (Round 24)**: Localize `source/gui/widgets/capability_notice.py` (`▸ 详情` / `▾ 收起` toggle button + dynamic `retranslate_ui()` hook) and audit `source/gui/services/diagnostics_cleanup_mixin.py` for English-mode i18n parity and edge-case tests (Priority 2).

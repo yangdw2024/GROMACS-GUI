@@ -1139,6 +1139,15 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "tpl_save_ok_msg": {"zh": "模板已保存！", "en": "Template saved successfully."},
     "tpl_save_err_title": {"zh": "失败", "en": "Error"},
     "tpl_save_err_msg": {"zh": "保存模板失败！", "en": "Failed to save template."},
+    # 25. HelpDialog
+    "help_window_title": {"zh": "帮助说明", "en": "Help & Documentation"},
+    "help_tab_intro": {"zh": "简介", "en": "Overview"},
+    "help_tab_md": {"zh": "分子动力学模拟", "en": "MD Simulation"},
+    "help_tab_script": {"zh": "快速脚本", "en": "Quick Scripts"},
+    "help_tab_analysis": {"zh": "结果分析", "en": "Analysis"},
+    "help_tab_mdp": {"zh": "MDP参数", "en": "MDP Parameters"},
+    "help_tab_ndx": {"zh": "索引文件", "en": "Index Files"},
+    "help_btn_close": {"zh": "关闭", "en": "Close"},
 }
 
 
