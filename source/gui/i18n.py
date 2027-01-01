@@ -1113,6 +1113,32 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "zh": "当前没有可诊断的错误信息",
         "en": "There are currently no error messages to diagnose",
     },
+    # 24. CustomTemplateDialog
+    "tpl_window_title": {"zh": "管理自定义模板", "en": "Manage Custom Templates"},
+    "tpl_help_tooltip": {"zh": "显示帮助文档", "en": "Show help documentation"},
+    "tpl_group_list": {"zh": "模板列表", "en": "Templates"},
+    "tpl_btn_add": {"zh": "添加", "en": "Add"},
+    "tpl_btn_edit": {"zh": "编辑", "en": "Edit"},
+    "tpl_btn_delete": {"zh": "删除", "en": "Delete"},
+    "tpl_group_edit": {"zh": "模板编辑", "en": "Template Editor"},
+    "tpl_label_name": {"zh": "模板名称:", "en": "Template Name:"},
+    "tpl_name_placeholder": {"zh": "输入模板名称", "en": "Enter template name"},
+    "tpl_label_type": {"zh": "脚本类型:", "en": "Script Type:"},
+    "tpl_label_content": {"zh": "脚本内容:", "en": "Script Content:"},
+    "tpl_btn_ok": {"zh": "保存", "en": "Save"},
+    "tpl_btn_cancel": {"zh": "取消", "en": "Cancel"},
+    "tpl_confirm_delete_title": {"zh": "确认删除", "en": "Confirm Delete"},
+    "tpl_confirm_delete_msg": {
+        "zh": "确定要删除模板 '{name}' 吗？",
+        "en": "Are you sure you want to delete template '{name}'?",
+    },
+    "tpl_warn_title": {"zh": "提示", "en": "Notice"},
+    "tpl_warn_empty_name": {"zh": "请输入模板名称！", "en": "Please enter a template name."},
+    "tpl_warn_empty_content": {"zh": "请输入脚本内容！", "en": "Please enter script content."},
+    "tpl_save_ok_title": {"zh": "成功", "en": "Success"},
+    "tpl_save_ok_msg": {"zh": "模板已保存！", "en": "Template saved successfully."},
+    "tpl_save_err_title": {"zh": "失败", "en": "Error"},
+    "tpl_save_err_msg": {"zh": "保存模板失败！", "en": "Failed to save template."},
 }
 
 

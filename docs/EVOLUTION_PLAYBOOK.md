@@ -322,3 +322,22 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
 - **Next Candidate (Round 22)**: Harden and localize `source/gui/dialogs/custom_template.py` — fix the real `QMessageBox.error(...)` `AttributeError` crash on save failure, fix `_on_delete()` indentation bug that clears selection even when clicking `No`, add zh/en i18n keys, and add headless unit tests (Priority 2).
+### Round 22 (2027-01-01): Fix CustomTemplateDialog Crash/Delete-Cancel Bugs & Achieve zh/en Parity
+- **Baseline**: `master` @ `43ccebf` (`ahead 16` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0/2` background slots active.
+- **Target (Priority 2 — Custom Template Dialog Stability, UX & Zero-Omission zh/en i18n)**: Fix two real runtime/UX bugs in `source/gui/dialogs/custom_template.py`, guard corrupt non-list JSON loading, localize all dialog strings/popups via `i18n.py`, and add dedicated headless unit tests.
+- **Real Defects Uncovered & Fixed**:
+  - `CustomTemplateDialog._on_save()` called `QMessageBox.error(...)` on save failure, which does not exist in PySide6/PyQt5 and crashed with `AttributeError`; replaced with `QMessageBox.critical(...)`.
+  - `CustomTemplateDialog._on_delete()` placed `_save_templates()`, `_update_list()`, and `_on_template_selected(-1)` outside `if reply == QMessageBox.Yes:`, causing clicking `No` (cancel) to overwrite disk and wipe the current selection and editor fields.
+  - `_load_templates()` did not verify that parsed JSON was a `list`, and all dialog labels/buttons/popups were hardcoded in Chinese.
+- **Changes (3 code/test files + playbook)**:
+  - `source/gui/i18n.py`: added 21 paired zh/en translation keys (`tpl_*`) for `CustomTemplateDialog`.
+  - `source/gui/dialogs/custom_template.py`: fixed `QMessageBox.error` -> `QMessageBox.critical`, fixed `_on_delete()` indentation so cancel preserves selection/data, added `templates_file` override + `_get_templates_file()` helper for clean test isolation, guarded non-list JSON payloads, and localized all UI controls, button-box labels, and dialogs.
+  - `tests/unit/test_custom_template.py`: added 4 headless unit tests covering English UI zero-CJK parity, delete-cancel state preservation, save-failure `QMessageBox.critical` path, and corrupt non-list JSON resilience.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted tests (`pytest tests/unit/test_custom_template.py -v`): **PASS** (`4 passed in 0.49s`).
+  - Real GROMACS 2026.3 scientific validation (`pytest tests/scientific_validation -v`): **PASS** (`7 passed in 7.41s`, `0` failed).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`347 passed in 320.66s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
+- **Next Candidate (Round 23)**: Localize `source/gui/dialogs/help_dialog.py` (the last remaining Chinese-only dialog under `source/gui/dialogs/`) for complete zh/en parity across all dialogs, plus add headless unit tests (Priority 2).
