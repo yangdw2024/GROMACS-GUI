@@ -74,3 +74,17 @@ Append-only log of autonomous evolution rounds.
   - `repo_redlines_audit.py . --strict`: **ERRORS=0 | WARNS=12** (1 pre-existing historical commit author identity warning; 11 pre-existing `[R2-LOCAL-PATH]` warnings in archive scripts / docs / example ps1 — none introduced in Sprint 1–4 source code)
   - `ruff check source tests`: verified clean after docs-only edits
 - **Status**: **ready-to-release** (awaiting user confirmation before any `git push`, tag, or PyPI release).
+
+## Round 6 — 2026-12-31 (CI Verification & Priority 3: Modularize `MdTab` via `MdWorkflowPresetsMixin`)
+- **Diagnosis & Scope**:
+  - Verified GitHub Actions CI for `ef414af` (Run `53059697618`): **completed / success** in `6m0s` (0 CI failures remaining).
+  - Audited non-bundled `source/**/*.py` sizes: `source/gui/tabs/md_tab.py` was the largest file at **1,235 lines** after Sprint 2/4 additions (Workflow Mode Preset bar, 4-stage Pipeline Stepper, One-Click Demo 02 OPV loader, and reactive SA status banner).
+  - Extracted those cohesive workflow/preset/OPV-demo/SA-banner responsibilities into `source/gui/tabs/md_panels/workflow_presets_mixin.py` (`MdWorkflowPresetsMixin`, **395 lines**), adjusted `_builtin_demo02_dir()` root resolution from `parents[3]` to `parents[4]`, re-exported all public constants via `__all__` in `source/gui/tabs/md_tab.py` (**1,235 → 884 lines**, −351 lines / −28.4%), and added 2 modular contract & path-resolution regression tests in `tests/unit/test_sprint4_opv_demo02_and_sa.py`.
+- **Independent Gate Results (`D:\\YDW\\Trae_Gromacs\\miniconda3\\python.exe`)**:
+  - `python -m ruff check source tests`: PASS (`All checks passed!`, 101 ms)
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/unit -q`: PASS (**324 passed, 0 failed**, 2 pre-existing Arial glyph warnings, `194.25s`)
+  - `QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`: PASS (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`, `7.57s`)
+  - `repo_redlines_audit.py . --strict`: `ERRORS=0 | WARNS=1` (only pre-existing historical git author identity warning; 0 source warnings)
+- **Pattern Learned**: When re-exporting extracted module constants from a parent tab module for backward compatibility, declare `__all__` explicitly so `ruff` (`F401`) recognizes them as intentional public re-exports; dispatch full monolithic `pytest tests/unit -q` via background `agent_dispatch_task` to avoid synchronous HTTP gateway timeouts (~3m15s runtime).
+- **Next Candidate (Round 7)**: Modularize the next largest non-bundled source file `source/plugins/viewport/viewport_dock.py` (1,048 lines) or expand `tests/scientific_validation/` real GROMACS parity coverage (e.g., OPV Demo 02 SA evaporation loop smoke parity).
+

@@ -398,3 +398,30 @@ def test_sprint4_i18n_keys_complete_and_clean():
         assert CJK_RE.search(entry["zh"]), key
         assert not CJK_RE.search(entry["en"]), key
         assert tr(key, lang="zh") == entry["zh"] and tr(key, lang="en") == entry["en"]
+
+
+# ---------------------------------------------------------------------------
+# (g) MdWorkflowPresetsMixin 解耦契约与路径回归
+# ---------------------------------------------------------------------------
+def test_workflow_presets_mixin_wiring_and_reexports():
+    import gui.tabs.md_tab as md_tab_mod
+    import gui.tabs.md_panels.workflow_presets_mixin as wf_mod
+
+    assert issubclass(md_tab_mod.MdTab, wf_mod.MdWorkflowPresetsMixin)
+    for name in (
+        "WORKFLOW_MODE_PRESETS",
+        "WORKFLOW_MODE_ORDER",
+        "PIPELINE_STAGES",
+        "DEFAULT_FORCE_FIELD",
+        "DEFAULT_WATER_MODEL",
+        "DEFAULT_NSTEPS",
+    ):
+        assert getattr(md_tab_mod, name) is getattr(wf_mod, name), name
+
+
+def test_builtin_demo02_dir_resolves_to_real_bundle_after_mixin_extraction():
+    demo_dir = MdTab._builtin_demo02_dir()
+    assert demo_dir.is_dir(), demo_dir
+    assert (demo_dir / "blend_init.gro").is_file()
+    assert (demo_dir / "sa_npt.mdp").is_file()
+
