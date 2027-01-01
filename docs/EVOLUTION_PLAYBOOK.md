@@ -286,3 +286,19 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (**`ERRORS=0 | WARNS=0`**, exit code `0` — milestone reached as clean local commits rolled the historical placeholder-email warning out of the recent-20 window).
 - **Next Candidate (Round 20)**: Extend `tests/scientific_validation/test_real_gromacs_parity.py` to verify all 9 `MDP_TEMPLATES` GUI editor presets serialized via `MdpEditorDialog.generate_mdp()` under real `gmx grompp -maxwarn 0` (Priority 4), or audit remaining dialog/analysis modules in `source/gui/dialogs/` for English-mode i18n parity (Priority 2).
+
+### Round 20 (2027-01-01): Real GROMACS 2026.3 Parity for All 9 `MdpEditorDialog` Presets & Fix Preset-Switch Stale Parameter Leakage
+- **Baseline**: `master` @ `624aef1` (`ahead 14` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0` active background tasks.
+- **Target (Priority 4 + Priority 2 — Real GROMACS 2026.3 Scientific Validation & Preset Isolation)**: Verify all 9 GUI `MDP_TEMPLATES` presets selected via `MdpEditorDialog.template_combo` and serialized by `generate_mdp()` compile cleanly under real GROMACS 2026.3 `gmx grompp -maxwarn 0` (completing 100% real-engine verification across all 21 MDP templates: 5 simple + 7 full + 9 editor presets), and eliminate stale parameter leakage when switching between presets.
+- **Real Scientific Bug Uncovered & Fixed**:
+  - In `MdpEditorDialog._on_template_selected()`, selecting a new preset called `self.parse_mdp(...)` without resetting parameter widgets first; because `_apply_params_to_ui()` only updates keys present in the incoming preset, switching from `"退火 (温度循环)"` to `"MD2 (最终生产模拟)"` silently leaked `annealing = single` (and annealing time/temp points) into the constant-temperature production MD preset.
+- **Changes (2 code/test files + playbook)**:
+  - `source/gui/dialogs/mdp_editor.py`: extracted `_reset_param_widgets()` from `_on_reset()` and invoked it inside `_on_template_selected()` before `self.parse_mdp(...)` so every preset switch starts from a clean slate with zero stale parameter carryover.
+  - `tests/scientific_validation/test_real_gromacs_parity.py`: added `test_real_gmx_editor_presets_grompp_zero_warning_parity`, sequentially selecting all 9 `MdpEditorDialog` presets via `template_combo`, asserting zero `annealing = single` leakage into non-annealing presets (including `MD2` after `退火`), and verifying every serialized `.mdp` compiles with real GROMACS 2026.3 `gmx grompp -maxwarn 0` and zero `obsolete`/`deprecated` notices.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Real GROMACS 2026.3 scientific validation (`pytest tests/scientific_validation -v`): **PASS** (**7 passed in 3.10s**, `0` failed).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`339 passed in 313.40s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (**`ERRORS=0 | WARNS=0`**, exit code `0`).
+- **Next Candidate (Round 21)**: Audit remaining dialogs/widgets in `source/gui/dialogs/` (such as `analysis_dialogs.py`, `opv_wizard.py`, or `structure_viewer.py`) for English-mode i18n parity and parameter validation gaps (Priority 2).

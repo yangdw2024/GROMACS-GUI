@@ -23,6 +23,8 @@ from pathlib import Path
 import pytest
 
 from core.env_diagnostics import parse_gmx_version_output, probe_gromacs_environments
+from gui.dialogs.mdp_editor import MdpEditorDialog
+from gui.dialogs.mdp_templates_data import MDP_TEMPLATES
 from gui.qt_compat import QApplication
 from gui.workers.data_extractor import DataExtractorThread
 from simulation.mdp_builder import (
@@ -527,5 +529,57 @@ def test_real_gmx_full_mdp_templates_grompp_zero_warning_parity(gmx_exe: str, tm
                 f"{name}.mdp triggered deprecation notice:\n{grompp.stderr}"
             )
     finally:
+        if cleanup and run_dir.exists():
+            shutil.rmtree(run_dir, ignore_errors=True)
+def test_real_gmx_editor_presets_grompp_zero_warning_parity(gmx_exe: str, tmp_path: Path):
+    """Verify all 9 MdpEditorDialog presets serialize via generate_mdp() and compile with grompp -maxwarn 0."""
+    app = QApplication.instance()
+    if app is None:
+        app = QApplication([])
+
+    run_dir, cleanup = _make_gmx_run_dir(gmx_exe, tmp_path)
+    dlg = MdpEditorDialog()
+    try:
+        _write_opv_dimer_system(run_dir)
+        assert dlg.template_combo.count() - 1 == len(MDP_TEMPLATES)
+        for combo_idx in range(1, dlg.template_combo.count()):
+            preset_key = dlg.template_combo.itemData(combo_idx) or dlg.template_combo.itemText(combo_idx)
+            dlg.template_combo.setCurrentIndex(combo_idx)
+            mdp_text = dlg.generate_mdp()
+            if "annealing" not in MDP_TEMPLATES[preset_key]:
+                assert "annealing = single" not in mdp_text, (
+                    f"Stale annealing parameter leaked into non-annealing preset {preset_key!r}"
+                )
+            mdp_name = f"preset_{combo_idx}.mdp"
+            tpr_name = f"preset_{combo_idx}.tpr"
+            (run_dir / mdp_name).write_text(mdp_text, encoding="utf-8")
+            grompp = _run_gmx(
+                gmx_exe,
+                [
+                    "grompp",
+                    "-f",
+                    mdp_name,
+                    "-c",
+                    "opv_dimer.gro",
+                    "-p",
+                    "opv_dimer.top",
+                    "-o",
+                    tpr_name,
+                    "-maxwarn",
+                    "0",
+                ],
+                run_dir,
+            )
+            assert grompp.returncode == 0, f"Preset {preset_key!r} grompp failed:\n{grompp.stderr}"
+            combined_out = (grompp.stdout + "\n" + grompp.stderr).lower()
+            assert "ignoring obsolete mdp entry" not in combined_out, (
+                f"Preset {preset_key!r} triggered obsolete entry notice:\n{grompp.stderr}"
+            )
+            assert "deprecated" not in combined_out, (
+                f"Preset {preset_key!r} triggered deprecation notice:\n{grompp.stderr}"
+            )
+    finally:
+        dlg.close()
+        dlg.deleteLater()
         if cleanup and run_dir.exists():
             shutil.rmtree(run_dir, ignore_errors=True)

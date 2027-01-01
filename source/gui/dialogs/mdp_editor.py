@@ -496,8 +496,8 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         if filepath:
             self.save_to_file(filepath)
 
-    def _on_reset(self):
-        self._updating = True
+    def _reset_param_widgets(self):
+        """Reset all MDP parameter widgets to defaults without altering template_combo."""
         self.integrator_combo.setCurrentIndex(0)
         self.dt_spin.setValue(0.002)
         self.nsteps_spin.setValue(50000)
@@ -548,6 +548,10 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
         self.annealing_time_edit.clear()
         self.annealing_temp_edit.clear()
         self.energygrps_edit.clear()
+
+    def _on_reset(self):
+        self._updating = True
+        self._reset_param_widgets()
         self.template_combo.setCurrentIndex(0)
         self._updating = False
         self._update_preview()
@@ -561,6 +565,8 @@ class MdpEditorDialog(MdpCodecMixin, QDialog):
             mdp_lines = []
             for key, value in template.items():
                 mdp_lines.append(f"{key} = {value}")
+            self._updating = True
+            self._reset_param_widgets()
             self.parse_mdp("\n".join(mdp_lines))
 
     def get_mdp_content(self):
