@@ -26,6 +26,77 @@ from core.io_safety import read_text_file_safe
 # Standardized font stack: Arial for Latin/numbers, Microsoft YaHei for CJK.
 PUBLICATION_FONT_SANS: List[str] = ["Arial", "Microsoft YaHei", "DejaVu Sans"]
 
+_UNICODE_SUBSCRIPT_MAP: Dict[str, str] = {
+    "₀": "0",
+    "₁": "1",
+    "₂": "2",
+    "₃": "3",
+    "₄": "4",
+    "₅": "5",
+    "₆": "6",
+    "₇": "7",
+    "₈": "8",
+    "₉": "9",
+    "₊": "+",
+    "₋": "-",
+    "₌": "=",
+    "₍": "(",
+    "₎": ")",
+    "ₐ": "a",
+    "ₑ": "e",
+    "ₒ": "o",
+    "ₓ": "x",
+    "ₕ": "h",
+    "ₖ": "k",
+    "ₗ": "l",
+    "ₘ": "m",
+    "ₙ": "n",
+    "ₚ": "p",
+    "ₛ": "s",
+    "ₜ": "t",
+}
+_UNICODE_SUPERSCRIPT_MAP: Dict[str, str] = {
+    "⁰": "0",
+    "¹": "1",
+    "²": "2",
+    "³": "3",
+    "⁴": "4",
+    "⁵": "5",
+    "⁶": "6",
+    "⁷": "7",
+    "⁸": "8",
+    "⁹": "9",
+    "⁺": "+",
+    "⁻": "-",
+    "⁼": "=",
+    "⁽": "(",
+    "⁾": ")",
+    "ⁿ": "n",
+    "ⁱ": "i",
+}
+_SUBSCRIPT_RUN_RE = re.compile("[" + "".join(_UNICODE_SUBSCRIPT_MAP) + "]+")
+_SUPERSCRIPT_RUN_RE = re.compile("[" + "".join(_UNICODE_SUPERSCRIPT_MAP) + "]+")
+
+
+def format_mpl_scientific_text(text: str) -> str:
+    """Convert Unicode subscripts/superscripts to Matplotlib mathtext for glyph-safe rendering.
+
+    Prevents missing-glyph tofu boxes and UserWarnings when Arial is the primary
+    sans-serif font (e.g. ``sign(λ₂)ρ``, ``H₂O``, ``cm⁻¹``, ``nm²``). Strings that
+    already contain ``$`` mathtext delimiters are returned unchanged.
+    """
+    if not text or "$" in text:
+        return text
+    formatted = _SUBSCRIPT_RUN_RE.sub(
+        lambda m: "$_{" + "".join(_UNICODE_SUBSCRIPT_MAP[ch] for ch in m.group(0)) + "}$",
+        text,
+    )
+    formatted = _SUPERSCRIPT_RUN_RE.sub(
+        lambda m: "$^{" + "".join(_UNICODE_SUPERSCRIPT_MAP[ch] for ch in m.group(0)) + "}$",
+        formatted,
+    )
+    return formatted
+
 SCIENTIFIC_PALETTES: Dict[str, Dict[str, Any]] = {
     "okabe_ito": {
         "label_zh": "Okabe-Ito 顶刊色盲友好 (ecofig 默认)",
@@ -245,6 +316,8 @@ def apply_publication_rcparams(base_fontsize: int = 11) -> None:
     matplotlib.rcParams["font.family"] = "sans-serif"
     matplotlib.rcParams["font.sans-serif"] = list(PUBLICATION_FONT_SANS)
     matplotlib.rcParams["font.weight"] = "bold"
+    matplotlib.rcParams["mathtext.fontset"] = "dejavusans"
+    matplotlib.rcParams["mathtext.default"] = "regular"
     matplotlib.rcParams["axes.unicode_minus"] = False
     matplotlib.rcParams["font.size"] = base_fontsize
     matplotlib.rcParams["axes.labelsize"] = base_fontsize + 1
@@ -460,8 +533,8 @@ def render_publication_xvg_figure(
     if norm_type == "multi" or (norm_type == "line" and len(y_series) > 1):
         for idx, y in enumerate(y_series):
             color = colors[idx % len(colors)]
-            label = legends[idx] if idx < len(legends) else f"Series {idx + 1}"
-            ax.plot(x, y, color=color, linewidth=line_width, label=label)
+            raw_label = legends[idx] if idx < len(legends) else f"Series {idx + 1}"
+            ax.plot(x, y, color=color, linewidth=line_width, label=format_mpl_scientific_text(raw_label))
         ax.legend(frameon=False, loc="best", handlelength=2.0, prop={"weight": "bold"})
     elif norm_type == "bar":
         width = (x[1] - x[0]) * 0.72 if len(x) > 1 and (x[1] - x[0]) > 0 else 0.7
@@ -473,7 +546,7 @@ def render_publication_xvg_figure(
             edgecolor="#0F172A",
             linewidth=0.6,
             alpha=0.9,
-            label=legends[0] if legends else None,
+            label=format_mpl_scientific_text(legends[0]) if legends else None,
         )
     elif norm_type == "scatter":
         ax.scatter(
@@ -484,7 +557,7 @@ def render_publication_xvg_figure(
             linewidths=0.45,
             s=28,
             alpha=0.88,
-            label=legends[0] if legends else None,
+            label=format_mpl_scientific_text(legends[0]) if legends else None,
         )
     else:
         ax.plot(
@@ -492,12 +565,12 @@ def render_publication_xvg_figure(
             y_series[0],
             color=colors[0],
             linewidth=line_width,
-            label=legends[0] if legends else None,
+            label=format_mpl_scientific_text(legends[0]) if legends else None,
         )
 
-    eff_xlabel = xlabel.strip() or parsed["xlabel"] or "Time (ns)"
-    eff_ylabel = ylabel.strip() or parsed["ylabel"] or "Value"
-    eff_title = title.strip()
+    eff_xlabel = format_mpl_scientific_text(xlabel.strip() or parsed["xlabel"] or "Time (ns)")
+    eff_ylabel = format_mpl_scientific_text(ylabel.strip() or parsed["ylabel"] or "Value")
+    eff_title = format_mpl_scientific_text(title.strip())
 
     ax.set_xlabel(eff_xlabel, fontweight="bold", color=fg)
     ax.set_ylabel(eff_ylabel, fontweight="bold", color=fg)
@@ -554,14 +627,14 @@ def render_publication_multipanel(
         series_list = spec["series"]
         for s_idx, (label, y_vals) in enumerate(series_list):
             color = colors[(s_idx + p_idx) % len(colors)] if len(series_list) == 1 else colors[s_idx % len(colors)]
-            ax.plot(x, y_vals, color=color, linewidth=line_width, label=label)
+            ax.plot(x, y_vals, color=color, linewidth=line_width, label=format_mpl_scientific_text(label))
 
         if len(series_list) > 1 or any(lbl for lbl, _ in series_list):
             ax.legend(frameon=False, loc="best", handlelength=1.8, prop={"weight": "bold"})
 
-        ax.set_xlabel(spec.get("xlabel", ""), fontweight="bold", color="#0F172A")
-        ax.set_ylabel(spec.get("ylabel", ""), fontweight="bold", color="#0F172A")
-        panel_title = spec.get("title", "")
+        ax.set_xlabel(format_mpl_scientific_text(spec.get("xlabel", "")), fontweight="bold", color="#0F172A")
+        ax.set_ylabel(format_mpl_scientific_text(spec.get("ylabel", "")), fontweight="bold", color="#0F172A")
+        panel_title = format_mpl_scientific_text(spec.get("title", ""))
         if panel_title:
             ax.set_title(panel_title, fontweight="bold", pad=8, color="#0F172A")
 
@@ -627,6 +700,7 @@ __all__ = [
     "PUBLICATION_FONT_SANS",
     "SCIENTIFIC_PALETTES",
     "JOURNAL_PRESETS",
+    "format_mpl_scientific_text",
     "list_scientific_palettes",
     "list_journal_presets",
     "get_palette_colors",

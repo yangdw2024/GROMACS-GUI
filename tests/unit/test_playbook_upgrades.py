@@ -3,6 +3,7 @@
 
 import io
 import json
+import warnings
 import zipfile
 from pathlib import Path
 
@@ -21,7 +22,9 @@ from gui.themes.theme_tokens import build_shell_stylesheet, list_themes
 from gui.widgets.capability_notice import CapabilityNotice
 from simulation.scientific_plotting import (
     export_xvg_data_table,
+    format_mpl_scientific_text,
     list_journal_presets,
+    render_publication_multipanel,
     render_publication_xvg_figure,
 )
 from simulation.validation import validate_mdp_parameters
@@ -189,3 +192,56 @@ def test_scientific_plotting_presets_invert_and_export(tmp_path):
     assert "\\toprule" in Path(tex_out).read_text(encoding="utf-8")
     data = json.loads(Path(json_out).read_text(encoding="utf-8"))
     assert data["headers"][0] == "sign(λ₂)ρ"
+
+
+def test_scientific_plotting_unicode_subscripts_zero_glyph_warnings(tmp_path):
+    assert format_mpl_scientific_text("sign(λ₂)ρ") == "sign(λ$_{2}$)ρ"
+    assert format_mpl_scientific_text("H₂O (cm⁻¹)") == "H$_{2}$O (cm$^{-1}$)"
+    assert format_mpl_scientific_text("SO₄²⁻ / nm²") == "SO$_{4}$$^{2-}$ / nm$^{2}$"
+    assert format_mpl_scientific_text(r"$R_g$ (nm)") == r"$R_g$ (nm)"
+
+    xvg = tmp_path / "chem.xvg"
+    xvg.write_text(
+        '@ title "H₂O / SO₄²⁻"\n'
+        '@ xaxis label "sign(λ₂)ρ (a.u.)"\n'
+        '@ yaxis label "Energy (kJ mol⁻¹)"\n'
+        '@ s0 legend "CO₂"\n'
+        '@ s1 legend "O₂"\n'
+        "0.0 1.0 0.8\n"
+        "1.0 2.0 1.4\n",
+        encoding="utf-8",
+    )
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", UserWarning)
+        saved_single = render_publication_xvg_figure(
+            str(xvg),
+            str(tmp_path / "chem_single.png"),
+            preset_key="acs_bold",
+            dpi=150,
+            export_vector=False,
+            title="H₂O Adsorption (cm⁻¹)",
+        )
+        saved_multi = render_publication_multipanel(
+            [
+                {
+                    "x": [0.0, 1.0],
+                    "series": [("H₂O", [1.0, 2.0]), ("CO₂", [0.5, 1.5])],
+                    "xlabel": "Distance (nm²)",
+                    "ylabel": "g(r) (cm⁻¹)",
+                    "title": "sign(λ₂)ρ",
+                    "panel_tag": "(a)",
+                }
+            ],
+            str(tmp_path / "chem_multi.png"),
+            preset_key="origin_box",
+            dpi=150,
+            export_vector=False,
+        )
+
+    assert Path(saved_single[0]).is_file()
+    assert Path(saved_multi[0]).is_file()
+    glyph_warnings = [str(w.message) for w in caught if "Glyph" in str(w.message)]
+    assert glyph_warnings == [], f"Unexpected missing-glyph warnings: {glyph_warnings}"
+    assert not caught, f"Unexpected UserWarnings during plotting: {[str(w.message) for w in caught]}"
+

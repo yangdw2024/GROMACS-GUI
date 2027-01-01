@@ -101,4 +101,20 @@ Append-only log of autonomous evolution rounds.
   - `repo_redlines_audit.py . --strict`: `ERRORS=0 | WARNS=1` (only pre-existing historical git author identity warning; 0 source warnings)
 - **Next Candidate (Round 8)**: Fix the 2 remaining `UserWarning: Glyph 8322 (\N{SUBSCRIPT TWO}) missing from font(s) Arial` warnings in `source/simulation/scientific_plotting.py` (clean font fallback / mathtext subscript normalization for zero-warning publication plots) or expand `tests/scientific_validation/test_real_gromacs_parity.py` with a real GROMACS OPV Demo 02 SA NPT smoke parity test.
 
+## Round 8 — 2026-12-31 (Priority 2: Zero-Warning Unicode Subscript/Superscript Rendering in Scientific Plotting)
+- **Diagnosis & Scope**:
+  - Verified GitHub Actions CI (`53059697618`) green on `ef414af` and `0` active background tasks; targeted the 2 recurring Matplotlib `UserWarning: Glyph 8322 (\N{SUBSCRIPT TWO}) missing from font(s) Arial` warnings emitted during `render_publication_xvg_figure` (`tight_layout()` and `savefig()`), which also caused missing-glyph tofu boxes for chemical/physical Unicode subscripts and superscripts (`sign(λ₂)ρ`, `H₂O`, `CO₂`, `cm⁻¹`, `nm²`, `SO₄²⁻`) under Arial-first journal presets.
+  - Added `format_mpl_scientific_text()` (exported in `__all__`) in `source/simulation/scientific_plotting.py` to convert Unicode subscript/superscript runs into Matplotlib mathtext (`$_{...}$` / `$^{...}$`) while preserving strings that already contain `$` mathtext delimiters and keeping raw CSV/LaTeX/JSON data exports (`export_xvg_data_table`) verbatim.
+  - Set `mathtext.fontset = "dejavusans"` and `mathtext.default = "regular"` in `apply_publication_rcparams()` so rendered subscripts/superscripts remain upright sans-serif matching bold publication axes, and wired `format_mpl_scientific_text()` into labels, legends, and titles across both `render_publication_xvg_figure()` and `render_publication_multipanel()`.
+  - Added `test_scientific_plotting_unicode_subscripts_zero_glyph_warnings` in `tests/unit/test_playbook_upgrades.py` asserting exact mathtext conversion, `$` pass-through, and zero `UserWarning`s across both single-panel XVG and multi-panel renders.
+- **Independent Gate Results (repo conda Python)**:
+  - `python -m ruff check source tests`: PASS (`All checks passed!`, `200 ms`)
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/unit/test_playbook_upgrades.py -W error::UserWarning -v`: PASS (`13 passed in 1.55s`, `0 warnings`)
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/unit -q`: PASS (**326 passed, 0 failed, 0 warnings**, `213.14s`)
+  - `QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`: PASS (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`, `8.07s`)
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/scientific_validation -v`: PASS (**2 passed, 0 failed**, `6.11s`)
+- **Pattern Learned**: Matplotlib's Agg backend emits missing-glyph `UserWarning`s when the primary sans-serif font (`Arial`) lacks Unicode subscript/superscript codepoints (`U+2080–U+209C`, `U+2070–U+207F`) even with `DejaVu Sans` in the fallback stack; normalizing those runs to upright `dejavusans` mathtext at the plotting layer eliminates both tofu boxes and warnings without mutating exported numerical tables.
+- **Next Candidate (Round 9)**: Expand `tests/scientific_validation/test_real_gromacs_parity.py` with a real GROMACS OPV Demo 02 SA annealing smoke parity check (or audit remaining i18n/error-hint edge cases in OPV analysis & plotting dialogs).
+
+
 
