@@ -28,6 +28,13 @@ from gui.workers.data_extractor import DataExtractorThread
 from simulation.mdp_builder import (
     build_annealing_mdp,
     build_em_mdp,
+    build_full_annealing_mdp,
+    build_full_em_mdp,
+    build_full_ions_mdp,
+    build_full_md_mdp,
+    build_full_npt_mdp,
+    build_full_nvt_mdp,
+    build_full_sa_mdp,
     build_ions_mdp,
     build_md_mdp,
     build_npt_mdp,
@@ -474,6 +481,51 @@ def test_real_gmx_data_extractor_multi_series_parity(gmx_exe: str, tmp_path: Pat
         # Second call with unchanged EDR emits 0 new points due to _last_time filtering
         incremental = worker._extract_data()
         assert incremental["time"] == []
+    finally:
+        if cleanup and run_dir.exists():
+            shutil.rmtree(run_dir, ignore_errors=True)
+def test_real_gmx_full_mdp_templates_grompp_zero_warning_parity(gmx_exe: str, tmp_path: Path):
+    """Verify all 7 full mdp_builder templates compile cleanly under real GROMACS grompp -maxwarn 0."""
+    run_dir, cleanup = _make_gmx_run_dir(gmx_exe, tmp_path)
+    try:
+        _write_opv_dimer_system(run_dir)
+        templates = {
+            "full_ions": build_full_ions_mdp(),
+            "full_em": build_full_em_mdp(),
+            "full_nvt": build_full_nvt_mdp(0.002, 300.0).replace("define        = -DPOSRES\n", ""),
+            "full_npt": build_full_npt_mdp(0.002, 300.0, 1.0).replace("define        = -DPOSRES\n", ""),
+            "full_md": build_full_md_mdp(0.002, 50, 300.0, 1.0),
+            "full_sa": build_full_sa_mdp(),
+            "full_annealing": build_full_annealing_mdp(),
+        }
+        for name, mdp_text in templates.items():
+            mdp_file = run_dir / f"{name}.mdp"
+            mdp_file.write_text(mdp_text, encoding="utf-8")
+            grompp = _run_gmx(
+                gmx_exe,
+                [
+                    "grompp",
+                    "-f",
+                    f"{name}.mdp",
+                    "-c",
+                    "opv_dimer.gro",
+                    "-p",
+                    "opv_dimer.top",
+                    "-o",
+                    f"{name}.tpr",
+                    "-maxwarn",
+                    "0",
+                ],
+                run_dir,
+            )
+            assert grompp.returncode == 0, f"{name}.mdp grompp failed:\n{grompp.stderr}"
+            combined_out = (grompp.stdout + "\n" + grompp.stderr).lower()
+            assert "ignoring obsolete mdp entry" not in combined_out, (
+                f"{name}.mdp triggered obsolete entry notice:\n{grompp.stderr}"
+            )
+            assert "deprecated" not in combined_out, (
+                f"{name}.mdp triggered deprecation notice:\n{grompp.stderr}"
+            )
     finally:
         if cleanup and run_dir.exists():
             shutil.rmtree(run_dir, ignore_errors=True)

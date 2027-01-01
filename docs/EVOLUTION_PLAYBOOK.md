@@ -273,3 +273,16 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): `ERRORS=0` (0 source/doc warnings; only pre-existing historical git author placeholder warning).
 - **Next Candidate (Round 19)**: Audit remaining dialogs/wizards (e.g., `source/gui/dialogs/` or OPV analysis/plotting dialogs) for English-mode i18n parity (Priority 2), or extend `tests/scientific_validation/test_real_gromacs_parity.py` to cover full-template `build_full_*_mdp()` functions under real `gmx grompp -maxwarn 0` (Priority 4).
+
+### Round 19 (2027-01-01): Complete Real GROMACS 2026.3 Parity Across All 7 Full MDP Templates & Achieve `ERRORS=0 | WARNS=0` Redlines
+- **Baseline**: `master` @ `3b0810f` (`ahead 13` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0` active background tasks.
+- **Target (Priority 4 — Real GROMACS 2026.3 Scientific Validation Coverage)**: Extend `tests/scientific_validation/test_real_gromacs_parity.py` to compile all 7 full-template builders (`build_full_ions_mdp`, `build_full_em_mdp`, `build_full_nvt_mdp`, `build_full_npt_mdp`, `build_full_md_mdp`, `build_full_sa_mdp`, `build_full_annealing_mdp`) under real GROMACS 2026.3 `gmx grompp -maxwarn 0`, achieving 100% real-engine compile verification across all 12 `mdp_builder.py` templates (5 simplified + 7 full).
+- **Changes (1 test file + playbook)**:
+  - `tests/scientific_validation/test_real_gromacs_parity.py`: added `test_real_gmx_full_mdp_templates_grompp_zero_warning_parity` verifying all 7 `build_full_*_mdp()` outputs compile cleanly with `gmx grompp -maxwarn 0` on the neutral 4-dimer OPV test system with zero `obsolete` or `deprecated` notices.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Real GROMACS 2026.3 scientific validation (`pytest tests/scientific_validation -v`): **PASS** (**6 passed in 2.69s**, `0` failed).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`339 passed in 319.02s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (**`ERRORS=0 | WARNS=0`**, exit code `0` — milestone reached as clean local commits rolled the historical placeholder-email warning out of the recent-20 window).
+- **Next Candidate (Round 20)**: Extend `tests/scientific_validation/test_real_gromacs_parity.py` to verify all 9 `MDP_TEMPLATES` GUI editor presets serialized via `MdpEditorDialog.generate_mdp()` under real `gmx grompp -maxwarn 0` (Priority 4), or audit remaining dialog/analysis modules in `source/gui/dialogs/` for English-mode i18n parity (Priority 2).
