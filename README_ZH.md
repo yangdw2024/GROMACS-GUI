@@ -118,7 +118,7 @@ gromacs-gui-hpc-bundle --work-dir ./demo02_work --output demo02_opv_sa.zip --job
 | 验证维度 | 命令 / 套件 | 实测结果 |
 | --- | --- | --- |
 | **三平台单元测试** | `QT_QPA_PLATFORM=offscreen MPLBACKEND=Agg pytest tests/unit -v` | **`399 passed, 0 failed, 0 warnings`**（本地）· **5/5 CI 全绿**（Ubuntu / Windows / macOS） |
-| **真实 GROMACS 2026 回归** | `pytest tests/scientific_validation/test_real_gromacs_parity.py -v` | 全部 7 套 `mdp_builder` 模板与 9 套编辑器预设通过真实 `gmx grompp` 验证 |
+| **真实 GROMACS 2026 回归** | `pytest tests/scientific_validation -v` | **`7 passed in 8.74s`**（全部 7 套 `mdp_builder` 模板、9 套编辑器预设、SA 退火与多序列提取零警告通过） |
 | **静态检查与红线审计** | `ruff check source tests` · `repo_redlines_audit.py .` | `All checks passed!` · **`TrackedFiles=272 \| ERRORS=0 \| WARNS=0`** |
 | **安全隔离基线** | `io_safety.py` & `engine_adapter.py` | GUI 零 `shell=True`、防 Zip Slip / SSRF / 工作区执行、`127.0.0.1` 随机端口 + Bearer IPC |
 

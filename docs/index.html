@@ -351,7 +351,7 @@
             </thead>
             <tbody>
               <tr><td><strong>Unit Suite</strong></td><td><code>QT_QPA_PLATFORM=offscreen pytest tests/unit</code></td><td><strong>399 passed · 0 failed · 0 warnings</strong> (5/5 3-OS CI)</td></tr>
-              <tr><td><strong>Real GMX 2026 Parity</strong></td><td><code>test_real_gromacs_parity.py</code></td><td>7 full MDP templates &amp; 9 editor presets pass real <code>grompp</code></td></tr>
+              <tr><td><strong>Real GMX 2026 Parity</strong></td><td><code>pytest tests/scientific_validation -v</code></td><td><strong>7 passed (8.74s)</strong> · 7 full MDP templates, 9 presets, SA &amp; zero-warning plots</td></tr>
               <tr><td><strong>Lint &amp; Hygiene</strong></td><td><code>ruff</code> + <code>repo_redlines_audit.py .</code></td><td><strong>0 errors · 0 warns</strong> across 272 tracked files</td></tr>
               <tr><td><strong>Security Baseline</strong></td><td><code>io_safety.py</code> + <code>engine_adapter.py</code></td><td>0 <code>shell=True</code> in GUI, Zip Slip / SSRF / exec allowlist</td></tr>
             </tbody>

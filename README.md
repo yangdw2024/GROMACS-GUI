@@ -118,7 +118,7 @@ Built-in `ecofig.style.v1` plotting engine outputs **zero-warning** publication 
 | Layer | Command / Suite | Verified Result |
 | --- | --- | --- |
 | **Cross-Platform Unit Suite** | `QT_QPA_PLATFORM=offscreen MPLBACKEND=Agg pytest tests/unit -v` | **`399 passed, 0 failed, 0 warnings`** (local) · **5/5 CI matrix** (Ubuntu 3.11/3.12, Windows 3.11/3.12, macOS 3.12) |
-| **Real GROMACS 2026 Parity** | `pytest tests/scientific_validation/test_real_gromacs_parity.py -v` | All 7 full `mdp_builder` templates & 9 editor presets verified under real `gmx grompp`; `epsilon-rf = inf` false-positive fixed |
+| **Real GROMACS 2026 Parity** | `pytest tests/scientific_validation -v` | **`7 passed in 8.74s`** (all 7 full `mdp_builder` templates, 9 editor presets, SA annealing, multi-series extractor & zero-warning plotting) |
 | **Static Lint & Hygiene** | `ruff check source tests` · `repo_redlines_audit.py .` | `All checks passed!` · **`TrackedFiles=272 \| ERRORS=0 \| WARNS=0`** |
 | **Security Baseline** | `io_safety.py` & `engine_adapter.py` | Zero `shell=True` in GUI runners, fail-closed Zip Slip / SSRF / executable allowlisting, `127.0.0.1` + Bearer IPC |
 
