@@ -609,10 +609,16 @@ class WindowAssemblyMixin:
 
     def _on_viewport_sa_delete_synced(self, new_count: int):
         if hasattr(self, "md_tab"):
+            try:
+                parsed = int(new_count)
+            except (TypeError, ValueError):
+                return
             spin = self.md_tab.evap_delete_num
             spin.blockSignals(True)
-            spin.setValue(max(spin.minimum(), min(spin.maximum(), int(new_count))))
-            spin.blockSignals(False)
+            try:
+                spin.setValue(max(spin.minimum(), min(spin.maximum(), parsed)))
+            finally:
+                spin.blockSignals(False)
 
     def _on_workdir_text_changed(self, text: str):
         if hasattr(self, "viewport_dock") and (not self.viewport_dock.isHidden()) and (text or "").strip():
@@ -647,7 +653,13 @@ class WindowAssemblyMixin:
         nt = self.cfg_nt.value() if hasattr(self, "cfg_nt") else 8
         gpus = 1 if (hasattr(self, "cfg_gpu") and self.cfg_gpu.isChecked()) else 0
         cfg = HpcJobConfig(cpus_per_task=nt, gpus_per_node=gpus)
-        res = compile_reproducible_hpc_bundle(work_dir=wd, output_zip=out_zip, job_config=cfg)
+        try:
+            res = compile_reproducible_hpc_bundle(work_dir=wd, output_zip=out_zip, job_config=cfg)
+        except Exception as exc:
+            err = str(exc)
+            self.add_log(tr("hpc_bundle_blocked_log").format(err=err), "error")
+            QMessageBox.warning(self, tr("hpc_bundle_blocked_title"), err)
+            return
         if res.get("status") == "OK":
             bundle_zip = res["bundle_zip"]
             self.add_log(

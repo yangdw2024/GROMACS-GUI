@@ -2354,6 +2354,19 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "zh": "当前没有运行中的任务",
         "en": "No task is currently running.",
     },
+    # 36. MainWindow dual-engine & runtime logs
+    "mw_engine_dynamol_ok": {
+        "zh": "[双引擎] 已切换至 DynaMol: {path}",
+        "en": "[Dual-Engine] Switched to DynaMol: {path}",
+    },
+    "mw_engine_dynamol_warn": {
+        "zh": "[双引擎] {detail}",
+        "en": "[Dual-Engine] {detail}",
+    },
+    "mw_engine_gromacs": {
+        "zh": "[双引擎] 已切换至 GROMACS (gmx)",
+        "en": "[Dual-Engine] Switched to GROMACS (gmx)",
+    },
 }
 
 

@@ -32,7 +32,7 @@ from core import (
 )
 from gui.app_context import GMX_EXE, VERSION_CONFIG, get_gromacs_version_info
 from gui.dialogs.error_diagnosis import ErrorDiagnoser
-from gui.i18n import tr
+from gui.i18n import get_language as i18n_get_language, tr
 from gui.services import (
     ConfigStateService, NavigationService,
     SystemMaintenanceService, TaskCoordinator
@@ -59,7 +59,7 @@ def _resolve_path_gmx_label(gmx_exe: str, version_text: str = "") -> str:
     "gromacs" 的目录名，最后标注为 PATH 安装。
     """
     version_text = (version_text or "").strip()
-    if version_text and version_text != "未知":
+    if version_text and version_text.lower() not in ("未知", "unknown"):
         return version_text
     if gmx_exe:
         root = os.path.basename(os.path.dirname(os.path.dirname(gmx_exe)))
@@ -112,12 +112,12 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         )
 
         # ========== 系统资源检测 ==========
-        self.sys_cpu_info = self.resource_monitor.get_cpu_info()
-        self.sys_cpu_cores = self.sys_cpu_info["cores"]
+        self.sys_cpu_info = self.resource_monitor.get_cpu_info() or {}
+        self.sys_cpu_cores = max(1, int(self.sys_cpu_info.get("cores", 1) or 1))
         self.sys_memory_gb = self.resource_monitor.get_total_memory_gb()
-        self.sys_gpu_info = self.resource_monitor.get_gpu_info()
+        self.sys_gpu_info = self.resource_monitor.get_gpu_info() or {}
 
-        if not self.sys_gpu_info["available"]:
+        if not self.sys_gpu_info.get("available", False):
             os.environ["GMX_DISABLE_GPU_DETECTION"] = "1"
             os.environ["CUDA_VISIBLE_DEVICES"] = ""
             self.logger.info("未检测到NVIDIA GPU，已启用CPU兼容模式 (GMX_DISABLE_GPU_DETECTION=1)")
@@ -175,9 +175,9 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
 
     @staticmethod
     def _normalize_gmx_version_text(version) -> str:
-        """把 gmx --version 的原始结果规范成徽标可用的版本号（"未知" 视为未探测到）。"""
+        """把 gmx --version 的原始结果规范成徽标可用的版本号（"未知"/"unknown" 视为未探测到）。"""
         text = (version or "").strip()
-        return "" if text in ("", "未知") else text
+        return "" if text.lower() in ("", "未知", "unknown") else text
 
     def _probe_gmx_version_text(self, gmx_exe: str) -> str:
         """读取 PATH 回退 gmx 的真实版本号（仅在无本地版本目录时于启动期调用一次）。"""
@@ -215,10 +215,20 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
             )
             self.logger.info(f"配置变更: {data.get('key', '')}")
 
+    def _append_recent_error(self, message) -> None:
+        text = str(message).strip() if message is not None else ""
+        if not text:
+            return
+        self._recent_errors.append(text)
+        if len(self._recent_errors) > 200:
+            del self._recent_errors[:-200]
+
     def _on_error_event(self, event, data):
-        error_info = self.error_handler.handle_error(data.get("exception"), data.get("context", {}))
-        self._recent_errors.append(error_info)
-        if error_info.get("severity") in ("high", "critical"):
+        payload = data if isinstance(data, dict) else {}
+        error_info = self.error_handler.handle_error(payload.get("exception"), payload.get("context", {}))
+        err_msg = error_info.get("message") if isinstance(error_info, dict) else error_info
+        self._append_recent_error(err_msg or error_info)
+        if isinstance(error_info, dict) and error_info.get("severity") in ("high", "critical"):
             self.logger.error(f"严重错误: {error_info.get('message', '')}")
 
     def _on_audit_event(self, event, data):
@@ -430,13 +440,19 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
     def _on_engine_backend_changed(self, _index: int = 0) -> None:
         backend = self.get_engine_backend()
         if backend == ENGINE_DYNAMOL:
-            self.dynamol_info = probe_dynamol_executable(work_dir=self._get_work_dir() or None)
+            self.dynamol_info = probe_dynamol_executable(work_dir=self._get_work_dir() or None) or {}
             if self.dynamol_info.get("available"):
-                self.add_log(f"[双引擎] 已切换至 DynaMol: {self.dynamol_info['path']}", "info")
+                self.add_log(
+                    tr("mw_engine_dynamol_ok").format(path=self.dynamol_info.get("path", "")),
+                    "info",
+                )
             else:
-                self.add_log(f"[双引擎] {self.dynamol_info['detail']}", "warning")
+                self.add_log(
+                    tr("mw_engine_dynamol_warn").format(detail=self.dynamol_info.get("detail", "")),
+                    "warning",
+                )
         else:
-            self.add_log("[双引擎] 已切换至 GROMACS (gmx)", "info")
+            self.add_log(tr("mw_engine_gromacs"), "info")
 
     def _toggle_sys_config_drawer(self):
         self._navigation_service.toggle_sys_config_drawer()
@@ -529,8 +545,10 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         self.theme_action_group = QActionGroup(self)
         self.theme_action_group.setExclusive(True)
         self.theme_actions = {}
+        active_lang = i18n_get_language()
         for t_key, t_tokens in list_themes():
-            act = self.theme_menu.addAction(t_tokens["label_zh"])
+            label = t_tokens["label_en"] if active_lang == "en" else t_tokens["label_zh"]
+            act = self.theme_menu.addAction(label)
             act.setCheckable(True)
             act.setChecked(t_key == getattr(self, "current_theme", "dark"))
             act.triggered.connect(lambda _checked=False, name=t_key: self.apply_theme(name))
@@ -662,16 +680,18 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         res_row = QHBoxLayout()
         res_row.setSpacing(6)
         self.cfg_nt = QSpinBox()
-        safe_cores = min(8, self.sys_cpu_cores)
-        self.cfg_nt.setRange(1, self.sys_cpu_cores)
+        max_cores = max(1, int(self.sys_cpu_cores or 1))
+        safe_cores = min(8, max_cores)
+        self.cfg_nt.setRange(1, max_cores)
         self.cfg_nt.setValue(safe_cores)
         self.cfg_nt.setSuffix(" " + tr("unit_cores"))
         self.cfg_mem_label = QLabel(tr("lbl_total_mem").format(gb=self.sys_memory_gb))
         self.cfg_mem_limit = QCheckBox(tr("mem_limit"))
         self.cfg_mem_limit.setChecked(False)
         self.cfg_mem_value = QDoubleSpinBox()
-        mem_default = min(8.0, float(self.sys_memory_gb))
-        self.cfg_mem_value.setRange(0.5, float(self.sys_memory_gb))
+        max_mem = max(0.5, float(self.sys_memory_gb or 8.0))
+        mem_default = min(8.0, max_mem)
+        self.cfg_mem_value.setRange(0.5, max_mem)
         self.cfg_mem_value.setSuffix(" GB")
         self.cfg_mem_value.setValue(mem_default)
         self.cfg_mem_value.setSingleStep(0.5)
@@ -687,8 +707,9 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         res_row.addWidget(self.cfg_mem_value)
         res_row.addSpacing(8)
 
+        gpu_available = bool((self.sys_gpu_info or {}).get("available", False))
         self.cfg_gpu = QCheckBox(tr("enable_gpu"))
-        if self.sys_gpu_info["available"]:
+        if gpu_available:
             self.cfg_gpu.setChecked(True)
         else:
             self.cfg_gpu.setChecked(False)
@@ -697,8 +718,8 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
 
         self.cfg_gpu_id = QComboBox()
         self.cfg_gpu_id.setEnabled(False)
-        if self.sys_gpu_info["available"]:
-            for i, name in enumerate(self.sys_gpu_info["names"]):
+        if gpu_available:
+            for i, name in enumerate((self.sys_gpu_info or {}).get("names") or []):
                 self.cfg_gpu_id.addItem(f"GPU {i}: {name}", i)
             self.cfg_gpu_id.setEnabled(True)
         self.lbl_gpu_id = QLabel(tr("lbl_gpu_id"))
@@ -837,7 +858,7 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         self.log_text.ensureCursorVisible()
 
         if level == "error":
-            self._recent_errors.append(text)
+            self._append_recent_error(text)
 
     def clear_log(self):
         self.log_text.clear()
@@ -865,10 +886,16 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         wd = self._get_work_dir() or os.getcwd()
         fname, _ = QFileDialog.getOpenFileName(self, title or tr("fd_select_file"), wd, file_filter or tr("fd_all_files"))
         if fname:
-            if fname.startswith(wd + os.sep) or fname.startswith(wd + "/"):
-                line_edit.setText(os.path.basename(fname))
+            abs_fname = os.path.abspath(fname)
+            abs_wd = os.path.abspath(wd)
+            try:
+                in_wd = os.path.commonpath([os.path.normcase(abs_fname), os.path.normcase(abs_wd)]) == os.path.normcase(abs_wd)
+            except ValueError:
+                in_wd = False
+            if in_wd:
+                line_edit.setText(os.path.relpath(abs_fname, abs_wd).replace("\\", "/"))
             else:
-                line_edit.setText(fname)
+                line_edit.setText(abs_fname)
 
     def _create_file_input(self, placeholder, default="", filter_str=None, dialog_title=None):
         layout = QHBoxLayout()
@@ -941,15 +968,23 @@ class GromacsGUI(WindowAssemblyMixin, QMainWindow):
         if hasattr(self, "analysis_tab"):
             return self.analysis_tab._expand_ranges(rangestr)
         atoms = []
-        for part in rangestr.split(","):
+        for part in str(rangestr or "").split(","):
             part = part.strip()
             if not part:
                 continue
             if "-" in part:
-                a, b = map(int, part.split("-"))
+                bounds = [seg.strip() for seg in part.split("-")]
+                if len(bounds) != 2:
+                    raise ValueError(f"Invalid atom range: {part}")
+                a, b = int(bounds[0]), int(bounds[1])
+                if a <= 0 or b <= 0 or a > b:
+                    raise ValueError(f"Invalid atom range bounds: {part}")
                 atoms.extend(range(a, b + 1))
             else:
-                atoms.append(int(part))
+                atom_idx = int(part)
+                if atom_idx <= 0:
+                    raise ValueError(f"Invalid atom index: {part}")
+                atoms.append(atom_idx)
         return atoms
 
     def _run_fragment_rdf_batch(self):

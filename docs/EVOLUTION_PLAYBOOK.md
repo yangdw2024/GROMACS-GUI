@@ -579,3 +579,25 @@ Append-only log of autonomous evolution rounds.
   - `repo_redlines_audit.py . --strict`: PASS (`ERRORS=0 | WARNS=0`)
 - **Pattern Learned**: 核心调度协调器（`TaskCoordinator`）的预检开关、跨标签页运行态同步与自定义工作目录路径传递必须与具体 Tab 状态一致，且所有错误诊断分支都应保证有明确的 UI 反馈，避免“点击按钮却静默无响应”。
 - **Next Milestone Candidate**: 审查 `source/gui/main_window.py` 剩余运行时日志/弹窗国际化与关键入口健壮性防护，或扩展 `tests/scientific_validation/` 真实 GROMACS 2026.3 物理自检覆盖面。
+
+### Round 34 (2027-01-02) — MainWindow & WindowAssemblyMixin 运行时防崩溃加固与双引擎日志国际化
+- **Diagnosis**: 审查 `source/gui/main_window.py` 与 `source/gui/services/window_assembly_mixin.py` 发现 6 处运行时稳定性与国际化缺陷：
+  1. `_on_error_event()` 直接将 `dict` 形式的 `error_info` 追加进 `self._recent_errors`，导致 `TaskCoordinator.run_error_diagnosis()` 执行 `"\n".join(gui._recent_errors[-20:])` 时触发 `TypeError`，且 `add_log()` 对 `_recent_errors` 无上限截断；
+  2. 启动期硬件探测未对 `sys_cpu_info` / `sys_gpu_info` 做空字典防护，且 `cfg_nt` / `cfg_mem_value` 的 `setRange()` 未做下限钳位；`_resolve_path_gmx_label()` 与 `_normalize_gmx_version_text()` 未过滤英文 `"unknown"`；
+  3. `_browse_file()` 使用 `startswith(wd + os.sep)` 与 `os.path.basename()`，在跨斜杠/大小写或子目录场景下会破坏相对路径；`_expand_ranges()` 回退分支未校验反序或非正整数区间；
+  4. `export_hpc_bundle()` 未捕获 `compile_reproducible_hpc_bundle()` 抛出的 `OSError`/异常，写入只读路径时会未捕获崩溃；`_on_viewport_sa_delete_synced()` 未防御非整数输入；
+  5. `_on_engine_backend_changed()` 中 3 处双引擎切换日志硬编码中文，且 `create_top_bar()` 初始化主题菜单项始终使用 `label_zh`。
+- **Changes**:
+  - `source/gui/i18n.py`: 新增 `# 36. MainWindow dual-engine & runtime logs`（`mw_engine_dynamol_ok`、`mw_engine_dynamol_warn`、`mw_engine_gromacs`）。
+  - `source/gui/main_window.py`: 新增 `_append_recent_error()` 将错误统一转为字符串并限制最近 200 条；加固 `_on_error_event()`、硬件探测与 SpinBox 范围边界、`"unknown"` 版本号规范化；`_browse_file()` 改用 `commonpath` + `relpath` 保留子目录相对路径；加固 `_expand_ranges()` 回退校验；国际化双引擎切换日志与主题菜单初始语言。
+  - `source/gui/services/window_assembly_mixin.py`: `export_hpc_bundle()` 增加 `try/except` 错误日志与弹窗回退；`_on_viewport_sa_delete_synced()` 增加整数解析异常防护与 `finally` 恢复信号。
+  - `tests/unit/test_main_window_hardening.py`: 新增 4 项无头单测，覆盖 `_on_error_event()` 字符串化/有界截断与 `TaskCoordinator.run_error_diagnosis()` 联调、双引擎中英日志与 `"unknown"` 规范化、`_browse_file()` 跨斜杠子目录相对路径与 `_expand_ranges()` 边界校验，以及 `export_hpc_bundle()` `OSError` 捕获与视口 SA 计数同步防护。
+- **Gate Results**:
+  - `ruff check source tests`: PASS (`All checks passed!`)
+  - `pytest tests/unit/test_main_window_hardening.py tests/unit/test_navigation_and_window_assembly.py -v`: PASS (`8 passed in 1.15s`)
+  - `pytest tests/unit -q` (offscreen): PASS (`391 passed in 364.18s`, 0 failed, 0 warnings)
+  - `source/gromacs_gui_v4.py --smoke-test` (offscreen): PASS (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`)
+  - `pytest tests/scientific_validation -v` (real GROMACS 2026.3): PASS (`7 passed in 3.02s`)
+  - `repo_redlines_audit.py . --strict`: PASS (`ERRORS=0 | WARNS=0`)
+- **Pattern Learned**: 跨服务共享缓存（如 `MainWindow._recent_errors` 被 `EventBus`、`add_log()` 与 `TaskCoordinator` 三方读写）必须强制单一类型契约（纯 `str`）与有界容量，否则任意异常事件都会在后续诊断阶段引发二次崩溃。
+- **Next Milestone Candidate**: 审查 `source/gui/services/config_state_service.py` 与 `source/gui/dialogs/simulation_monitor.py` 的残余异常边界/国际化细节，或扩展 `tests/scientific_validation/` 真实 GROMACS 2026.3 物理自检覆盖面。
