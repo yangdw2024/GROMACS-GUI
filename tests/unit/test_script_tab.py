@@ -88,7 +88,8 @@ def test_script_tab_run_command_dispatch(script_tab, tmp_path):
     script_tab.script_edit.setPlainText("gmx check -f conf.gro")
     script_tab.run_script()
     assert len(cmds) == 1
-    assert cmds[0][0] == [["cmd", "/c", "gmx check -f conf.gro"]]
+    shell_prefix = ["cmd", "/c"] if os.name == "nt" else ["/bin/sh", "-c"]
+    assert cmds[0][0] == [[*shell_prefix, "gmx check -f conf.gro"]]
     assert cmds[0][1] == str(tmp_path)
     assert cmds[0][2] == "自定义脚本"
 
@@ -172,7 +173,8 @@ def test_main_window_script_tab_integration_and_run_script(qapp, tmp_path):
 
             assert run_cmd_mock.call_count == 1
             cmd_args, _ = run_cmd_mock.call_args
-            assert cmd_args[0] == [["cmd", "/c", "echo test_headless"]]
+            shell_prefix = ["cmd", "/c"] if os.name == "nt" else ["/bin/sh", "-c"]
+            assert cmd_args[0] == [[*shell_prefix, "echo test_headless"]]
             assert cmd_args[1] == str(tmp_path)
             assert cmd_args[2] == "自定义脚本"
 
@@ -184,7 +186,7 @@ def test_main_window_script_tab_integration_and_run_script(qapp, tmp_path):
 
             assert run_cmd_mock.call_count == 1
             cmd_args2, _ = run_cmd_mock.call_args
-            assert cmd_args2[0] == [["cmd", "/c", "echo test_headless"]]
+            assert cmd_args2[0] == [[*shell_prefix, "echo test_headless"]]
             assert cmd_args2[1] == str(tmp_path)
             assert cmd_args2[2] == "自定义脚本"
 
