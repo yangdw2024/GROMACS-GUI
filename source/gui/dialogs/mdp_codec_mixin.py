@@ -2,8 +2,67 @@
 """MDP parsing, UI synchronization, generation, and file I/O mixin."""
 
 from datetime import datetime
+import math
 import os
+import tempfile
 from gui.qt_compat import QMessageBox
+
+
+def _norm_mdp_key(key):
+    """Canonicalize GROMACS .mdp key (case-insensitive, '_' equivalent to '-')."""
+    return str(key).strip().lower().replace("_", "-")
+
+
+def _safe_mdp_float(raw):
+    """Parse a finite float from an .mdp value, returning None if malformed."""
+    try:
+        val = float(str(raw).strip())
+    except (TypeError, ValueError):
+        return None
+    return val if math.isfinite(val) else None
+
+
+def _safe_mdp_int(raw):
+    """Parse an integer (including scientific notation like '1e5') safely."""
+    val = _safe_mdp_float(raw)
+    if val is None or not val.is_integer():
+        return None
+    return int(val)
+
+
+def _set_combo_ci(combo, value):
+    """Select a QComboBox item matching value (exact first, then case-insensitive)."""
+    target = str(value).strip()
+    if not target:
+        return False
+    idx = combo.findText(target)
+    if idx >= 0:
+        combo.setCurrentIndex(idx)
+        return True
+    target_lower = target.lower()
+    for i in range(combo.count()):
+        if combo.itemText(i).strip().lower() == target_lower:
+            combo.setCurrentIndex(i)
+            return True
+    return False
+
+
+def _set_spin_float(spin, raw):
+    """Apply a finite float value to a QDoubleSpinBox, ignoring invalid input."""
+    val = _safe_mdp_float(raw)
+    if val is None:
+        return False
+    spin.setValue(val)
+    return True
+
+
+def _set_spin_int(spin, raw):
+    """Apply a safe integer value to a QSpinBox, ignoring invalid input."""
+    val = _safe_mdp_int(raw)
+    if val is None:
+        return False
+    spin.setValue(val)
+    return True
 
 
 class MdpCodecMixin:
@@ -11,168 +70,138 @@ class MdpCodecMixin:
 
     def parse_mdp(self, content):
         self._updating = True
-        self._params.clear()
-        for line in content.split("\n"):
-            line = line.strip()
-            if not line or line.startswith(";") or line.startswith("#"):
-                continue
-            if "=" in line:
-                key, _, value = line.partition("=")
-                key = key.strip()
-                value = value.strip()
-                if ";" in value:
-                    value = value.split(";")[0].strip()
-                self._params[key] = value
-        self._apply_params_to_ui()
-        self._updating = False
+        try:
+            self._params.clear()
+            for line in (content or "").splitlines():
+                line = line.strip()
+                if not line or line.startswith(";") or line.startswith("#"):
+                    continue
+                if "=" in line:
+                    key, _, value = line.partition("=")
+                    key = key.strip()
+                    value = value.strip()
+                    if ";" in value:
+                        value = value.split(";", 1)[0].strip()
+                    if key:
+                        self._params[key] = value
+            self._apply_params_to_ui()
+        finally:
+            self._updating = False
         self._update_preview()
 
     def _apply_params_to_ui(self):
-        p = self._params
+        p = {_norm_mdp_key(k): v for k, v in self._params.items()}
 
         if "integrator" in p:
-            idx = self.integrator_combo.findText(p["integrator"])
-            if idx >= 0:
-                self.integrator_combo.setCurrentIndex(idx)
+            _set_combo_ci(self.integrator_combo, p["integrator"])
         if "dt" in p:
-            self.dt_spin.setValue(float(p["dt"]))
+            _set_spin_float(self.dt_spin, p["dt"])
         if "nsteps" in p:
-            self.nsteps_spin.setValue(int(p["nsteps"]))
+            _set_spin_int(self.nsteps_spin, p["nsteps"])
         if "tinit" in p:
-            self.tinit_spin.setValue(float(p["tinit"]))
+            _set_spin_float(self.tinit_spin, p["tinit"])
         if "emtol" in p:
-            self.emtol_spin.setValue(float(p["emtol"]))
+            _set_spin_float(self.emtol_spin, p["emtol"])
         if "emstep" in p:
-            self.emstep_spin.setValue(float(p["emstep"]))
+            _set_spin_float(self.emstep_spin, p["emstep"])
 
         if "nstxout" in p:
-            self.nstxout_spin.setValue(int(p["nstxout"]))
+            _set_spin_int(self.nstxout_spin, p["nstxout"])
         if "nstvout" in p:
-            self.nstvout_spin.setValue(int(p["nstvout"]))
+            _set_spin_int(self.nstvout_spin, p["nstvout"])
         if "nstfout" in p:
-            self.nstfout_spin.setValue(int(p["nstfout"]))
+            _set_spin_int(self.nstfout_spin, p["nstfout"])
         if "nstenergy" in p:
-            self.nstenergy_spin.setValue(int(p["nstenergy"]))
+            _set_spin_int(self.nstenergy_spin, p["nstenergy"])
         if "nstlog" in p:
-            self.nstlog_spin.setValue(int(p["nstlog"]))
+            _set_spin_int(self.nstlog_spin, p["nstlog"])
         if "nstcheckpoint" in p:
-            self.nstcheckpoint_spin.setValue(int(p["nstcheckpoint"]))
+            _set_spin_int(self.nstcheckpoint_spin, p["nstcheckpoint"])
         if "nstxout-compressed" in p:
-            self.nstxtcout_spin.setValue(int(p["nstxout-compressed"]))
+            _set_spin_int(self.nstxtcout_spin, p["nstxout-compressed"])
         elif "nstxtcout" in p:
-            self.nstxtcout_spin.setValue(int(p["nstxtcout"]))
+            _set_spin_int(self.nstxtcout_spin, p["nstxtcout"])
         if "compressed-x-precision" in p:
-            self.xtc_precision_spin.setValue(int(p["compressed-x-precision"]))
+            _set_spin_int(self.xtc_precision_spin, p["compressed-x-precision"])
         elif "xtc-precision" in p:
-            self.xtc_precision_spin.setValue(int(p["xtc-precision"]))
+            _set_spin_int(self.xtc_precision_spin, p["xtc-precision"])
 
         if "cutoff-scheme" in p:
-            idx = self.cutoff_scheme_combo.findText(p["cutoff-scheme"])
-            if idx >= 0:
-                self.cutoff_scheme_combo.setCurrentIndex(idx)
+            _set_combo_ci(self.cutoff_scheme_combo, p["cutoff-scheme"])
         if "nstlist" in p:
-            self.nstlist_spin.setValue(int(p["nstlist"]))
-        ns_type_val = p.get("ns-type") or p.get("ns_type")
-        if ns_type_val:
-            idx = self.ns_type_combo.findText(ns_type_val)
-            if idx >= 0:
-                self.ns_type_combo.setCurrentIndex(idx)
+            _set_spin_int(self.nstlist_spin, p["nstlist"])
+        if "ns-type" in p:
+            _set_combo_ci(self.ns_type_combo, p["ns-type"])
         if "rlist" in p:
-            self.rlist_spin.setValue(float(p["rlist"]))
+            _set_spin_float(self.rlist_spin, p["rlist"])
         if "pbc" in p:
-            idx = self.pbc_combo.findText(p["pbc"])
-            if idx >= 0:
-                self.pbc_combo.setCurrentIndex(idx)
+            _set_combo_ci(self.pbc_combo, p["pbc"])
 
         if "coulombtype" in p:
-            idx = self.coulombtype_combo.findText(p["coulombtype"])
-            if idx >= 0:
-                self.coulombtype_combo.setCurrentIndex(idx)
+            _set_combo_ci(self.coulombtype_combo, p["coulombtype"])
         if "rcoulomb" in p:
-            self.rcoulomb_spin.setValue(float(p["rcoulomb"]))
-        if "pme_order" in p:
-            self.pme_order_spin.setValue(int(p["pme_order"]))
+            _set_spin_float(self.rcoulomb_spin, p["rcoulomb"])
+        if "pme-order" in p:
+            _set_spin_int(self.pme_order_spin, p["pme-order"])
         if "fourierspacing" in p:
-            self.fourierspacing_spin.setValue(float(p["fourierspacing"]))
+            _set_spin_float(self.fourierspacing_spin, p["fourierspacing"])
         if "ewald-rtol" in p:
-            self.ewald_rtol_spin.setValue(float(p["ewald-rtol"]))
+            _set_spin_float(self.ewald_rtol_spin, p["ewald-rtol"])
 
         if "vdw-type" in p:
-            idx = self.vdw_type_combo.findText(p["vdw-type"])
-            if idx >= 0:
-                self.vdw_type_combo.setCurrentIndex(idx)
+            _set_combo_ci(self.vdw_type_combo, p["vdw-type"])
         if "rvdw" in p:
-            self.rvdw_spin.setValue(float(p["rvdw"]))
-        if "DispCorr" in p:
-            idx = self.dispcorr_combo.findText(p["DispCorr"])
-            if idx >= 0:
-                self.dispcorr_combo.setCurrentIndex(idx)
+            _set_spin_float(self.rvdw_spin, p["rvdw"])
+        if "dispcorr" in p:
+            _set_combo_ci(self.dispcorr_combo, p["dispcorr"])
 
         if "tcoupl" in p:
-            idx = self.tcoupl_combo.findText(p["tcoupl"])
-            if idx >= 0:
-                self.tcoupl_combo.setCurrentIndex(idx)
+            _set_combo_ci(self.tcoupl_combo, p["tcoupl"])
         if "tc-grps" in p:
             self.tc_grps_edit.setText(p["tc-grps"])
-        if "tau_t" in p:
-            self.tau_t_edit.setText(p["tau_t"])
-        if "ref_t" in p:
-            self.ref_t_edit.setText(p["ref_t"])
+        if "tau-t" in p:
+            self.tau_t_edit.setText(p["tau-t"])
+        if "ref-t" in p:
+            self.ref_t_edit.setText(p["ref-t"])
 
         if "pcoupl" in p:
-            idx = self.pcoupl_combo.findText(p["pcoupl"])
-            if idx >= 0:
-                self.pcoupl_combo.setCurrentIndex(idx)
+            _set_combo_ci(self.pcoupl_combo, p["pcoupl"])
         if "pcoupltype" in p:
-            idx = self.pcoupltype_combo.findText(p["pcoupltype"])
-            if idx >= 0:
-                self.pcoupltype_combo.setCurrentIndex(idx)
-        if "tau_p" in p:
-            self.tau_p_edit.setText(p["tau_p"])
-        if "ref_p" in p:
-            self.ref_p_edit.setText(p["ref_p"])
+            _set_combo_ci(self.pcoupltype_combo, p["pcoupltype"])
+        if "tau-p" in p:
+            self.tau_p_edit.setText(p["tau-p"])
+        if "ref-p" in p:
+            self.ref_p_edit.setText(p["ref-p"])
         if "compressibility" in p:
             self.compressibility_edit.setText(p["compressibility"])
-        if "refcoord_scaling" in p:
-            idx = self.refcoord_scaling_combo.findText(p["refcoord_scaling"])
-            if idx >= 0:
-                self.refcoord_scaling_combo.setCurrentIndex(idx)
+        if "refcoord-scaling" in p:
+            _set_combo_ci(self.refcoord_scaling_combo, p["refcoord-scaling"])
 
-        if "gen_vel" in p:
-            idx = self.gen_vel_combo.findText(p["gen_vel"])
-            if idx >= 0:
-                self.gen_vel_combo.setCurrentIndex(idx)
-        if "gen_temp" in p:
-            self.gen_temp_spin.setValue(float(p["gen_temp"]))
-        if "gen_seed" in p:
-            self.gen_seed_spin.setValue(int(p["gen_seed"]))
+        if "gen-vel" in p:
+            _set_combo_ci(self.gen_vel_combo, p["gen-vel"])
+        if "gen-temp" in p:
+            _set_spin_float(self.gen_temp_spin, p["gen-temp"])
+        if "gen-seed" in p:
+            _set_spin_int(self.gen_seed_spin, p["gen-seed"])
         if "constraints" in p:
-            idx = self.constraints_combo.findText(p["constraints"])
-            if idx >= 0:
-                self.constraints_combo.setCurrentIndex(idx)
-        if "constraint_algorithm" in p:
-            idx = self.constraint_algorithm_combo.findText(p["constraint_algorithm"])
-            if idx >= 0:
-                self.constraint_algorithm_combo.setCurrentIndex(idx)
-        if "lincs_iter" in p:
-            self.lincs_iter_spin.setValue(int(p["lincs_iter"]))
-        if "lincs_order" in p:
-            self.lincs_order_spin.setValue(int(p["lincs_order"]))
+            _set_combo_ci(self.constraints_combo, p["constraints"])
+        if "constraint-algorithm" in p:
+            _set_combo_ci(self.constraint_algorithm_combo, p["constraint-algorithm"])
+        if "lincs-iter" in p:
+            _set_spin_int(self.lincs_iter_spin, p["lincs-iter"])
+        if "lincs-order" in p:
+            _set_spin_int(self.lincs_order_spin, p["lincs-order"])
         if "continuation" in p:
-            idx = self.continuation_combo.findText(p["continuation"])
-            if idx >= 0:
-                self.continuation_combo.setCurrentIndex(idx)
+            _set_combo_ci(self.continuation_combo, p["continuation"])
 
         if "annealing" in p:
-            idx = self.annealing_combo.findText(p["annealing"])
-            if idx >= 0:
-                self.annealing_combo.setCurrentIndex(idx)
-        if "annealing_npoints" in p:
-            self.annealing_npoints_spin.setValue(int(p["annealing_npoints"]))
-        if "annealing_time" in p:
-            self.annealing_time_edit.setText(p["annealing_time"])
-        if "annealing_temp" in p:
-            self.annealing_temp_edit.setText(p["annealing_temp"])
+            _set_combo_ci(self.annealing_combo, p["annealing"])
+        if "annealing-npoints" in p:
+            _set_spin_int(self.annealing_npoints_spin, p["annealing-npoints"])
+        if "annealing-time" in p:
+            self.annealing_time_edit.setText(p["annealing-time"])
+        if "annealing-temp" in p:
+            self.annealing_temp_edit.setText(p["annealing-temp"])
         if "energygrps" in p:
             self.energygrps_edit.setText(p["energygrps"])
 
@@ -303,12 +332,16 @@ class MdpCodecMixin:
             self.parse_mdp(content)
             return True
         except Exception as e:
-            from gui.i18n import tr
+            if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+                from gui.i18n import tr
 
-            QMessageBox.critical(self, tr("mdp_ed_load_failed"), tr("mdp_ed_load_err").format(err=e))
+                QMessageBox.critical(
+                    self, tr("mdp_ed_load_failed"), tr("mdp_ed_load_err").format(err=e)
+                )
             return False
 
     def save_to_file(self, filepath):
+        tmp_path = None
         try:
             content = self.generate_mdp()
             from simulation.validation import validate_mdp_parameters
@@ -328,11 +361,24 @@ class MdpCodecMixin:
                 if reply != QMessageBox.Yes:
                     return False
 
-            with open(filepath, "w", encoding="utf-8") as f:
+            target_dir = os.path.dirname(os.path.abspath(filepath)) or "."
+            fd, tmp_path = tempfile.mkstemp(prefix=".mdp_", suffix=".tmp", dir=target_dir)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(content)
+                f.flush()
+            os.replace(tmp_path, filepath)
+            tmp_path = None
             return True
         except Exception as e:
-            from gui.i18n import tr
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+            if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+                from gui.i18n import tr
 
-            QMessageBox.critical(self, tr("mdp_ed_save_failed"), tr("mdp_ed_save_err").format(err=e))
+                QMessageBox.critical(
+                    self, tr("mdp_ed_save_failed"), tr("mdp_ed_save_err").format(err=e)
+                )
             return False

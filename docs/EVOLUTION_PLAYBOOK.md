@@ -624,3 +624,21 @@ Append-only log of autonomous evolution rounds.
   - `repo_redlines_audit.py . --strict`: PASS (`ERRORS=0 | WARNS=0`)
 - **Pattern Learned**: 后台执行线程（`GromacsWorker` / `DataExtractorThread`）必须将空输入显式判为失败、在 `finally` 中统一回收管道与子进程句柄，并对外部数值流（`NaN`/`inf`）做有限性过滤，才能同时防止假成功、FD 泄漏与实时曲线崩溃。
 - **Next Milestone Candidate**: 审查 `source/gui/dialogs/mdp_editor.py` / `mdp_codec_mixin.py` 的残余校验/国际化边界，或扩展 `tests/scientific_validation/` 真实 GROMACS 2026.3 物理自检覆盖面。
+### Round 36 (2027-01-02) — MdpCodecMixin 键名规范化、科学计数法/畸形数值容错与原子落盘加固
+- **Diagnosis**: 审查 `source/gui/dialogs/mdp_codec_mixin.py`（339 行）发现 4 处 `.mdp` 解析、UI 同步与文件写入缺陷：
+  1. `parse_mdp()` 将 `self._updating` 置为 `True` 后缺少 `try/finally` 保护，且 `_apply_params_to_ui()` 对 20+ 数值参数直接裸调 `int()`/`float()`：遇到 GROMACS 合法的科学计数法整数（如 `nsteps = 1e5`、`nstenergy = 5e3`）或畸形/非有限值（`NaN`/`inf`/非数字）时会直接抛出 `ValueError` 并永久锁死 `self._updating = True`，导致后续全部 UI 预览静默失效；
+  2. 缺少 GROMACS 规范键名归一化（GROMACS 视 `-` 与 `_` 等价且不区分大小写，如 `pme-order`/`pme_order`、`tau-t`/`tau_t`、`vdw_type`/`vdw-type`、`dispcorr`/`DispCorr`、`gen-vel`/`gen_vel`），外部 `.mdp` 文件加载时大量合法参数被静默丢弃；
+  3. `QComboBox.findText()` 默认区分大小写，遇到 `coulombtype = pme`、`DispCorr = enerpres`、`integrator = MD` 等常见小写/大写写法无法命中下拉项；
+  4. `save_to_file()` 直接以 `"w"` 模式覆盖目标文件，写入中途异常会截断原有 `.mdp`；且 `load_from_file()`/`save_to_file()` 的错误弹窗缺少 `offscreen` 守卫。
+- **Changes**:
+  - `source/gui/dialogs/mdp_codec_mixin.py`: 新增 `_norm_mdp_key()`、`_safe_mdp_float()`、`_safe_mdp_int()`、`_set_combo_ci()`、`_set_spin_float()`、`_set_spin_int()`；`parse_mdp()` 改用 `splitlines()` 与 `try/finally` 保证 `_updating` 必然复位；`_apply_params_to_ui()` 全面接入规范化键查找、大小写无关下拉框匹配与有限数值/科学计数法整数安全写入；`save_to_file()` 改为同目录 `tempfile.mkstemp()` + `os.replace()` 原子落盘并在失败时自动清理临时文件与保留原文件，同时为异常弹窗补充 `QT_QPA_PLATFORM != "offscreen"` 守卫。
+  - `tests/unit/test_mdp_codec_hardening.py`: 新增 4 项无头单测，覆盖连字符/下划线与大小写混合键/值解析、科学计数法整数与 `NaN`/`inf`/非法字符串容错且不锁死 `_updating`、`generate_mdp()` -> `parse_mdp()` 往返一致性，以及 `save_to_file()` 原子写入与替换失败时原文件完好且无残留临时文件。
+- **Gate Results**:
+  - `ruff check source tests`: PASS (`All checks passed!`)
+  - `pytest tests/unit/test_mdp_codec_hardening.py -v`: PASS (`4 passed in 0.67s`)
+  - `pytest tests/unit -q` (offscreen): PASS (`399 passed in 338.54s`, 0 failed, 0 warnings)
+  - `source/gromacs_gui_v4.py --smoke-test` (offscreen): PASS (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`)
+  - `pytest tests/scientific_validation -v` (real GROMACS 2026.3): PASS (`7 passed in 2.96s`)
+  - `repo_redlines_audit.py . --strict`: PASS (`ERRORS=0 | WARNS=0`)
+- **Pattern Learned**: 所有修改 UI 静默重入标志位（如 `_updating = True`）的解析与同步方法必须使用 `try/finally` 复位，并对 GROMACS `.mdp` 键名（`-`/`_` 与大小写）及科学计数法整数做显式归一化，避免真实用户文件触发静默丢参或状态锁死。
+- **Next Milestone Candidate**: 审查 `source/gui/dialogs/simulation_monitor.py` 与 `source/gui/services/config_state_service.py` 的残余异常边界/国际化细节，或扩展 `tests/scientific_validation/` 真实 GROMACS 2026.3 物理自检覆盖面。
