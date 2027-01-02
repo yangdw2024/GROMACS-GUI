@@ -402,3 +402,23 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
 - **Next Candidate (Round 26)**: Audit and harden `source/gui/services/config_state_service.py` (workspace JSON save/load error handling, corrupt/partial config resilience, and remaining Chinese-only dialog/log strings) with headless unit tests (Priority 2).
+### Round 26 (2027-01-01): Harden ConfigStateService Against Corrupt JSON, Out-of-Range GPU IDs & Non-Atomic Save Truncation
+- **Baseline**: `master` @ `358c6ae` (`ahead 20` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0/2` background slots active.
+- **Target (Priority 2 — Workspace Config Durability & Corrupt-Input Resilience)**: Harden `source/gui/services/config_state_service.py` against non-dict JSON payloads, out-of-range/negative GPU indices, non-numeric/null/NaN fields, and partial-write truncation during save, and extend `tests/unit/test_config_state_service.py`.
+- **Real Defects Uncovered & Fixed**:
+  - **Non-dict JSON crash**: `load_config()` called `config.get("version")`, `config.get("global", {})`, and `config.get("part1_steps", {})` without validating `dict`/`list` types, raising `AttributeError` / `TypeError` on malformed JSON arrays or strings; now gracefully warns with `cfg_version_incompatible` and ignores malformed nested structures.
+  - **Unbounded `gpu_id` index**: `load_persistent_config()` lacked a `>= 0` / `int` guard and `load_config()` lacked any bounds check on `cfg_gpu_id.setCurrentIndex(...)`; unified via `_safe_set_gpu_index()`.
+  - **Non-numeric/null/NaN crash**: `mem_limit_gb`, `num_threads`, `maxwarn`, box dimensions, and MD parameters crashed when hand-edited configs contained `null`, strings, or non-finite values; added `_safe_int()` and `_safe_float()` (finite check + bool rejection).
+  - **Non-atomic save truncation**: `save_config()` previously opened the destination file before `json.dump()`, risking truncation to 0 bytes on serialization or I/O errors; now serializes via `json.dumps()` first and replaces atomically via a sibling temp file + `os.replace()`.
+  - **MDP editor shortcut aliases**: Added `em2`, `npt2`, `evap`, and `md2` aliases in `open_mdp_editor()` matching `MdpEditorDialog.MDP_TEMPLATES`.
+- **Changes (2 code/test files + playbook)**:
+  - `source/gui/services/config_state_service.py`: added `_safe_int`, `_safe_float`, `_safe_set_gpu_index`, atomic temp-file save, dict/list structural guards across `load_config()` / `load_persistent_config()`, and extended `open_mdp_editor()` template aliases.
+  - `tests/unit/test_config_state_service.py`: added 3 headless unit tests covering non-dict JSON graceful warning, negative/out-of-range `gpu_id` + bad numeric resilience, and atomic save preservation on serialization error.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted tests (`pytest tests/unit/test_config_state_service.py -v`): **PASS** (`5 passed in 0.69s`).
+  - Real GROMACS 2026.3 scientific validation (`pytest tests/scientific_validation -v`): **PASS** (`7 passed in 3.24s`, `0` failed).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`363 passed in 335.31s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
+- **Next Candidate (Round 27)**: Audit `source/gui/services/window_assembly_mixin.py` and `source/gui/services/navigation_service.py` for remaining hardcoded Chinese UI/tooltip strings, responsive badge edge cases, and headless unit test coverage (Priority 2).
