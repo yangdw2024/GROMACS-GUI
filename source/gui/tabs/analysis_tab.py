@@ -82,8 +82,10 @@ class AnalysisTab(AnalysisFragmentBatchMixin, AnalysisPlottingStateMixin, QWidge
         wd = self._get_work_dir() or os.getcwd()
         fname, _ = QFileDialog.getOpenFileName(self, tr(title_key), wd, tr(filter_key))
         if fname:
-            if fname.startswith(wd + os.sep) or fname.startswith(wd + "/"):
-                line_edit.setText(os.path.basename(fname))
+            abs_fname = os.path.abspath(fname)
+            abs_wd = os.path.abspath(wd)
+            if os.path.normcase(os.path.dirname(abs_fname)) == os.path.normcase(abs_wd):
+                line_edit.setText(os.path.basename(abs_fname))
             else:
                 line_edit.setText(fname)
 
@@ -808,52 +810,59 @@ class AnalysisTab(AnalysisFragmentBatchMixin, AnalysisPlottingStateMixin, QWidge
         """校验轨迹文件完整性"""
         wd = self._get_work_dir()
         if not wd:
-            self.log_requested.emit("错误: 工作目录未设置", "error")
+            self.log_requested.emit(tr("ana_err_no_workdir"), "error")
             return
         xtc = self.ana_input_xtc.text().strip() or "md.xtc"
         tpr = self.ana_input_tpr.text().strip() or "md.tpr"
 
-        if not os.path.exists(os.path.join(wd, xtc)):
-            QMessageBox.warning(self, "警告", f"轨迹文件不存在: {xtc}")
+        xtc_path = xtc if os.path.isabs(xtc) else os.path.join(wd, xtc)
+        if not os.path.exists(xtc_path):
+            QMessageBox.warning(
+                self,
+                tr("ana_warn_title"),
+                tr("ana_warn_missing_xtc").format(path=xtc),
+            )
             return
 
         cmd = [self._get_gmx_path(), "check", "-f", xtc, "-s", tpr]
-        self.run_requested.emit([cmd], wd, "轨迹文件校验", None)
+        self.run_requested.emit([cmd], wd, tr("ana_step_file_check"), None)
 
     def check_file_status(self):
         """检查分析所需的核心文件是否存在"""
         wd = self._get_work_dir()
         if not wd:
-            self.log_requested.emit("错误: 工作目录未设置", "error")
+            self.log_requested.emit(tr("ana_err_no_workdir"), "error")
             return
 
-        required_files = {
-            "TPR文件": self.ana_input_tpr.text().strip() or "md.tpr",
-            "轨迹文件": self.ana_input_xtc.text().strip() or "md.xtc",
-            "索引文件": self.ana_index.text().strip() or "index.ndx",
-            "参考结构": self.ana_input_gro.text().strip() or "ref.gro",
-        }
+        required_files = [
+            ("tpr", tr("ana_status_lbl_tpr"), self.ana_input_tpr.text().strip() or "md.tpr"),
+            ("xtc", tr("ana_status_lbl_xtc"), self.ana_input_xtc.text().strip() or "md.xtc"),
+            ("ndx", tr("ana_status_lbl_ndx"), self.ana_index.text().strip() or "index.ndx"),
+            ("gro", tr("ana_status_lbl_gro"), self.ana_input_gro.text().strip() or "ref.gro"),
+        ]
 
-        status_msg = ["=== 文件状态检查 ===", ""]
+        status_msg = [tr("ana_status_header"), ""]
         all_ok = True
-        for name, fname in required_files.items():
-            path = os.path.join(wd, fname)
+        for role, name, fname in required_files:
+            path = fname if os.path.isabs(fname) else os.path.join(wd, fname)
             exists = os.path.exists(path)
             size = os.path.getsize(path) if exists else 0
-            status = "✅ 存在" if exists else "❌ 缺失"
+            status = tr("ana_status_exists") if exists else tr("ana_status_missing")
             size_str = f" ({size/1024/1024:.1f} MB)" if exists else ""
             status_msg.append(f"{name}: {fname} {status}{size_str}")
-            if not exists and name in ["TPR文件", "轨迹文件"]:
+            if not exists and role in ("tpr", "xtc"):
                 all_ok = False
 
         status_msg.append("")
-        status_msg.append("✅ 核心文件齐全，可以进行分析" if all_ok else "⚠️ 部分核心文件缺失，请检查")
+        status_msg.append(
+            tr("ana_status_all_ok") if all_ok else tr("ana_status_some_missing")
+        )
         self.log_requested.emit("\n".join(status_msg), "info" if all_ok else "warning")
 
     def run_analysis(self, key: str, custom_wd: Optional[str] = None):
         wd = custom_wd or self._get_work_dir()
         if not wd:
-            self.log_requested.emit("错误: 工作目录未设置", "error")
+            self.log_requested.emit(tr("ana_err_no_workdir"), "error")
             return
 
         gmx = self._get_gmx_path()
@@ -866,7 +875,7 @@ class AnalysisTab(AnalysisFragmentBatchMixin, AnalysisPlottingStateMixin, QWidge
             "ndx": self.ana_index.text().strip(),
         }
         if key not in self.analysis_widgets:
-            self.log_requested.emit(f"未知分析类型: {key}", "error")
+            self.log_requested.emit(tr("ana_err_unknown_type").format(key=key), "error")
             return
 
         w = self.analysis_widgets[key]
@@ -881,7 +890,7 @@ class AnalysisTab(AnalysisFragmentBatchMixin, AnalysisPlottingStateMixin, QWidge
 
         result = build_analysis_command(key, gmx, files, opts)
         if result is None:
-            self.log_requested.emit(f"未知分析类型: {key}", "error")
+            self.log_requested.emit(tr("ana_err_unknown_type").format(key=key), "error")
             return
         cmd, step_name, stdin_in = result
         self.run_requested.emit([cmd], wd, step_name, stdin_in)

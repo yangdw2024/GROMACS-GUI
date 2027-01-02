@@ -1765,6 +1765,173 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "zh": "已生成 ABF PLUMED 文件: {path}",
         "en": "Generated ABF PLUMED file: {path}",
     },
+    # 33. AnalysisTab & analysis_panels logs/warnings
+    "ana_err_no_workdir": {
+        "zh": "错误: 工作目录未设置",
+        "en": "Error: Working directory is not set.",
+    },
+    "ana_warn_title": {"zh": "警告", "en": "Warning"},
+    "ana_warn_missing_xtc": {
+        "zh": "轨迹文件不存在: {path}",
+        "en": "Trajectory file does not exist: {path}",
+    },
+    "ana_step_file_check": {"zh": "轨迹文件校验", "en": "Trajectory File Check"},
+    "ana_status_header": {"zh": "=== 文件状态检查 ===", "en": "=== File Status Check ==="},
+    "ana_status_lbl_tpr": {"zh": "TPR文件", "en": "TPR File"},
+    "ana_status_lbl_xtc": {"zh": "轨迹文件", "en": "Trajectory File"},
+    "ana_status_lbl_ndx": {"zh": "索引文件", "en": "Index File"},
+    "ana_status_lbl_gro": {"zh": "参考结构", "en": "Reference Structure"},
+    "ana_status_exists": {"zh": "✅ 存在", "en": "✅ Found"},
+    "ana_status_missing": {"zh": "❌ 缺失", "en": "❌ Missing"},
+    "ana_status_all_ok": {
+        "zh": "✅ 核心文件齐全，可以进行分析",
+        "en": "✅ Core files present; ready for analysis",
+    },
+    "ana_status_some_missing": {
+        "zh": "⚠️ 部分核心文件缺失，请检查",
+        "en": "⚠️ Some core files are missing; please check",
+    },
+    "ana_err_unknown_type": {
+        "zh": "未知分析类型: {key}",
+        "en": "Unknown analysis type: {key}",
+    },
+    "ana_batch_loaded": {
+        "zh": "从目录加载了 {count} 个模拟体系",
+        "en": "Loaded {count} simulation system(s) from directory",
+    },
+    "ana_batch_warn_empty": {
+        "zh": "请先添加模拟体系！",
+        "en": "Please add at least one simulation system first.",
+    },
+    "ana_batch_start": {
+        "zh": "开始批量处理: {flow} | 共 {count} 个体系",
+        "en": "Starting batch processing: {flow} | {count} system(s)",
+    },
+    "ana_batch_skip_dir": {
+        "zh": "[跳过] 目录不存在: {wd}",
+        "en": "[Skipped] Directory does not exist: {wd}",
+    },
+    "ana_batch_enqueue": {
+        "zh": "[{idx}/{total}] 加入队列: {name}",
+        "en": "[{idx}/{total}] Queued: {name}",
+    },
+    "ana_batch_empty_queue": {
+        "zh": "批量处理队列为空（未生成有效命令）",
+        "en": "Batch queue is empty (no valid commands generated).",
+    },
+    "ana_batch_serial_hint": {
+        "zh": "提示：为避免异步并发丢任务，批量分析已合并为单一串行命令队列执行；如需多体系独立工作目录，请按体系依次运行。",
+        "en": "Note: Batch analysis is merged into a single serial queue to prevent dropped async tasks; run systems individually if separate working directories are required.",
+    },
+    "ana_batch_step": {
+        "zh": "批量分析 ({count} 条命令)",
+        "en": "Batch Analysis ({count} commands)",
+    },
+    "ana_batch_skipped_summary": {
+        "zh": "已跳过 {count} 个无效体系目录",
+        "en": "Skipped {count} invalid system director(ies)",
+    },
+    "ana_ed_missing_edr": {
+        "zh": "能量文件不存在: {path}",
+        "en": "Energy file does not exist: {path}",
+    },
+    "ana_ed_err_range_syntax": {
+        "zh": "分析范围参数语法错误: {err}",
+        "en": "Invalid analysis range arguments: {err}",
+    },
+    "ana_ed_warn_no_terms": {
+        "zh": "请先填写需要提取的能量项。",
+        "en": "Please enter at least one energy term to extract.",
+    },
+    "ana_ed_extracting": {
+        "zh": "提取能量项: {terms}",
+        "en": "Extracting energy terms: {terms}",
+    },
+    "ana_ed_done": {
+        "zh": "能量分析完成: {output}",
+        "en": "Energy analysis completed: {output}",
+    },
+    "ana_ed_unknown_err": {"zh": "未知错误", "en": "Unknown error"},
+    "ana_ed_fail": {
+        "zh": "能量分析失败: {err}",
+        "en": "Energy analysis failed: {err}",
+    },
+    "ana_ed_exc": {
+        "zh": "能量分析异常: {err}",
+        "en": "Energy analysis exception: {err}",
+    },
+    "ana_frag_loaded": {
+        "zh": "已从 {name} 加载片段定义",
+        "en": "Loaded fragment definitions from {name}",
+    },
+    "ana_frag_load_fail": {
+        "zh": "加载片段定义失败: {err}",
+        "en": "Failed to load fragment definitions: {err}",
+    },
+    "ana_frag_warn_empty": {
+        "zh": "请至少定义一个片段！",
+        "en": "Please define at least one fragment.",
+    },
+    "ana_frag_err_range": {
+        "zh": "片段 '{name}' 的原子范围解析失败: {err}",
+        "en": "Failed to parse atom range for fragment '{name}': {err}",
+    },
+    "ana_frag_err_path": {
+        "zh": "输出路径非法: {err}",
+        "en": "Invalid output path: {err}",
+    },
+    "ana_frag_done": {
+        "zh": "片段索引文件生成成功: {output} | 共 {groups} 个组, {atoms} 个原子",
+        "en": "Fragment index file generated: {output} | {groups} group(s), {atoms} atom(s)",
+    },
+    "ana_frag_fail": {
+        "zh": "生成索引文件失败: {err}",
+        "en": "Failed to generate index file: {err}",
+    },
+    "ana_rdf_warn_groups": {
+        "zh": "请填写参考组和选择组！",
+        "en": "Please specify both reference and selection groups.",
+    },
+    "ana_rdf_err_outdir": {
+        "zh": "输出目录非法: {err}",
+        "en": "Invalid output directory: {err}",
+    },
+    "ana_rdf_batch_start": {
+        "zh": "开始批量计算片段RDF（串行队列）: 共 {total} 组 ({nref} ref x {nsel} sel)",
+        "en": "Starting batch fragment RDF (serial queue): {total} pair(s) ({nref} ref x {nsel} sel)",
+    },
+    "ana_rdf_batch_step": {
+        "zh": "批量片段RDF ({total} 组)",
+        "en": "Batch Fragment RDF ({total} pairs)",
+    },
+    "ana_pairdist_step": {
+        "zh": "最近邻距离: {ref} <-> {sel} ({pd_type})",
+        "en": "Pair Distance: {ref} <-> {sel} ({pd_type})",
+    },
+    "ana_plot_warn_no_mpl": {
+        "zh": "未安装matplotlib！请运行: pip install matplotlib",
+        "en": "matplotlib is not installed. Please run: pip install matplotlib",
+    },
+    "ana_plot_warn_no_xvg": {
+        "zh": "未找到xvg文件！",
+        "en": "No .xvg file found.",
+    },
+    "ana_plot_err_path": {
+        "zh": "绘图路径非法: {err}",
+        "en": "Invalid plot path: {err}",
+    },
+    "ana_plot_done": {
+        "zh": "图表生成成功: {files} ({dpi}dpi)",
+        "en": "Figure generated: {files} ({dpi} dpi)",
+    },
+    "ana_plot_warn_no_data": {
+        "zh": "xvg文件中没有有效数据！",
+        "en": "No valid data found in the .xvg file.",
+    },
+    "ana_plot_fail": {
+        "zh": "绘图失败: {err}",
+        "en": "Plotting failed: {err}",
+    },
 }
 
 

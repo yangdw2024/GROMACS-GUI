@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """Publication-grade XVG plotting, config persistence, and i18n mixin for AnalysisTab."""
 
-import os
 import glob
+import math
+import os
 
 from gui.qt_compat import (
     QMessageBox
@@ -14,29 +15,52 @@ from simulation.scientific_plotting import (
     list_journal_presets,
     render_publication_xvg_figure,
 )
+from gui.i18n import tr
 from gui.i18n_bind import retranslate_tree
 
+
+
+def _safe_float(val):
+    if isinstance(val, bool) or val is None:
+        return None
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return None
+    return num if math.isfinite(num) else None
+
+
+def _safe_int(val):
+    if isinstance(val, bool) or val is None:
+        return None
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return None
 
 
 class AnalysisPlottingStateMixin:
     def generate_plot(self):
         wd = self._get_work_dir()
         if not wd:
-            self.log_requested.emit("错误: 工作目录未设置", "error")
+            self.log_requested.emit(tr("ana_err_no_workdir"), "error")
             return
 
         try:
             import matplotlib
             matplotlib.use('Agg')
         except ImportError:
-            QMessageBox.warning(self, "警告", "未安装matplotlib！请运行: pip install matplotlib")
+            QMessageBox.warning(self, tr("ana_warn_title"), tr("ana_plot_warn_no_mpl"))
             return
 
         xvg_file = self.plot_input.text().strip()
-        if not xvg_file or not os.path.exists(os.path.join(wd, xvg_file)):
+        xvg_candidate = (
+            xvg_file if (xvg_file and os.path.isabs(xvg_file)) else os.path.join(wd, xvg_file)
+        )
+        if not xvg_file or not os.path.exists(xvg_candidate):
             xvg_files = glob.glob(os.path.join(wd, "*.xvg"))
             if not xvg_files:
-                QMessageBox.warning(self, "警告", "未找到xvg文件！")
+                QMessageBox.warning(self, tr("ana_warn_title"), tr("ana_plot_warn_no_xvg"))
                 return
             xvg_file = os.path.basename(xvg_files[0])
             self.plot_input.setText(xvg_file)
@@ -55,6 +79,11 @@ class AnalysisPlottingStateMixin:
         try:
             xvg_abs = str(resolve_within_dir(wd, xvg_file))
             output_path = str(resolve_within_dir(wd, output))
+        except ValueError as exc:
+            self.log_requested.emit(tr("ana_plot_err_path").format(err=exc), "error")
+            return
+
+        try:
             saved_paths = render_publication_xvg_figure(
                 xvg_path=xvg_abs,
                 output_path=output_path,
@@ -70,12 +99,13 @@ class AnalysisPlottingStateMixin:
             )
             files_summary = ", ".join(os.path.basename(p) for p in saved_paths)
             self.log_requested.emit(
-                f"图表生成成功: {files_summary} ({dpi}dpi)", "success"
+                tr("ana_plot_done").format(files=files_summary, dpi=dpi),
+                "success",
             )
         except ValueError:
-            QMessageBox.warning(self, "警告", "xvg文件中没有有效数据！")
+            QMessageBox.warning(self, tr("ana_warn_title"), tr("ana_plot_warn_no_data"))
         except Exception as e:
-            self.log_requested.emit(f"绘图失败: {str(e)}", "error")
+            self.log_requested.emit(tr("ana_plot_fail").format(err=str(e)), "error")
 
     def set_running_state(self, running: bool):
         for w in self.analysis_widgets.values():
@@ -99,7 +129,7 @@ class AnalysisPlottingStateMixin:
             "ana_b": self.ana_b.value(),
             "ana_e": self.ana_e.value(),
             "ana_dt": self.ana_dt.value(),
-            "plot_type": self.plot_type.currentText(),
+            "plot_type": self.plot_type.currentData() or self.plot_type.currentText(),
             "plot_xlabel": self.plot_xlabel.text().strip(),
             "plot_ylabel": self.plot_ylabel.text().strip(),
             "plot_title": self.plot_title.text().strip(),
@@ -135,14 +165,20 @@ class AnalysisPlottingStateMixin:
             self.ana_input_edr.setText(str(data["ana_input_edr"]))
         if "ana_index" in data:
             self.ana_index.setText(str(data["ana_index"]))
-        if "ana_b" in data:
-            self.ana_b.setValue(float(data["ana_b"]))
-        if "ana_e" in data:
-            self.ana_e.setValue(float(data["ana_e"]))
-        if "ana_dt" in data:
-            self.ana_dt.setValue(float(data["ana_dt"]))
+        for key, spin in [
+            ("ana_b", self.ana_b),
+            ("ana_e", self.ana_e),
+            ("ana_dt", self.ana_dt),
+        ]:
+            if key in data:
+                val = _safe_float(data[key])
+                if val is not None:
+                    spin.setValue(val)
         if "plot_type" in data:
-            idx = self.plot_type.findText(str(data["plot_type"]))
+            raw_type = str(data["plot_type"])
+            idx = self.plot_type.findData(raw_type)
+            if idx < 0:
+                idx = self.plot_type.findText(raw_type)
             if idx >= 0:
                 self.plot_type.setCurrentIndex(idx)
         if "plot_xlabel" in data:
@@ -154,7 +190,9 @@ class AnalysisPlottingStateMixin:
         if "plot_output" in data:
             self.plot_output.setText(str(data["plot_output"]))
         if "plot_dpi" in data:
-            self.plot_dpi.setValue(int(data["plot_dpi"]))
+            val = _safe_int(data["plot_dpi"])
+            if val is not None:
+                self.plot_dpi.setValue(val)
         if "plot_palette" in data:
             idx = self.plot_palette.findData(str(data["plot_palette"]))
             if idx >= 0:

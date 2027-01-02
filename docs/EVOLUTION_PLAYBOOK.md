@@ -509,3 +509,27 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
 - **Next Candidate (Round 31)**: Audit `source/gui/tabs/analysis_tab.py` and `source/gui/tabs/md_tab.py` for hardcoded Chinese warnings/logs, config/path resilience, and English-mode i18n parity with dedicated headless unit tests (Priority 2).
+### Round 31 (2027-01-02): Fix AnalysisTab Batch Processing KeyError & Invalid Row-0 Crash, Harden Range/Plot/Config Guards + Localize Analysis Panels
+- **Baseline**: `master` @ `b190153` (`ahead 25` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0/2` background slots active.
+- **Target (Priority 2 — AnalysisTab & Panels Correctness, Batch/Range/Plot Resilience & Zero-Omission zh/en Parity)**: Fix real runtime bugs in `source/gui/tabs/analysis_tab.py`, `source/gui/tabs/analysis_panels/fragment_batch_mixin.py`, and `source/gui/tabs/analysis_panels/plotting_state_mixin.py`, localize all warnings/logs/status reports via `i18n.py`, and add dedicated headless unit tests.
+- **Real Defects Uncovered & Fixed**:
+  - **Runtime `KeyError: 'sel'` & invalid row-0 crash in `FragmentBatchMixin.run_batch_processing()`**: Previously omitted `"sel"`, `"ref"`, and `"out"` from `opts` passed to `build_analysis_command()` (causing immediate `KeyError: 'sel'` on batch execution) and indexed `self.batch_table.item(0, 0).text().strip()` directly for `target_wd` (crashing on `None` or pointing to a skipped invalid row-0 directory). Now resolves per-analysis widget `sel`/`ref`/`out` options and tracks `first_valid_wd` across valid rows.
+  - **Unhandled `shlex.split` crash & silent empty terms in `run_energy_decomposition()`**: Guarded `shlex.split(extra_range)` against `ValueError` on unmatched quotes, warned on empty energy terms, and handled absolute `edr` paths via `os.path.isabs()`.
+  - **Invalid atom range acceptance & empty `fragment.ndx` write in `_expand_ranges()` / `generate_fragment_ndx()`**: Rejected inverted (`10-5`), malformed (`1-2-3`), or `< 1` atom indices, and aborted with a localized warning when no valid fragment rows exist instead of writing an empty `fragment.ndx`.
+  - **Cross-language `plot_type` loss, corrupt numeric config crash & conflated plot `ValueError` in `PlottingStateMixin`**: Stored canonical `plot_type` via `currentData()` with `findData()` -> `findText()` fallback, added finite `_safe_float()` / `_safe_int()` guards in `set_config()`, and separated `resolve_within_dir` path-traversal errors from empty XVG data errors in `generate_plot()`.
+  - **Windows path normalization & 100% zh/en localization across `AnalysisTab` and both panel mixins**: Normalized `_browse_file()` relative-path check, added `os.path.isabs()` checks in `run_file_check()` / `check_file_status()`, and added `# 33. AnalysisTab & analysis_panels logs/warnings` paired zh/en keys (`ana_*`) in `source/gui/i18n.py`.
+- **Changes (5 code/test files + playbook)**:
+  - `source/gui/i18n.py`: added `# 33. AnalysisTab & analysis_panels logs/warnings` paired zh/en keys (`ana_*`).
+  - `source/gui/tabs/analysis_panels/fragment_batch_mixin.py`: fixed `run_batch_processing()` `opts` `KeyError` and `first_valid_wd`, hardened `run_energy_decomposition()` / `_expand_ranges()` / `generate_fragment_ndx()`, and localized all warnings/logs/steps.
+  - `source/gui/tabs/analysis_panels/plotting_state_mixin.py`: fixed cross-language `plot_type` persistence, added `_safe_float()`/`_safe_int()` config guards, separated path-guard vs empty-data errors in `generate_plot()`, and localized all warnings/logs.
+  - `source/gui/tabs/analysis_tab.py`: normalized `_browse_file()`, added `os.path.isabs()` guards in file checks, and localized all warnings/status reports.
+  - `tests/unit/test_analysis_tab_hardening.py`: added 3 headless unit tests covering batch invalid row-0 fallback & `opts` dispatch, energy-decomposition quote-syntax & fragment range validation, and plot path-traversal guard + cross-language config + English file status.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted tests (`pytest tests/unit/test_analysis_tab_hardening.py tests/unit/test_analysis_tab.py -v`): **PASS** (`11 passed in 6.65s`).
+  - Real GROMACS 2026.3 scientific validation (`pytest tests/scientific_validation -v`): **PASS** (`7 passed in 2.99s`, `0` failed).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`380 passed in 341.40s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
+- **Pattern Learned**: Adding a real end-to-end unit test for `run_batch_processing()` immediately exposed a latent `KeyError: 'sel'` bug in batch command assembly that earlier mock-only or single-analysis tests never exercised.
+- **Next Candidate (Round 32)**: Audit `source/gui/tabs/md_tab.py` and `source/gui/tabs/md_panels/` for runtime parameter/path edge cases, corrupt config resilience, hardcoded Chinese warnings/logs, and English-mode i18n parity with dedicated headless unit tests (Priority 2).
