@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="312" viewBox="0 0 960 312" role="img" aria-label="GROMACS-GUI v4.4.9 Architecture Diagram (Light)">
+  <defs>
+    <linearGradient id="bgGradL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="55%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f0fdf9"/>
+    </linearGradient>
+    <linearGradient id="accentGradL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <marker id="arrowL" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7"/>
+    </marker>
+    <marker id="arrowGL" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <style>
+      .t-sans { font-family: Inter, "Segoe UI", "Microsoft YaHei", Arial, sans-serif; }
+      .t-mono { font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="310" rx="18" fill="url(#bgGradL)" stroke="#cbd5e1" stroke-width="1.5"/>
+  <circle cx="150" cy="40" r="140" fill="#0284c7" opacity="0.05"/>
+  <circle cx="820" cy="270" r="160" fill="#059669" opacity="0.05"/>
+
+  <text x="36" y="34" class="t-mono" font-size="11" font-weight="700" fill="#0284c7" letter-spacing="1.6">ARCHITECTURE · V4.4.9 · PYSIDE6 / QT 6 (LGPL-3.0) + MIT</text>
+  <text x="924" y="34" text-anchor="end" class="t-mono" font-size="11" fill="#64748b">399 UNIT TESTS · 3-OS CI · REAL GMX 2026 PARITY</text>
+  <line x1="36" y1="46" x2="924" y2="46" stroke="#e2e8f0" stroke-width="1"/>
+
+  <!-- Left Column -->
+  <g transform="translate(36, 68)">
+    <rect width="232" height="206" rx="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="16" y="25" class="t-mono" font-size="10.5" font-weight="700" fill="#0284c7" letter-spacing="1">01 · INPUTS &amp; GUARDRAILS</text>
+
+    <rect x="14" y="39" width="204" height="32" rx="7" fill="#f1f5f9" stroke="#e2e8f0"/>
+    <text x="26" y="59" class="t-sans" font-size="12" font-weight="600" fill="#0f172a">Multi-.itp [ atomtypes ] Hoisting</text>
+
+    <rect x="14" y="79" width="204" height="32" rx="7" fill="#f1f5f9" stroke="#e2e8f0"/>
+    <text x="26" y="99" class="t-sans" font-size="12" font-weight="600" fill="#0f172a">MolForge / Sobtop / ACPYPE</text>
+
+    <rect x="14" y="119" width="204" height="32" rx="7" fill="#f1f5f9" stroke="#e2e8f0"/>
+    <text x="26" y="139" class="t-sans" font-size="12" font-weight="600" fill="#0f172a">MDP / SA Physics Pre-Check</text>
+
+    <rect x="14" y="159" width="204" height="32" rx="7" fill="#ecfdf5" stroke="#a7f3d0"/>
+    <text x="26" y="179" class="t-mono" font-size="11" font-weight="600" fill="#047857">-maxwarn 0 · SHA-256 Manifest</text>
+  </g>
+
+  <line x1="274" y1="171" x2="314" y2="171" stroke="#0284c7" stroke-width="2" marker-end="url(#arrowL)"/>
+
+  <!-- Center Column -->
+  <g transform="translate(322, 58)">
+    <rect width="316" height="226" rx="16" fill="#ffffff" stroke="url(#accentGradL)" stroke-width="2"/>
+    <rect x="18" y="16" width="280" height="36" rx="9" fill="url(#accentGradL)" opacity="0.11"/>
+    <text x="158" y="39" text-anchor="middle" class="t-sans" font-size="15.5" font-weight="800" fill="#0f172a">GROMACS-GUI Workbench Core</text>
+
+    <rect x="18" y="64" width="280" height="44" rx="9" fill="#f0f9ff" stroke="#bae6fd"/>
+    <text x="158" y="82" text-anchor="middle" class="t-mono" font-size="10" font-weight="700" fill="#0369a1" letter-spacing="0.8">MDENGINEADAPTER (DUAL ENGINE)</text>
+    <text x="158" y="99" text-anchor="middle" class="t-mono" font-size="11.5" font-weight="700" fill="#0f172a">GROMACS (gmx)   |   DynaMol (CUDA)</text>
+
+    <rect x="18" y="120" width="134" height="38" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="85" y="137" text-anchor="middle" class="t-sans" font-size="11.5" font-weight="700" fill="#0f172a">7 Modular Tabs</text>
+    <text x="85" y="151" text-anchor="middle" class="t-mono" font-size="9.5" fill="#475569">MD · SA · PLUMED · MMPBSA</text>
+
+    <rect x="164" y="120" width="134" height="38" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="231" y="137" text-anchor="middle" class="t-sans" font-size="11.5" font-weight="700" fill="#0f172a">4 CLI Entrypoints</text>
+    <text x="231" y="151" text-anchor="middle" class="t-mono" font-size="9.5" fill="#475569">gui · validate · import · hpc</text>
+
+    <rect x="18" y="168" width="134" height="38" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="85" y="185" text-anchor="middle" class="t-sans" font-size="11.5" font-weight="700" fill="#0f172a">100% EN / ZH i18n</text>
+    <text x="85" y="199" text-anchor="middle" class="t-mono" font-size="9.5" fill="#475569">9 Themes · 12–26px Scale</text>
+
+    <rect x="164" y="168" width="134" height="38" rx="8" fill="#ecfdf5" stroke="#a7f3d0"/>
+    <text x="231" y="185" text-anchor="middle" class="t-sans" font-size="11.5" font-weight="700" fill="#047857">Live Telemetry</text>
+    <text x="231" y="199" text-anchor="middle" class="t-mono" font-size="9.5" fill="#059669">telemetry.jsonl Heartbeat</text>
+  </g>
+
+  <line x1="644" y1="171" x2="684" y2="171" stroke="#059669" stroke-width="2" marker-end="url(#arrowGL)"/>
+
+  <!-- Right Column -->
+  <g transform="translate(692, 68)">
+    <rect width="232" height="206" rx="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="16" y="25" class="t-mono" font-size="10.5" font-weight="700" fill="#059669" letter-spacing="1">02 · VIEWPORT, HPC &amp; PLOTS</text>
+
+    <rect x="14" y="39" width="204" height="32" rx="7" fill="#f1f5f9" stroke="#e2e8f0"/>
+    <text x="26" y="59" class="t-sans" font-size="12" font-weight="600" fill="#0f172a">Native .xtc 3D + Auto-LOD</text>
+
+    <rect x="14" y="79" width="204" height="32" rx="7" fill="#f1f5f9" stroke="#e2e8f0"/>
+    <text x="26" y="99" class="t-sans" font-size="12" font-weight="600" fill="#0f172a">MolNova GPU Scene Sidecar</text>
+
+    <rect x="14" y="119" width="204" height="32" rx="7" fill="#f1f5f9" stroke="#e2e8f0"/>
+    <text x="26" y="139" class="t-sans" font-size="12" font-weight="600" fill="#0f172a">Slurm / PBS OpenSSH Sync</text>
+
+    <rect x="14" y="159" width="204" height="32" rx="7" fill="#ecfdf5" stroke="#a7f3d0"/>
+    <text x="26" y="179" class="t-mono" font-size="11" font-weight="600" fill="#047857">ecofig.style.v1 · 600 DPI SVG</text>
+  </g>
+
+  <text x="480" y="299" text-anchor="middle" class="t-mono" font-size="10.5" fill="#64748b">Zero bundled GPL GROMACS binaries · Windows x64 Portable (75.1 MB) · PyPI (pip install gromacs-gui) · Linux · macOS Apple Silicon</text>
+</svg>

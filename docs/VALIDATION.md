@@ -31,7 +31,7 @@
 
 ## 4. Honest Limitations & Remaining Scope Boundaries
 
-1. **Architecture Scope**: `GROMACS-GUI` is currently a **PyQt5 desktop workbench** (plus pure-JS npm CLI wrapper and static GitHub Pages site). It does **not** embed a local HTTP/Axum API server or a Three.js/WebGL 3D molecular viewer; therefore HTTP `Host/Origin/Token`, RFC 5987 download headers, and Three.js r152+ vertex color space rules do not apply to the current architecture.
+1. **Architecture Scope**: `GROMACS-GUI` is a **PySide6 / Qt 6 (LGPL-3.0) desktop workbench** (with a pure-Python `.xtc` streamer, CPU `QPainter` interactive 3D viewport dock, `MolNova` sidecar, pure-JS npm CLI wrapper, and static GitHub Pages site). It does **not** embed a Three.js/WebGL viewer or a general-purpose HTTP API server; its local IPC bridge binds strictly to `127.0.0.1` with random port and Bearer token authentication.
 2. **Production MD Convergence & GPU Throughput**: The real parity suite runs a fast argon-dimer EM check (CPU-safe flags) to verify parser/engine contracts. Full multi-nanosecond production MD convergence, equilibration criteria, and RTX `sm_120` CUDA throughput (`ns/day`) still depend on user systems and hardware.
 3. **MM/PBSA Experimental Status**: `gmx_MMPBSA` workflows remain experimental and require explicit validation of dielectric constants, radii, and topology compatibility.
 4. **Archival Scripts**: Historical scripts under `build_scripts/archive/` are preserved solely as records and are not executed by the runtime GUI or active build scripts.

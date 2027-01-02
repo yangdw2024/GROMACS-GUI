@@ -1,109 +1,152 @@
-# GROMACS-GUI · 可复现有机光电 (OPV) 与分子动力学桌面工作台
-
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-v4.4.9-blue)
-[![PyPI](https://img.shields.io/pypi/v/gromacs-gui?style=flat-square&color=0ea5e9&label=PyPI)](https://pypi.org/project/gromacs-gui/)
-![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-green)
-![Qt](https://img.shields.io/badge/PySide6-Qt6%20LGPL-41cd52)
-![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20WSL2-lightgrey)
+<img src="./docs/assets/icon-256.png" width="84" height="84" alt="GROMACS-GUI 图标" />
+
+# GROMACS-GUI
+
+**可复现的 `PySide6 / Qt 6 (LGPL-3.0)` 分子动力学桌面工作台与 CLI 工具集 —— 原生协同 GROMACS 与 DynaMol，零捆绑 GPL 二进制，30 秒装完即用。**
+
 [![CI](https://github.com/yangdw2024/GROMACS-GUI/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/yangdw2024/GROMACS-GUI/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/yangdw2024/GROMACS-GUI?color=0ea5e9&label=Release)](https://github.com/yangdw2024/GROMACS-GUI/releases)
+[![PyPI](https://img.shields.io/pypi/v/gromacs-gui?color=2563eb&label=PyPI)](https://pypi.org/project/gromacs-gui/)
+[![npm](https://img.shields.io/npm/v/@yangdw2024/gromacs-gui?color=dc2626&label=npm)](https://www.npmjs.com/package/@yangdw2024/gromacs-gui)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24931958.svg)](https://doi.org/10.5281/zenodo.24931958)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](./LICENSE)
 
-[English README](README.md) | [完整使用说明书](docs/USER_GUIDE.md) | [科学验证边界](docs/VALIDATION.md) | [更新日志 (CHANGELOG)](CHANGELOG.md) | [工程验收总报告](docs/engineering/FINAL_ENGINEERING_REPORT.md)
+<p>
+  <a href="https://yangdw2024.github.io/GROMACS-GUI/?lang=zh">产品官网</a> ·
+  <a href="./docs/USER_GUIDE.md">完整说明书</a> ·
+  <a href="./examples/demos/README.md">5 分钟算例</a> ·
+  <a href="./docs/VALIDATION.md">验证与适用边界</a> ·
+  <a href="./paper/paper.md">JOSS 论文草稿</a> ·
+  <a href="./CHANGELOG.md">更新日志</a>
+</p>
+
+<p><a href="./README.md">English</a> · <strong>简体中文</strong></p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/hero-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./docs/assets/hero-light.svg" />
+  <img src="./docs/assets/hero-light.svg" width="900" alt="GROMACS-GUI v4.4.9 架构图：多 ITP 防错预检、双引擎核心、原生 XTC 3D 视口、HPC 同步与 ecofig.style.v1 出版级绘图" />
+</picture>
 
 </div>
 
----
-
-## 一、项目定位与科研声明
-
-**GROMACS-GUI** 是一款基于 Python + **PySide6 (Qt 6 · LGPL-3.0)** 开发的专业分子动力学模拟与后处理桌面平台，聚焦**可复现科研工作流编排、物理安全校验与超算协同**——尤其面向**有机半导体（OPV）给体-受体共混成膜、多 `.itp` `[ atomtypes ]` 自动合并导入、溶剂挥发退火（SA）、零依赖原生 `.xtc` 3D 实时视口、Slurm/PBS OpenSSH 超算同步、PLUMED 增强采样、MMPBSA 自由能计算与纳米形貌/片段 RDF 出版级出图**。
-
-> **科研严谨性声明**：图形界面用于降低命令行操作摩擦并强制执行参数防错与审计留痕，**并非“零门槛盲跑”**。研究者仍需根据具体分子体系自行核查力场参数、系综选择、截断策略与平衡判据，确保模拟物理结论严谨可靠。
-
-<div align="center">
-  <img src="docs/images/ui_workbench_en.png" alt="GROMACS-GUI v4.4.9 现代化深色工作台" width="32%" />
-  <img src="docs/images/ui_analysis_light.png" alt="GROMACS-GUI v4.4.9 结果分析界面 (浅色主题)" width="32%" />
-  <img src="docs/images/ui_theme_ivory.png" alt="GROMACS-GUI v4.4.9 象牙论文纸主题 (Arial + 微软雅黑)" width="32%" />
-</div>
-
-<div align="center">
-  <img src="docs/images/workflow_analysis_real.png" alt="出版级双面板科研图输出 (OPV 二元配色 · Origin 四轴内刻度 · Arial 字体)" width="96%" />
-</div>
+> **科研诚实声明（`v4.4.9`）**：非标准有机给体-受体共混体系的 `gmx_MMPBSA` 工作流属 **Experimental（实验性辅助）**；内置 CPU `QPainter` 3D 视口面向中小体系预览（`>= 30,000` 原子自动开启 LOD 降采样，超大薄膜请一键移交 `MolNova` / VMD / ChimeraX）。进程退出码为 `0` 仅代表程序正常完成，不替代力场参数审查、系综选择与平衡收敛检验。详见 [`docs/VALIDATION.md`](./docs/VALIDATION.md)。
 
 ---
 
-## 二、核心科研工作流与安全机制
+## 30 秒极速安装
 
-- **双布局、9 套 WaveCraft 对齐科研主题、12–26px 字号缩放与全 7 Tab 零残留中英文实时切换**：支持「左侧垂直导航工作台」与「经典双栏标签视图」，提供 `dark` / `emerald` / `midnight` / `amber` / `obsidian` / `nord` / `light` / `ivory` / `glacier` **9 套单强调色专业配色方案**，以及 **中文 / English 无重启切换**（Part 1–Part 7 全部静态控件零中文残留，命令生成与界面语言完全解耦）。
-- **七大独立模块 + 实时 3D 视口插件 + HPC 编译器**：
-  1. `md_tab.py`：12 步经典 MD 流程、**3 种工作流模式预设**（OPV 有机薄膜 / 溶液 / 蛋白）与 **4 阶段交互流水线导览**、**首屏一键加载内置 Demo 02（OPV 溶剂蒸发）**与实时校验回显、SA 溶剂分批蒸发（支持空间 `z_top`/`z_bottom` 排序与旧版 GRO 顺序兼容、**响应式 SA 循环状态条**、严格跨轮 `.cpt` 隔离与拓扑分子数守恒校验）及自定义分段退火曲线；
-  2. `structure_tab.py` + `system_importer.py`：结构处理、盒子构建、溶剂化、加离子、`make_ndx`、GRO 校验，以及 **有机/OPV 体系首公里导入器**（导入 `MolForge` `dynamol.run_bundle.v1` 或 Sobtop/ACPYPE/LigParGen 目录，自动提取、去重并提升 `[ atomtypes ]` 并检测 LJ 冲突）；
-  3. `advanced_tab.py`：伞形采样窗口批量构建、`wham`、PLUMED 元动力学与 ABF；
-  4. `trajectory_tab.py`：PBC 修复流水线与轨迹剪裁拼接；
-  5. `analysis_tab.py` + `scientific_plotting.py`：热力学能量、RMSD/RMSF/Rg/MSD、片段级 RDF 与**出版级科研自动绘图**（内置 OPV 二元/三元、Nature/NPG、Adv. Mater.、JACS/ACS、Science/AAAS 6 套配色，Origin 经典四轴内刻度、Nature 开放轴、透明底/深色幻灯片预设，成对反轴开关，默认 600 DPI PNG + 矢量 PDF/SVG + CSV/LaTeX/JSON 导出）；
-  6. `mmpbsa_tab.py`：支持时间(ps)→1-based 帧索引换算与 `.ndx` 动态选组的 MMPBSA 自由能界面；
-  7. `script_tab.py`：PowerShell / Batch / POSIX Shell 批处理自动化；
-  8. `plugins/viewport/` + `hpc_bundle.py`：**原生纯 Python `.xtc` 流式解码 3D 交互视口**（支持共价键/Martini 粗粒化、`.ndx` 高亮、SA `z_top`/`z_bottom` 切割面滑块双向联动及 `MolNova` `molnova.scene.v1` GPU 伴生渲染）与 **Slurm/PBS 可复现作业包编译器 + OpenSSH (`push`/`status`/`pull`) 同步**。
-- **事前物理参数校验 + 事后一致性检查 (`source/simulation/validation.py`)**：
-  - `validate_mdp_parameters()`：拦截非正截断、Verlet `rlist < max(rcoulomb, rvdw)`、`dt > 1 fs` 且无键约束、有控压无控温、`tc-grps` 数量不匹配及非单调退火时间曲线，并对 Berendsen 控温/控压给出警告提示；
-  - `validate_sa_cycle_params()`：防止 SA 蒸发循环过量删除、提示单轮剧烈抽提风险（>30%）并检查控压系综；
-  - `grompp -maxwarn` 默认严格零跳过（`DEFAULT_MAXWARN = 0`），放行必须记录理由并连同输入文件 SHA256、GROMACS 版本信息写入 **`simulation_manifest.json`** 可复现方案清单；
-  - `validate_gro_structure()` 与 `validate_md_log()`：拦截 `NaN/Inf`、LINCS/SETTLE 爆炸与盒子塌陷，对正常凝聚相 NPT 压力自然波动零误报。
-- **Windows / 原生 Linux / WSL2 自动探测与诊断 (`source/core/env_diagnostics.py`)**：
-  - 自动探测 `GMX_EXE`、`GMX_ROOT_DIR`、`PATH`、本地相对 `gromacs/` 目录、Linux 标准前缀及 WSL2 发行版，输出可执行的环境配置诊断报告。
+### Python（`pip`）· Node.js（`npx`）· 源码
 
----
-
-## 三、安装、运行与测试
-
-### 推荐方式：直接通过 PyPI 安装
 ```bash
-pip install gromacs-gui
+# 推荐科研用户：一键安装图形界面 + 全部 4 个命令行工具（PySide6 LGPL-3.0）
+pip install -U gromacs-gui
 
-# 启动桌面工作台
-gromacs-gui
+# Node.js 快捷启动器
+npx @yangdw2024/gromacs-gui --version
 
-# 附带 3 个科研命令行工具
-gromacs-gui-validate --help        # 前/后置 MDP、GRO 与日志物理校验
-gromacs-gui-import-bundle --help   # MolForge / 多 .itp 有机体系导入与 atomtypes 自动合并
-gromacs-gui-hpc-bundle --help      # Slurm/PBS 可复现超算作业包编译与 OpenSSH 同步
-```
-
-### 从源码安装与测试
-```bash
+# 从源码安装（含 pytest 与 ruff）
 git clone https://github.com/yangdw2024/GROMACS-GUI.git
 cd GROMACS-GUI
-
-# 推荐通过 pyproject.toml 安装（含 pytest 与 ruff）
 pip install -e ".[dev]"
-
-# 启动桌面工作台（Windows 可直接双击 launch_gromacs_gui.bat；保留 启动GROMACS_GUI_v4.bat 兼容别名）
-gromacs-gui
-# 或直接运行：python source/gromacs_gui_v4.py
-
-# 无头冒烟自检
-python source/gromacs_gui_v4.py --smoke-test
-
-# 运行全量单元测试与静态检查
-ruff check source tests
-QT_QPA_PLATFORM=offscreen python -m pytest tests/unit -v
 ```
 
-### Windows 可复现便携版打包
+> **交给 AI Agent 一句话体验**：
+> ```text
+> 请帮我安装 GROMACS-GUI（pip install -U gromacs-gui），运行 `gromacs-gui-import-bundle --source examples/demos/02_opv_solvent_evap --target ./demo02_work`，再用 `gromacs-gui-validate` 校验 `sa_npt.mdp`，汇报原子总数、净电荷和校验结论。
+> ```
+
+### GitHub Release 下载（`v4.4.9`）
+
+| 平台 / 渠道 | 安装包 | 大小 | 运行环境与说明 |
+| --- | --- | ---: | --- |
+| **Windows x64** | [`GROMACS-GUI-v4.4.9-win64-portable.zip`](https://github.com/yangdw2024/GROMACS-GUI/releases/latest/download/GROMACS-GUI-v4.4.9-win64-portable.zip) | **75.06 MB** | `PySide6 / Qt 6 (LGPL-3.0)` 免安装便携包（不含 `gmx` 本体） |
+| **PyPI（全平台）** | [`gromacs-gui`](https://pypi.org/project/gromacs-gui/) | wheel | Python 3.11–3.13，原生支持 macOS Apple Silicon (`arm64`) |
+| **npm 启动器** | [`@yangdw2024/gromacs-gui`](https://www.npmjs.com/package/@yangdw2024/gromacs-gui) | **2.0 kB** | 纯 JS 启动校验包装器 |
+| **校验清单** | [`SHA256SUMS.txt`](https://github.com/yangdw2024/GROMACS-GUI/releases/latest/download/SHA256SUMS.txt) | — | Release 全量 SHA-256 校验文件 |
+
+> **外部引擎说明**：本工具**不内置、不二次分发** GROMACS (`gmx`) 或 `dynamol` 二进制程序。请通过环境变量 `PATH`、`GMX_EXE`、`GMX_ROOT_DIR`、`GMX_WSL_DISTRO` 或 `DYNAMOL_BIN` 配置本地引擎。
+
+### 4 条命令走完核心流程
+
 ```bash
-pip install -e ".[build]"
-python build_scripts/build_windows_portable.py --smoke-test
+gromacs-gui                                                # 启动桌面工作台（7 大模块 + 3D 视口）
+gromacs-gui-validate --gro examples/demos/01_quick_solution_md/water_box.gro --mdp examples/demos/01_quick_solution_md/npt.mdp --stage npt
+gromacs-gui-import-bundle --source examples/demos/02_opv_solvent_evap --target ./demo02_work
+gromacs-gui-hpc-bundle --work-dir ./demo02_work --output demo02_opv_sa.zip --job-name opv_sa --sa-enabled
 ```
-将在 `release/` 目录生成 `GROMACS-GUI-v4.4.9-win64-portable.zip` 与 `SHA256SUMS.txt`（不含任何第三方 GROMACS 二进制文件；只读安装目录下自动回退至 `%LOCALAPPDATA%\GROMACS-GUI`）。
 
 ---
 
-## 四、已知限制与授权说明
+## 界面实测与出版级图表
 
-1. **MMPBSA 实验性提示**：复杂有机共混/主客体体系使用 `gmx_MMPBSA` 属于实验性辅助计算，需用户核实介电常数与力场半径参数。
-2. **内置 3D 视口适用尺度**：`NativeQt3DCanvas` 采用 CPU `QPainter` 投影与纯 Python `.xtc` 解码以保证零依赖跨平台运行，适合中小体系预览与交互切割；针对 5 万–30 万原子级 OPV 大体系薄膜或 600 DPI 光追出版图，建议通过内置 `molnova.scene.v1` 一键交由 `MolNova`（或 VMD/ChimeraX）渲染。
-3. **非标准体系拓扑**：聚合物或非富勒烯受体小分子的原始力场参数（如 MolForge/Sobtop/ACPYPE/LigParGen）在外部生成后，可通过内置 **有机体系导入器**（`gromacs-gui-import-bundle`）自动完成 `[ atomtypes ]` 合并去重与 `system.top` 装配。
-4. **MIT 开源协议与第三方合规声明**：GROMACS-GUI 自身源代码采用 **MIT License**（见根目录 [`LICENSE`](LICENSE)，与 [`CITATION.cff`](CITATION.cff) 保持一致）。GROMACS 动力学引擎遵循 **GNU LGPL v2.1+**（作为外部命令行工具调用，不捆绑分发）；自 `v4.4.6` 起，主运行依赖及 Windows 预编译便携包已全面迁移至 **PySide6 / Qt 6（GNU LGPL v3.0）**（仅手动选装遗留 `[pyqt5]` 扩展时适用 GPL-3.0 约束）。
+<p align="center">
+  <img src="./docs/images/ui_workbench_en.png" width="32%" alt="GROMACS-GUI 现代化深色工作台" />
+  <img src="./docs/images/ui_analysis_light.png" width="32%" alt="GROMACS-GUI 结果分析浅色界面" />
+  <img src="./docs/images/ui_theme_ivory.png" width="32%" alt="GROMACS-GUI 象牙论文纸主题" />
+</p>
+
+内置 `ecofig.style.v1` 出版级绘图引擎直接从真实 `.xvg` 数据生成**零警告**双面板矢量图（内置 `okabe_ito`、`classic_br`、OPV、Nature、Adv. Mater.、JACS、Science 配色，支持 600 DPI PNG + 矢量 SVG/PDF + CSV/LaTeX/JSON 导出）：
+
+<p align="center">
+  <img src="./docs/assets/demo_ecofig_preview.svg" width="900" alt="基于 Demo 01 与 Demo 02 真实数据生成的 ecofig.style.v1 出版级双面板图" />
+</p>
+
+---
+
+## 能力矩阵与方法状态
+
+| 核心能力 | 状态 | 对应模块 / CLI / 说明 |
+| --- | :---: | --- |
+| **12 步经典 MD 与已有拓扑复用** | `Production` | `MdTab`（`pdb2gmx` → `mdrun`），3 套工作流预设（`opv_film`、`solution_md`、`protein_md`），全面对齐 GROMACS 2026+ 现代 MDP 键 |
+| **多 `.itp` 有机体系导入器** | `Production` | `system_importer.py` / `gromacs-gui-import-bundle`：自动抽提去重 `[ atomtypes ]` 并检测 LJ 冲突，支持 `MolForge` `dynamol.run_bundle.v1` |
+| **OPV 溶剂蒸发退火（SA）** | `Production` | 空间 `z_top`/`z_bottom` 与旧版顺序删除，严格跨轮 `.cpt` 隔离，响应式 SA 状态横幅，一键加载内置 Demo 02 |
+| **双引擎适配器 `MdEngineAdapter`** | `Production` | `engine_adapter.py`：`GROMACS (gmx)` / `DynaMol (CUDA)` 一键切换，支持原位 `--evap-z` 与 `telemetry.jsonl` 实时遥测心跳 |
+| **前后置物理安全护栏** | `Production` | `validation.py` / `gromacs-gui-validate`：默认 `-maxwarn 0`，拦截高频 GPU 同步陷阱、`NaN/Inf` 与盒子塌陷，写出 SHA-256 `simulation_manifest.json` |
+| **原生 `.xtc` 3D 视口与 LOD** | `Production` | `plugins/viewport/`：稀疏字节索引 `3dfcoord` 解码（自动探测 `chemfiles`/`mdtraj` 加速），共价键、Martini 粗粒化、SA Z 切割面、`MolNova` 伴生渲染 |
+| **HPC 打包编译器与 OpenSSH 同步** | `Production` | `hpc_bundle.py` / `gromacs-gui-hpc-bundle`：POSIX-LF `submit.slurm` / `submit.pbs` / `run_local.sh`，防路径穿越，`push`/`status`/`pull` |
+| **增强采样（PLUMED / 伞形采样）** | `Production` | `AdvancedTab`：伞形采样窗口 MDP 批量生成、`gmx wham`、PLUMED `METAD` 与 ABF 模板 |
+| **出版级绘图（`ecofig.style.v1`）** | `Production` | `scientific_plotting.py`：`okabe_ito`、`acs_bold`、`nature_clean`、`transparent_pub`、`cn_thesis`，零警告 Unicode 数学排版，600 DPI PNG + SVG/PDF + CSV/LaTeX |
+| **结合自由能（`gmx_MMPBSA`）** | `Experimental` | `MmpbsaTab`：时间(ps)→1-based 帧号换算、动态 `.ndx` 读组、`mmpbsa.in` 生成（复杂有机体系需自行核对介电常数与半径） |
+
+---
+
+## 验证与可复现基线（`v4.4.9`）
+
+| 验证维度 | 命令 / 套件 | 实测结果 |
+| --- | --- | --- |
+| **三平台单元测试** | `QT_QPA_PLATFORM=offscreen MPLBACKEND=Agg pytest tests/unit -v` | **`399 passed, 0 failed, 0 warnings`**（本地）· **5/5 CI 全绿**（Ubuntu / Windows / macOS） |
+| **真实 GROMACS 2026 回归** | `pytest tests/scientific_validation/test_real_gromacs_parity.py -v` | 全部 7 套 `mdp_builder` 模板与 9 套编辑器预设通过真实 `gmx grompp` 验证 |
+| **静态检查与红线审计** | `ruff check source tests` · `repo_redlines_audit.py .` | `All checks passed!` · **`TrackedFiles=272 \| ERRORS=0 \| WARNS=0`** |
+| **安全隔离基线** | `io_safety.py` & `engine_adapter.py` | GUI 零 `shell=True`、防 Zip Slip / SSRF / 工作区执行、`127.0.0.1` 随机端口 + Bearer IPC |
+
+---
+
+## 两个 5 分钟零门槛端到端算例（`examples/demos/`）
+
+| 算例 | 体系说明 | 无需安装 GROMACS 即可体验 |
+| --- | --- | --- |
+| [`01_quick_solution_md`](./examples/demos/01_quick_solution_md/README.md) | SPC 水溶液盒子（`water_box.gro`、`topol.top`、`em.mdp`、`npt.mdp`、`rmsd_sample.xvg`） | GRO/MDP 校验、3D 预览、Slurm/PBS 打包、`ecofig.style.v1` 出图 |
+| [`02_opv_solvent_evap`](./examples/demos/02_opv_solvent_evap/README.md) | 匿名化三组分 OPV 共混膜（`DON` + `NFA` + `CF`，含重叠 `ca` 类型） | 多 `.itp` `[ atomtypes ]` 自动合并、`z_top` 切割预览、SA 超算打包、片段 RDF 图 |
+
+---
+
+## 引用与开源协议
+
+```bibtex
+@software{yang2026gromacsgui,
+  author    = {Yang, Dewu},
+  title     = {GROMACS-GUI: Reproducible PySide6/Qt6 Workbench for GROMACS and Organic Semiconductor Molecular Dynamics},
+  version   = {4.4.9},
+  year      = {2027},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.24931958},
+  url       = {https://doi.org/10.5281/zenodo.24931958}
+}
+```
+
+- **源码协议**：**MIT License**（见 [`LICENSE`](./LICENSE)，与 [`CITATION.cff`](./CITATION.cff) 一致）。
+- **第三方合规说明**：GROMACS 引擎遵循 **GNU LGPL v2.1+**（作为外部命令行调用，不捆绑分发）；自 `v4.4.6` 起，主运行依赖及 Windows 便携包全面采用 **PySide6 / Qt 6（GNU LGPL v3.0）**（仅手动选装遗留 `[pyqt5]` 扩展时适用 GPL-3.0）。
+- **治理文档**：[安全政策](SECURITY.md) · [贡献指南](CONTRIBUTING.md) · [行为准则](CODE_OF_CONDUCT.md) · [官方主页](https://yangdw2024.github.io/GROMACS-GUI/?lang=zh)
