@@ -443,3 +443,26 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
 - **Next Candidate (Round 28)**: Audit `source/gui/widgets/curve_widget.py` (SA annealing temperature-curve widget) and `source/gui/tabs/script_tab.py` for remaining hardcoded Chinese UI/tooltip strings, edge-case input/render guards, and headless unit test coverage (Priority 2).
+### Round 28 (2027-01-01): Harden CurveWidget Against NaN/Zero-Span Poisoning & Fix ScriptTab i18n, Layout Order, POSIX Dispatch & Template Resilience
+- **Baseline**: `master` @ `4956134` (`ahead 22` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0/2` background slots active.
+- **Target (Priority 2 — Real-Time Monitor Plot Stability, Cross-Platform Script Execution & Zero-Omission zh/en Parity)**: Harden `source/gui/widgets/curve_widget.py` against non-finite/extreme-magnitude data and fix 6 real defects + hardcoded Chinese logs in `source/gui/tabs/script_tab.py`, with dedicated headless regression tests.
+- **Real Defects Uncovered & Fixed**:
+  - **`CurveWidget` NaN/Inf poisoning & huge-constant `ZeroDivisionError`**: `add_point()` previously appended unvalidated floats, allowing `NaN`/`Inf` from corrupt energy outputs to poison `_min_y`/`_max_y` and break painting; equal huge magnitudes (e.g. `1e18` where `v + 1.0 == v`) collapsed `max - min` to `0.0`. Added `math.isfinite()` filtering (returning `bool`), relative-magnitude span padding (`max(1.0, abs(v) * 1e-6)`), finite span guards in `paintEvent()`, and `set_y_label()`.
+  - **English-mode `ScriptTab.apply_custom_template()` silent failure**: Previously called `script_type.findText(...)`, which failed to match canonical `"Shell 命令"` when UI labels were translated to English (`"Shell Command"`); now checks `findData()` first, falling back to `findText()`.
+  - **Custom template button layout order bug**: `manage_templates()` reloaded buttons via `layout.addWidget(btn)`, placing them after `tmpl_btn_manage` and the trailing `addStretch(1)`; now inserts directly before `tmpl_btn_manage` via `layout.insertWidget(...)`.
+  - **Malformed `templates.json` abort**: Non-list JSON or malformed/nameless template entries previously aborted the entire load loop; now validates list/dict/non-empty name per entry.
+  - **Cross-platform Shell dispatch & unhandled `OSError`**: Shell mode hardcoded `["cmd", "/c", ...]` even on POSIX, and `save_script()` / `load_script()` / `run_script()` lacked `OSError` guards; now dispatches `["/bin/sh", "-c", ...]` on POSIX and emits localized `script_err_io` on I/O failures.
+  - **Hardcoded Chinese logs/step_name in `ScriptTab`**: Added paired zh/en `script_log_*` / `script_err_*` / `script_step_name` keys in `source/gui/i18n.py` and wired all `ScriptTab` logs and step labels to `tr(...)`.
+- **Changes (4 code/test files + playbook)**:
+  - `source/gui/i18n.py`: added paired zh/en `script_log_tmpl_updated`, `script_log_saved`, `script_log_loaded`, `script_err_no_workdir`, `script_err_empty`, `script_err_io`, `script_step_name`, and `script_log_running`.
+  - `source/gui/widgets/curve_widget.py`: added finite-value filtering, relative-magnitude zero-span guards, and `set_y_label()`.
+  - `source/gui/tabs/script_tab.py`: extracted `_templates_json_path()`, fixed `apply_custom_template()` `findData()` lookup, fixed `manage_templates()` insertion index before `tmpl_btn_manage`, hardened `templates.json` parsing & file I/O `OSError` handling, added POSIX `/bin/sh -c` dispatch, and localized all logs/step names.
+  - `tests/unit/test_curve_widget_and_script_tab.py`: added 3 headless unit tests covering `CurveWidget` NaN/Inf rejection + `1e18` constant painting, English-mode `apply_custom_template()` + reload button ordering + malformed `templates.json`, and POSIX dispatch + localized errors.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted tests (`pytest tests/unit/test_curve_widget_and_script_tab.py tests/unit/test_script_tab.py tests/unit/test_simulation_monitor.py -v`): **PASS** (`12 passed in 10.12s`).
+  - Real GROMACS 2026.3 scientific validation (`pytest tests/scientific_validation -v`): **PASS** (`7 passed in 3.31s`, `0` failed).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`370 passed in 314.22s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
+- **Next Candidate (Round 29)**: Audit `source/gui/tabs/mmpbsa_tab.py` and `source/gui/tabs/trajectory_tab.py` for hardcoded Chinese log/error prompts, English-mode parameter/group parsing parity, and headless unit test coverage (Priority 2).

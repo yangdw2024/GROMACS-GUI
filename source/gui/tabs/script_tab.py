@@ -188,30 +188,52 @@ class ScriptTab(QWidget):
         tmpl_layout.addLayout(self.tmpl_row3)
         layout.addWidget(self.tmpl_group)
 
-    def _load_custom_template_buttons(self, layout):
-        if getattr(sys, 'frozen', False):
+    def _templates_json_path(self) -> str:
+        if getattr(sys, "frozen", False):
             base = os.path.dirname(sys.executable)
         else:
             base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        templates_file = os.path.join(base, "templates.json")
-        if os.path.isfile(templates_file):
-            try:
-                with open(templates_file, "r", encoding="utf-8") as f:
-                    custom_templates = json.load(f)
-                for template in custom_templates:
-                    btn = QPushButton(template["name"])
-                    # 用户自定义模板名属于用户内容，永不翻译，i18n 扫描亦跳过
-                    btn.setProperty("i18n_user_content", True)
-                    btn.setProperty("role", "secondaryTool")
-                    btn.clicked.connect(lambda checked, t=template: self.apply_custom_template(t))
-                    self.custom_tmpl_btns.append(btn)
-                    layout.addWidget(btn)
-            except Exception:
-                pass
+        return os.path.join(base, "templates.json")
+
+    def _load_custom_template_buttons(self, layout):
+        templates_file = self._templates_json_path()
+        if not os.path.isfile(templates_file):
+            return
+        try:
+            with open(templates_file, "r", encoding="utf-8") as f:
+                custom_templates = json.load(f)
+        except Exception:
+            return
+        if not isinstance(custom_templates, list):
+            return
+        manage_btn = getattr(self, "tmpl_btn_manage", None)
+        insert_idx = layout.indexOf(manage_btn) if manage_btn is not None else -1
+        for template in custom_templates:
+            if not isinstance(template, dict):
+                continue
+            name = str(template.get("name") or "").strip()
+            if not name:
+                continue
+            btn = QPushButton(name)
+            # 用户自定义模板名属于用户内容，永不翻译，i18n 扫描亦跳过
+            btn.setProperty("i18n_user_content", True)
+            btn.setProperty("role", "secondaryTool")
+            btn.clicked.connect(lambda checked=False, t=template: self.apply_custom_template(t))
+            self.custom_tmpl_btns.append(btn)
+            if insert_idx >= 0:
+                layout.insertWidget(insert_idx, btn)
+                insert_idx += 1
+            else:
+                layout.addWidget(btn)
 
     def apply_custom_template(self, template: dict):
-        self.script_edit.setPlainText(template.get("content", ""))
-        idx = self.script_type.findText(template.get("type", ""))
+        if not isinstance(template, dict):
+            return
+        self.script_edit.setPlainText(str(template.get("content", "")))
+        stype = str(template.get("type", "") or "")
+        idx = self.script_type.findData(stype)
+        if idx < 0:
+            idx = self.script_type.findText(stype)
         if idx >= 0:
             self.script_type.setCurrentIndex(idx)
 
@@ -223,7 +245,7 @@ class ScriptTab(QWidget):
                 btn.deleteLater()
             self.custom_tmpl_btns.clear()
             self._load_custom_template_buttons(self.tmpl_row3)
-            self.log_requested.emit("自定义模板已更新", "success")
+            self.log_requested.emit(tr("script_log_tmpl_updated"), "success")
 
     def load_script_template(self, key: str):
         gmx_norm = self._get_gmx_path().replace("\\", "/")
@@ -235,17 +257,23 @@ class ScriptTab(QWidget):
         wd = self._get_work_dir() or os.getcwd()
         fname, _ = QFileDialog.getSaveFileName(self, tr("script_dlg_save"), wd, tr("fd_script_filter"))
         if fname:
-            with open(fname, "w", encoding="utf-8") as f:
-                f.write(self.script_edit.toPlainText())
-            self.log_requested.emit(f"脚本已保存到: {fname}", "success")
+            try:
+                with open(fname, "w", encoding="utf-8") as f:
+                    f.write(self.script_edit.toPlainText())
+                self.log_requested.emit(tr("script_log_saved").format(path=fname), "success")
+            except OSError as exc:
+                self.log_requested.emit(tr("script_err_io").format(err=exc), "error")
 
     def load_script(self):
         wd = self._get_work_dir() or os.getcwd()
         fname, _ = QFileDialog.getOpenFileName(self, tr("script_dlg_load"), wd, tr("fd_script_filter"))
         if fname:
-            with open(fname, "r", encoding="utf-8", errors="ignore") as f:
-                self.script_edit.setPlainText(f.read())
-            self.log_requested.emit(f"脚本已加载: {fname}", "info")
+            try:
+                with open(fname, "r", encoding="utf-8", errors="ignore") as f:
+                    self.script_edit.setPlainText(f.read())
+                self.log_requested.emit(tr("script_log_loaded").format(path=fname), "info")
+            except OSError as exc:
+                self.log_requested.emit(tr("script_err_io").format(err=exc), "error")
 
     def clear_editor(self):
         self.script_edit.clear()
@@ -253,36 +281,41 @@ class ScriptTab(QWidget):
     def run_script(self):
         wd = self._get_work_dir()
         if not wd:
-            self.log_requested.emit("错误: 工作目录未设置", "error")
+            self.log_requested.emit(tr("script_err_no_workdir"), "error")
             return
 
         script_text = self.script_edit.toPlainText().strip()
         if not script_text:
-            self.log_requested.emit("脚本内容为空，请先输入或加载脚本。", "error")
+            self.log_requested.emit(tr("script_err_empty"), "error")
             return
 
         script_type = self.script_type.currentData() or self.script_type.currentText()
-        step_name = "自定义脚本"
+        display_type = self.script_type.currentText() or script_type
+        step_name = tr("script_step_name")
         self.log_requested.emit("=" * 60, "cmd")
-        self.log_requested.emit(f"运行 {script_type}", "cmd")
+        self.log_requested.emit(tr("script_log_running").format(stype=display_type), "cmd")
         self.log_requested.emit("=" * 60, "cmd")
 
         # 创建临时脚本文件
         tmp_dir = wd
         gmx_path = self._get_gmx_path()
-        if "PowerShell" in script_type:
-            script_file = os.path.join(tmp_dir, "_gmx_gui_script.ps1")
-            with open(script_file, "w", encoding="utf-8") as f:
-                f.write(script_text)
-            cmd = [["powershell", "-ExecutionPolicy", "Bypass", "-File", script_file]]
-        elif "Batch" in script_type:
-            script_file = os.path.join(tmp_dir, "_gmx_gui_script.bat")
-            with open(script_file, "w", encoding="utf-8") as f:
-                f.write(f"@echo off\ncd /d \"{wd}\"\nset GMX={gmx_path}\n\n{script_text}")
-            cmd = [script_file]
-        else:
-            # 直接作为命令行命令执行
-            cmd = [["cmd", "/c", script_text]]
+        try:
+            if "PowerShell" in script_type:
+                script_file = os.path.join(tmp_dir, "_gmx_gui_script.ps1")
+                with open(script_file, "w", encoding="utf-8") as f:
+                    f.write(script_text)
+                cmd = [["powershell", "-ExecutionPolicy", "Bypass", "-File", script_file]]
+            elif "Batch" in script_type:
+                script_file = os.path.join(tmp_dir, "_gmx_gui_script.bat")
+                with open(script_file, "w", encoding="utf-8") as f:
+                    f.write(f"@echo off\ncd /d \"{wd}\"\nset GMX={gmx_path}\n\n{script_text}")
+                cmd = [script_file]
+            else:
+                # 直接作为命令行命令执行（跨平台兼容）
+                cmd = [["cmd", "/c", script_text]] if os.name == "nt" else [["/bin/sh", "-c", script_text]]
+        except OSError as exc:
+            self.log_requested.emit(tr("script_err_io").format(err=exc), "error")
+            return
 
         # 上抛给主窗口统一任务调度器
         self.run_requested.emit(cmd, wd, step_name)

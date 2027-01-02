@@ -1619,6 +1619,24 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "en": "[HPC Bundle] Export blocked by physics/safety guard: {err}",
     },
     "hpc_bundle_blocked_title": {"zh": "导出拦截", "en": "Export Blocked"},
+    # 30. ScriptTab logs & status
+    "script_log_tmpl_updated": {"zh": "自定义模板已更新", "en": "Custom templates updated"},
+    "script_log_saved": {"zh": "脚本已保存到: {path}", "en": "Script saved to: {path}"},
+    "script_log_loaded": {"zh": "脚本已加载: {path}", "en": "Script loaded: {path}"},
+    "script_err_no_workdir": {
+        "zh": "错误: 工作目录未设置",
+        "en": "Error: Working directory is not set.",
+    },
+    "script_err_empty": {
+        "zh": "脚本内容为空，请先输入或加载脚本。",
+        "en": "Script content is empty. Please enter or load a script first.",
+    },
+    "script_err_io": {
+        "zh": "脚本文件读写失败: {err}",
+        "en": "Script file I/O failed: {err}",
+    },
+    "script_step_name": {"zh": "自定义脚本", "en": "Custom Script"},
+    "script_log_running": {"zh": "运行 {stype}", "en": "Running {stype}"},
 }
 
 

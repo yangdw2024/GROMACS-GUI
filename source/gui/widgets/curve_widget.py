@@ -4,14 +4,12 @@
 自绘实时曲线控件（CurveWidget）
 """
 
-from gui.qt_compat import QWidget, QSizePolicy
-
-
-from gui.qt_compat import Qt, QRect, QPointF
-
+import math
 
 from gui.i18n import tr
-from gui.qt_compat import QFont, QColor, QPainter, QPen
+from gui.qt_compat import (
+    QColor, QFont, QPainter, QPen, QPointF, QRect, QSizePolicy, Qt, QWidget,
+)
 
 
 # =============================================================================
@@ -28,10 +26,22 @@ class CurveWidget(QWidget):
         self.setMinimumHeight(180)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
-    def add_point(self, time_val, value):
-        self._data.append((float(time_val), float(value)))
+    def set_y_label(self, y_label: str):
+        self._y_label = str(y_label or "")
+        self.update()
+
+    def add_point(self, time_val, value) -> bool:
+        try:
+            t = float(time_val)
+            v = float(value)
+        except (TypeError, ValueError):
+            return False
+        if not (math.isfinite(t) and math.isfinite(v)):
+            return False
+        self._data.append((t, v))
         self._update_y_range()
         self.update()
+        return True
 
     def clear(self):
         self._data = []
@@ -45,9 +55,10 @@ class CurveWidget(QWidget):
         values = [v for _, v in self._data]
         self._min_y = min(values)
         self._max_y = max(values)
-        if self._min_y == self._max_y:
-            self._min_y -= 1.0
-            self._max_y += 1.0
+        if self._max_y <= self._min_y:
+            pad = max(1.0, abs(self._min_y) * 1e-6)
+            self._min_y -= pad
+            self._max_y += pad
         margin = (self._max_y - self._min_y) * 0.1
         self._min_y -= margin
         self._max_y += margin
@@ -97,8 +108,14 @@ class CurveWidget(QWidget):
                 times = [t for t, _ in self._data]
                 min_t = min(times)
                 max_t = max(times)
-                if min_t == max_t:
-                    max_t = min_t + 1.0
+                if max_t <= min_t:
+                    max_t = min_t + max(1.0, abs(min_t) * 1e-6)
+                t_span = max_t - min_t
+                y_span = self._max_y - self._min_y
+                if y_span <= 0.0 or not math.isfinite(y_span):
+                    y_span = 1.0
+                if t_span <= 0.0 or not math.isfinite(t_span):
+                    t_span = 1.0
                 for i in range(n_grid + 1):
                     x = plot_rect.left() + plot_rect.width() * i / n_grid
                     painter.setPen(QColor(230, 230, 230))
@@ -126,8 +143,8 @@ class CurveWidget(QWidget):
                 painter.setPen(pen)
                 points = []
                 for t, v in self._data:
-                    x = plot_rect.left() + (t - min_t) / (max_t - min_t) * plot_rect.width()
-                    y = plot_rect.bottom() - (v - self._min_y) / (self._max_y - self._min_y) * plot_rect.height()
+                    x = plot_rect.left() + (t - min_t) / t_span * plot_rect.width()
+                    y = plot_rect.bottom() - (v - self._min_y) / y_span * plot_rect.height()
                     points.append(QPointF(x, y))
 
                 if len(points) >= 2:
