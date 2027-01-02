@@ -381,3 +381,24 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
 - **Next Candidate (Round 25)**: Audit and localize `source/gui/services/system_maintenance_service.py` (dependency/environment checks, update checker dialogs, and maintenance actions) for English-mode i18n parity, Windows `CREATE_NO_WINDOW` consistency, and headless unit tests (Priority 2).
+### Round 25 (2027-01-01): Fix Cross-Thread Qt Crash, Cross-Platform File-Manager, Filter & Check-State Bugs + Localize SystemMaintenanceService
+- **Baseline**: `master` @ `e6adf8b` (`ahead 19` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0/2` background slots active.
+- **Target (Priority 2 — Version/Update Maintenance Reliability, Cross-Platform Safety & Zero-Omission zh/en Parity)**: Fix 6 real production/cross-platform bugs in `source/gui/services/system_maintenance_service.py`, localize all maintenance dialogs/popups/logs via `i18n.py`, and add dedicated headless unit tests.
+- **Real Defects Uncovered & Fixed**:
+  - **Worker-thread Qt GUI crash**: `_export_thread()` and `_import_thread()` inside `on_version_management()` previously invoked `QMessageBox.information(...)` and `self.refresh_version_list()` (mutating `gui.ver_combo`) directly from background `threading.Thread` workers; introduced `_MainThreadBridge(QtCore.QObject)` (`Qt.QueuedConnection`) to marshal completion callbacks safely onto the UI thread.
+  - **Cross-platform file-manager crash**: `on_open_log_dir()` and `on_open_update_packages()` hardcoded Windows `subprocess.run(["explorer", ...])`, raising `FileNotFoundError` on Linux/macOS; extracted `_open_path_in_file_manager()` dispatching `explorer` (Windows), `open` (macOS), and `xdg-open` (Linux) with `OSError` guard.
+  - **Empty-dict `IndexError` & outdated GPU backend check**: `select_best_gmx_version({})` crashed on `list(versions_dict.keys())[0]`, and both `select_best_gmx_version()` and `_apply_version_hardware_profile()` missed modern `SYCL` / `HIP` / `CUDA (12.x)` GPU strings; guarded empty dicts and unified on `_gromacs_gpu_supported()`.
+  - **Checkbox loss on refresh**: `on_version_management._do_refresh()` omitted `item.setCheckState(Qt.Unchecked)`, disabling export selection after refreshing; extracted shared `_populate_version_check_list()`.
+  - **Ignored filter toggle**: `on_show_all_versions_changed()` always passed `filter_invalid=False, deduplicate=False` regardless of checkbox state; now passes `filter_invalid=not show_all, deduplicate=not show_all`.
+- **Changes (3 code/test files + playbook)**:
+  - `source/gui/i18n.py`: added paired zh/en `sysmaint_*` keys covering crash reports, version manager, version cleanup, update packages, import/export, hardware profile logs, and `browse_gmx_exe`.
+  - `source/gui/services/system_maintenance_service.py`: added `_MainThreadBridge`, `_open_path_in_file_manager()`, `_populate_version_check_list()`, reused `_gromacs_gpu_supported()`, fixed `on_show_all_versions_changed()` and `select_best_gmx_version({})`, and localized all strings.
+  - `tests/unit/test_system_maintenance_service.py`: added 6 headless unit tests covering empty/SYCL version ranking, cross-platform file-manager dispatch, SYCL hardware profile + i18n, `show_all` filter propagation, check-list state preservation, and worker-to-main-thread marshalling.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted tests (`pytest tests/unit/test_system_maintenance_service.py tests/unit/test_sprint1_fixes.py -v`): **PASS** (`27 passed in 5.85s`).
+  - Real GROMACS 2026.3 scientific validation (`pytest tests/scientific_validation -v`): **PASS** (`7 passed in 3.09s`, `0` failed).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`360 passed in 313.81s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
+- **Next Candidate (Round 26)**: Audit and harden `source/gui/services/config_state_service.py` (workspace JSON save/load error handling, corrupt/partial config resilience, and remaining Chinese-only dialog/log strings) with headless unit tests (Priority 2).

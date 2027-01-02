@@ -8,10 +8,11 @@
 import os
 import re
 import subprocess
+import sys
 import threading
 
-from gui.qt_compat import exec_dialog
-from gui.qt_compat import QMetaObject, Qt
+from gui.i18n import tr
+from gui.qt_compat import Qt, QtCore, Signal, exec_dialog
 from gui.qt_compat import (
     QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout,
     QHeaderView, QLabel, QListWidget, QListWidgetItem, QMessageBox,
@@ -23,9 +24,40 @@ from gui.app_context import (
     _get_app_root, get_gromacs_version_info,
     get_performance_recommendations
 )
+from gui.services.diagnostics_cleanup_mixin import (
+    DiagnosticsCleanupMixin,
+    _gromacs_gpu_supported,
+)
 
 
-from gui.services.diagnostics_cleanup_mixin import DiagnosticsCleanupMixin
+class _MainThreadBridge(QtCore.QObject):
+    """Marshal worker-thread completion callbacks safely onto the Qt UI thread."""
+
+    invoke = Signal(object)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.invoke.connect(self._run, Qt.QueuedConnection)
+
+    @staticmethod
+    def _run(callback) -> None:
+        callback()
+
+
+def _open_path_in_file_manager(path, select: bool = False) -> bool:
+    """Open a directory or highlight a path in the OS file manager without crashing cross-platform."""
+    target = str(path)
+    try:
+        if os.name == "nt":
+            cmd = ["explorer", "/select,", target] if select else ["explorer", target]
+        elif sys.platform == "darwin":
+            cmd = ["open", "-R", target] if select else ["open", target]
+        else:
+            cmd = ["xdg-open", target]
+        subprocess.run(cmd, check=False)
+        return True
+    except OSError:
+        return False
 
 
 class SystemMaintenanceService(DiagnosticsCleanupMixin):
@@ -39,43 +71,53 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
         gui = self._gui
         if os.environ.get("QT_QPA_PLATFORM") == "offscreen" or gui.testAttribute(Qt.WA_DontShowOnScreen):
             gui.logger.critical(
-                f"无头模式未捕获异常 [{report.crash_id}]: {report.exception_type}: {report.exception_message}"
+                tr("sysmaint_headless_crash").format(
+                    crash_id=report.crash_id,
+                    exc_type=report.exception_type,
+                    exc_msg=report.exception_message,
+                )
             )
             return
         try:
             msg = QMessageBox(gui)
-            msg.setWindowTitle("程序异常")
+            msg.setWindowTitle(tr("sysmaint_crash_title"))
             msg.setIcon(QMessageBox.Critical)
-            msg.setText(f"程序遇到未处理的异常: {report.exception_type}")
+            msg.setText(tr("sysmaint_crash_text").format(exc_type=report.exception_type))
             msg.setInformativeText(
-                f"异常信息: {report.exception_message}\n\n"
-                f"崩溃ID: {report.crash_id}\n"
-                f"时间: {report.timestamp}\n\n"
-                f"崩溃日志已保存到:\n{gui.crash_handler._crash_dir / f'crash_{report.crash_id}.log'}"
+                tr("sysmaint_crash_info").format(
+                    exc_msg=report.exception_message,
+                    crash_id=report.crash_id,
+                    ts=report.timestamp,
+                    path=gui.crash_handler._crash_dir / f"crash_{report.crash_id}.log",
+                )
             )
             msg.setDetailedText(report.traceback[:2000])
 
-            export_btn = msg.addButton("导出崩溃日志", QMessageBox.ActionRole)
-            msg.addButton("确定", QMessageBox.AcceptRole)
+            export_btn = msg.addButton(tr("sysmaint_crash_export_btn"), QMessageBox.ActionRole)
+            msg.addButton(tr("sysmaint_btn_ok"), QMessageBox.AcceptRole)
             exec_dialog(msg)
 
             if msg.clickedButton() == export_btn:
                 output_path = gui.crash_handler.export_crash_log(report.crash_id)
                 if output_path:
-                    gui.logger.info(f"崩溃日志已导出: {output_path}")
-                    QMessageBox.information(gui, "导出成功", f"崩溃日志已导出到:\n{output_path}")
+                    gui.logger.info(tr("sysmaint_crash_export_log").format(path=output_path))
+                    QMessageBox.information(
+                        gui,
+                        tr("sysmaint_crash_export_ok_title"),
+                        tr("sysmaint_crash_export_ok_msg").format(path=output_path),
+                    )
         except Exception as e:
-            gui.logger.error(f"崩溃报告弹窗失败: {e}")
+            gui.logger.error(tr("sysmaint_crash_dlg_err").format(err=e))
 
     def switch_gmx_version(self, version_name: str) -> bool:
         """切换 GROMACS 版本，带交互提示。"""
         gui = self._gui
-        gui.logger.info(f"正在切换版本: {version_name}")
+        gui.logger.info(tr("sysmaint_switch_start").format(name=version_name))
 
         ok, msg = gui.version_manager.select_version(version_name)
         if not ok:
-            gui.logger.warning(f"版本切换失败: {msg}")
-            QMessageBox.warning(gui, "版本切换失败", msg)
+            gui.logger.warning(tr("sysmaint_switch_fail_log").format(msg=msg))
+            QMessageBox.warning(gui, tr("sysmaint_switch_fail_title"), msg)
             return False
 
         meta = gui.version_manager._versions.get(version_name)
@@ -83,11 +125,14 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
             gui.gmx_path = meta.gmx_exe
             gui.gmx_version_label = version_name
             gui.logger.info(
-                f"版本切换成功: {version_name} | "
-                f"SIMD: {meta.simd} | GPU: {meta.gpu} | PLUMED: {meta.plumed}"
+                tr("sysmaint_switch_ok_log").format(
+                    name=version_name, simd=meta.simd, gpu=meta.gpu, plumed=meta.plumed
+                )
             )
             gui.statusBar().showMessage(
-                f"当前版本: {version_name} | SIMD: {meta.simd} | GPU: {meta.gpu} | PLUMED: {meta.plumed}",
+                tr("sysmaint_switch_status").format(
+                    name=version_name, simd=meta.simd, gpu=meta.gpu, plumed=meta.plumed
+                ),
                 5000,
             )
             return True
@@ -98,23 +143,30 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
         gui = self._gui
         try:
             dialog = QDialog(gui)
-            dialog.setWindowTitle("GROMACS版本管理")
+            dialog.setWindowTitle(tr("sysmaint_vm_title"))
             dialog.setMinimumSize(800, 500)
 
             layout = QVBoxLayout(dialog)
             summary = gui.version_manager.get_version_summary()
             info_label = QLabel(
-                f"有效版本: {summary['valid']} | "
-                f"重复版本: {summary['duplicates']} | "
-                f"GPU支持: {summary['gpu_supported']} | "
-                f"PLUMED支持: {summary['plumed_supported']}"
+                tr("sysmaint_vm_summary").format(
+                    valid=summary["valid"],
+                    dup=summary["duplicates"],
+                    gpu=summary["gpu_supported"],
+                    plumed=summary["plumed_supported"],
+                )
             )
             layout.addWidget(info_label)
 
             table = QTableWidget()
             table.setColumnCount(6)
             table.setHorizontalHeaderLabels([
-                "版本名称", "SIMD", "GPU", "PLUMED", "大小(MB)", "状态"
+                tr("sysmaint_vm_col_name"),
+                "SIMD",
+                "GPU",
+                "PLUMED",
+                tr("sysmaint_vm_col_size"),
+                tr("sysmaint_vm_col_status"),
             ])
             table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
 
@@ -128,32 +180,36 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
                 table.setItem(i, 3, QTableWidgetItem(meta.plumed))
                 table.setItem(i, 4, QTableWidgetItem(str(meta.size_mb)))
 
-                status = "有效" if meta.valid else f"无效: {meta.validity_detail}"
+                status = (
+                    tr("sysmaint_vm_status_valid")
+                    if meta.valid
+                    else tr("sysmaint_vm_status_invalid").format(detail=meta.validity_detail)
+                )
                 if meta.is_duplicate:
-                    status = f"重复 ({meta.duplicate_of})"
+                    status = tr("sysmaint_vm_status_dup").format(target=meta.duplicate_of)
                 table.setItem(i, 5, QTableWidgetItem(status))
 
             layout.addWidget(table)
 
             btn_layout = QHBoxLayout()
-            refresh_btn = QPushButton("刷新列表")
+            refresh_btn = QPushButton(tr("sysmaint_vm_btn_refresh"))
             refresh_btn.clicked.connect(lambda: dialog.close() or self.show_version_manager_dialog())
             btn_layout.addWidget(refresh_btn)
 
-            cleanup_btn = QPushButton("清理重复/无效版本")
+            cleanup_btn = QPushButton(tr("sysmaint_vm_btn_cleanup"))
             cleanup_btn.clicked.connect(lambda: self.cleanup_versions(dialog))
             btn_layout.addWidget(cleanup_btn)
 
             btn_layout.addStretch()
 
-            close_btn = QPushButton("关闭")
+            close_btn = QPushButton(tr("sysmaint_btn_close"))
             close_btn.clicked.connect(dialog.close)
             btn_layout.addWidget(close_btn)
 
             layout.addLayout(btn_layout)
             exec_dialog(dialog)
         except Exception as e:
-            gui.logger.error(f"版本管理对话框错误: {e}")
+            gui.logger.error(tr("sysmaint_vm_err").format(err=e))
 
     def cleanup_versions(self, parent_dialog=None) -> None:
         """清理重复和无效版本。"""
@@ -163,19 +219,28 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
             invalid = gui.version_manager.get_invalid_versions()
 
             if not duplicates and not invalid:
-                QMessageBox.information(gui, "清理版本", "没有需要清理的重复或无效版本")
+                QMessageBox.information(gui, tr("sysmaint_vclean_title"), tr("sysmaint_vclean_none"))
                 return
 
             msg = []
             if duplicates:
-                msg.append(f"重复版本 ({len(duplicates)}个):\n" + "\n".join(f"  - {d}" for d in duplicates))
+                msg.append(
+                    tr("sysmaint_vclean_dups").format(count=len(duplicates))
+                    + "\n"
+                    + "\n".join(f"  - {d}" for d in duplicates)
+                )
             if invalid:
-                msg.append(f"\n无效版本 ({len(invalid)}个):\n" + "\n".join(f"  - {n}: {r}" for n, r in invalid))
+                msg.append(
+                    "\n"
+                    + tr("sysmaint_vclean_invalids").format(count=len(invalid))
+                    + "\n"
+                    + "\n".join(f"  - {n}: {r}" for n, r in invalid)
+                )
 
             reply = QMessageBox.question(
                 gui,
-                "清理版本",
-                f"确认删除以下版本?\n\n{chr(10).join(msg)}\n\n此操作不可撤销!",
+                tr("sysmaint_vclean_title"),
+                tr("sysmaint_vclean_confirm").format(items="\n".join(msg)),
                 QMessageBox.Yes | QMessageBox.No,
             )
 
@@ -191,8 +256,12 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
                         if ok:
                             deleted += 1
 
-                QMessageBox.information(gui, "清理完成", f"已删除 {deleted} 个版本")
-                gui.logger.info(f"版本清理完成: 删除 {deleted} 个版本")
+                QMessageBox.information(
+                    gui,
+                    tr("sysmaint_vclean_done_title"),
+                    tr("sysmaint_vclean_done_msg").format(count=deleted),
+                )
+                gui.logger.info(tr("sysmaint_vclean_done_log").format(count=deleted))
 
                 gui.sys_gmx_versions = gui.version_manager.scan_versions(
                     filter_invalid=False, deduplicate=False
@@ -201,7 +270,7 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
                     parent_dialog.close()
                     self.show_version_manager_dialog()
         except Exception as e:
-            gui.logger.error(f"清理版本失败: {e}")
+            gui.logger.error(tr("sysmaint_vclean_err").format(err=e))
 
     def check_for_updates(self) -> None:
         """检查软件更新。"""
@@ -209,17 +278,22 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
         try:
             result = gui.auto_updater.check_for_update()
             if result["update_available"]:
-                gui.logger.info(f"发现新版本: {result['latest_version']}")
+                gui.logger.info(tr("sysmaint_upd_found").format(ver=result["latest_version"]))
                 gui.audit_mechanism.log_event(
-                    "system", "update_available", f"新版本可用: {result['latest_version']}"
+                    "system",
+                    "update_available",
+                    tr("sysmaint_upd_audit").format(ver=result["latest_version"]),
                 )
         except Exception as e:
-            gui.logger.warning(f"检查更新失败: {e}")
+            gui.logger.warning(tr("sysmaint_upd_err").format(err=e))
 
     def select_best_gmx_version(self, versions_dict: dict):
         """选择性能最优的 GROMACS 版本（优先级: GPU > SIMD > PLUMED > 版本号）。"""
+        if not versions_dict:
+            return None
+
         def simd_score(simd_str):
-            s = simd_str.lower()
+            s = str(simd_str or "").lower()
             if "avx_512" in s or "avx512" in s:
                 return 100
             if "avx2" in s or "avx_256" in s:
@@ -233,7 +307,7 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
             return 0
 
         def version_score(label):
-            m = re.search(r"(\d{4})\.(\d+)", label)
+            m = re.search(r"(\d{4})\.(\d+)", str(label))
             if m:
                 return (int(m.group(1)), int(m.group(2)))
             return (0, 0)
@@ -243,16 +317,16 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
 
         for label, path in versions_dict.items():
             info = get_gromacs_version_info(path)
-            gpu_score = 100 if info["gpu"].lower() in ("cuda", "opencl", "yes", "enabled") else 0
+            gpu_score = 100 if _gromacs_gpu_supported(info.get("gpu", "")) else 0
             simd = simd_score(info.get("simd", ""))
-            plumed_score = 10 if info.get("plumed", "否").lower() in ("yes", "enabled", "是") else 0
+            plumed_score = 10 if str(info.get("plumed", "否")).lower() in ("yes", "enabled", "是") else 0
             v_major, v_minor = version_score(label)
             total = (gpu_score, simd, plumed_score, v_major, v_minor)
             if total > best_score:
                 best_score = total
                 best_label = label
 
-        return best_label if best_label else list(versions_dict.keys())[0]
+        return best_label if best_label else next(iter(versions_dict.keys()))
 
     def on_open_log_dir(self) -> None:
         """打开日志目录，区分 ERROR 日志和全量日志。"""
@@ -263,27 +337,27 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
         log_dir.mkdir(parents=True, exist_ok=True)
 
         dlg = QDialog(gui)
-        dlg.setWindowTitle("打开日志目录")
+        dlg.setWindowTitle(tr("sysmaint_logdir_title"))
         dlg.setMinimumWidth(320)
         layout = QVBoxLayout(dlg)
-        layout.addWidget(QLabel("选择要打开的日志目录："))
+        layout.addWidget(QLabel(tr("sysmaint_logdir_prompt")))
 
         btn_layout = QHBoxLayout()
 
         def _open_error():
-            subprocess.run(["explorer", "/select,", str(log_dir)], check=False)
-            gui.add_log(f"已打开ERROR日志目录: {log_dir}", "info")
+            _open_path_in_file_manager(log_dir, select=True)
+            gui.add_log(tr("sysmaint_logdir_opened_err").format(path=log_dir), "info")
 
         def _open_all():
-            subprocess.run(["explorer", str(log_dir)], check=False)
-            gui.add_log(f"已打开全量日志目录: {log_dir}", "info")
+            _open_path_in_file_manager(log_dir, select=False)
+            gui.add_log(tr("sysmaint_logdir_opened_all").format(path=log_dir), "info")
 
-        error_btn = QPushButton("ERROR日志目录")
-        error_btn.setToolTip("ERROR日志永久保留\n用于定位崩溃和严重问题")
+        error_btn = QPushButton(tr("sysmaint_logdir_err_btn"))
+        error_btn.setToolTip(tr("sysmaint_logdir_err_tip"))
         error_btn.clicked.connect(_open_error)
 
-        all_btn = QPushButton("全量日志目录")
-        all_btn.setToolTip("包含所有级别的日志文件\nINFO/DEBUG/WARNING按天数自动清理")
+        all_btn = QPushButton(tr("sysmaint_logdir_all_btn"))
+        all_btn.setToolTip(tr("sysmaint_logdir_all_tip"))
         all_btn.clicked.connect(_open_all)
 
         btn_layout.addWidget(error_btn)
@@ -303,11 +377,11 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
         pkg_dir.mkdir(parents=True, exist_ok=True)
 
         dlg = QDialog(gui)
-        dlg.setWindowTitle("更新包管理")
+        dlg.setWindowTitle(tr("sysmaint_pkg_title"))
         dlg.setMinimumSize(550, 400)
         dlg.setAcceptDrops(True)
         layout = QVBoxLayout(dlg)
-        layout.addWidget(QLabel("更新包目录: " + str(pkg_dir)))
+        layout.addWidget(QLabel(tr("sysmaint_pkg_dir_label").format(path=pkg_dir)))
 
         pkg_list = QListWidget()
         zip_files = list(pkg_dir.glob("*.zip"))
@@ -319,31 +393,39 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
         layout.addWidget(pkg_list)
 
         btn_layout = QHBoxLayout()
-        open_dir_btn = QPushButton("打开目录")
-        apply_btn = QPushButton("应用选中更新")
-        generate_btn = QPushButton("生成更新包")
+        open_dir_btn = QPushButton(tr("sysmaint_pkg_btn_open"))
+        apply_btn = QPushButton(tr("sysmaint_pkg_btn_apply"))
+        generate_btn = QPushButton(tr("sysmaint_pkg_btn_gen"))
 
         def _open_dir():
-            subprocess.run(["explorer", str(pkg_dir)], check=False)
+            _open_path_in_file_manager(pkg_dir, select=False)
 
         def _apply_selected():
             selected = pkg_list.currentItem()
             if not selected:
-                QMessageBox.warning(dlg, "提示", "请先选择一个更新包")
+                QMessageBox.warning(dlg, tr("sysmaint_notice_title"), tr("sysmaint_pkg_select_first"))
                 return
             zip_path = selected.data(0x100)
             try:
                 success = gui.auto_updater.download_update(zip_path)
                 if success:
-                    QMessageBox.information(gui, "更新成功", "更新已应用，请重启程序")
+                    QMessageBox.information(gui, tr("sysmaint_pkg_ok_title"), tr("sysmaint_pkg_ok_msg"))
                 else:
-                    QMessageBox.warning(gui, "更新失败", "更新包应用失败，请检查日志")
+                    QMessageBox.warning(gui, tr("sysmaint_pkg_fail_title"), tr("sysmaint_pkg_fail_msg"))
             except Exception as e:
-                QMessageBox.warning(gui, "更新失败", f"应用更新包失败: {e}")
+                QMessageBox.warning(
+                    gui,
+                    tr("sysmaint_pkg_fail_title"),
+                    tr("sysmaint_pkg_fail_exc").format(err=e),
+                )
 
         def _generate_package():
             backup_dir = _get_app_root() / "config" / "backup"
-            manifests = sorted(backup_dir.rglob("manifest.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+            manifests = (
+                sorted(backup_dir.rglob("manifest.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+                if backup_dir.exists()
+                else []
+            )
             old_manifest_path = str(manifests[0].parent) if manifests else None
 
             pkg_path, pkg_size, info = gui.auto_updater.generate_update_package(
@@ -358,11 +440,19 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
                     pkg_list.addItem(item)
                 QMessageBox.information(
                     dlg,
-                    "生成成功",
-                    f"更新包已生成\n类型: {info['type']}\n大小: {pkg_size/1024:.1f} KB\n缩减: {info['size_reduction_pct']}%",
+                    tr("sysmaint_pkg_gen_ok_title"),
+                    tr("sysmaint_pkg_gen_ok_msg").format(
+                        kind=info["type"],
+                        kb=pkg_size / 1024,
+                        pct=info["size_reduction_pct"],
+                    ),
                 )
             else:
-                QMessageBox.warning(dlg, "生成失败", info.get("error", "未知错误"))
+                QMessageBox.warning(
+                    dlg,
+                    tr("sysmaint_pkg_gen_fail_title"),
+                    info.get("error", tr("sysmaint_unknown_err")),
+                )
 
         open_dir_btn.clicked.connect(_open_dir)
         apply_btn.clicked.connect(_apply_selected)
@@ -378,30 +468,39 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
 
         exec_dialog(dlg)
 
+    def _populate_version_check_list(self, ver_list: QListWidget) -> None:
+        gui = self._gui
+        ver_list.clear()
+        valid_txt = tr("sysmaint_vm_status_valid")
+        invalid_txt = tr("sysmaint_vm_status_invalid_short")
+        for name, meta in sorted(gui.sys_gmx_versions.items()):
+            item = QListWidgetItem(f"{name}  ({meta.size_mb:.0f} MB, {valid_txt if meta.valid else invalid_txt})")
+            item.setData(0x100, name)
+            item.setCheckState(Qt.Unchecked)
+            ver_list.addItem(item)
+
     def on_version_management(self) -> None:
         """版本管理对话框：批量导入/导出 GROMACS 版本。"""
         gui = self._gui
         dlg = QDialog(gui)
-        dlg.setWindowTitle("版本管理 - 导入/导出")
+        dlg.setWindowTitle(tr("sysmaint_io_title"))
         dlg.setMinimumSize(550, 480)
         layout = QVBoxLayout(dlg)
 
+        bridge = _MainThreadBridge(dlg)
+
         header_layout = QHBoxLayout()
-        header_layout.addWidget(QLabel("当前已扫描的GROMACS版本："))
+        header_layout.addWidget(QLabel(tr("sysmaint_io_header")))
         header_layout.addStretch()
         layout.addLayout(header_layout)
 
         ver_list = QListWidget()
-        for name, meta in sorted(gui.sys_gmx_versions.items()):
-            item = QListWidgetItem(f"{name}  ({meta.size_mb:.0f} MB, {'有效' if meta.valid else '无效'})")
-            item.setData(0x100, name)
-            item.setCheckState(Qt.Unchecked)
-            ver_list.addItem(item)
+        self._populate_version_check_list(ver_list)
         layout.addWidget(ver_list)
 
         select_layout = QHBoxLayout()
-        select_all_btn = QPushButton("全选")
-        clear_all_btn = QPushButton("清空勾选")
+        select_all_btn = QPushButton(tr("sysmaint_io_select_all"))
+        clear_all_btn = QPushButton(tr("sysmaint_io_clear_all"))
 
         def _select_all():
             for i in range(ver_list.count()):
@@ -419,11 +518,11 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
         layout.addLayout(select_layout)
 
         btn_layout = QHBoxLayout()
-        export_btn = QPushButton("导出勾选版本")
-        export_btn.setToolTip("将勾选的版本打包为ZIP压缩包导出到指定目录")
-        import_btn = QPushButton("导入版本")
-        import_btn.setToolTip("从外部ZIP压缩包导入GROMACS版本")
-        refresh_btn = QPushButton("刷新列表")
+        export_btn = QPushButton(tr("sysmaint_io_btn_export"))
+        export_btn.setToolTip(tr("sysmaint_io_tip_export"))
+        import_btn = QPushButton(tr("sysmaint_io_btn_import"))
+        import_btn.setToolTip(tr("sysmaint_io_tip_import"))
+        refresh_btn = QPushButton(tr("sysmaint_vm_btn_refresh"))
 
         progress = QProgressBar()
         progress.setVisible(False)
@@ -435,9 +534,9 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
                 if item.checkState() == Qt.Checked:
                     checked_names.append(item.data(0x100))
             if not checked_names:
-                QMessageBox.warning(dlg, "提示", "请至少勾选1个版本进行导出")
+                QMessageBox.warning(dlg, tr("sysmaint_notice_title"), tr("sysmaint_io_select_one"))
                 return
-            export_dir = QFileDialog.getExistingDirectory(dlg, "选择导出目录")
+            export_dir = QFileDialog.getExistingDirectory(dlg, tr("sysmaint_io_pick_dir"))
             if not export_dir:
                 return
             progress.setVisible(True)
@@ -448,17 +547,21 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
 
             def _export_thread():
                 exported, errors = gui.version_manager.export_versions(checked_names, export_dir)
-                QMetaObject.invokeMethod(dlg, "accept", Qt.QueuedConnection)
-                result_msg = f"导出完成: 成功 {exported}/{len(checked_names)} 个"
+                result_msg = tr("sysmaint_io_export_done").format(ok=exported, total=len(checked_names))
                 if errors:
-                    result_msg += "\n\n问题:\n" + "\n".join(errors)
-                QMessageBox.information(gui, "导出结果", result_msg)
+                    result_msg += f"\n\n{tr('sysmaint_io_issues')}\n" + "\n".join(errors)
+
+                def _finish():
+                    dlg.accept()
+                    QMessageBox.information(gui, tr("sysmaint_io_export_title"), result_msg)
+
+                bridge.invoke.emit(_finish)
 
             threading.Thread(target=_export_thread, daemon=True).start()
 
         def _do_import():
             zip_files, _ = QFileDialog.getOpenFileNames(
-                dlg, "选择GROMACS版本压缩包", "", "ZIP文件 (*.zip)"
+                dlg, tr("sysmaint_io_pick_zip"), "", tr("sysmaint_io_zip_filter")
             )
             if not zip_files:
                 return
@@ -470,12 +573,16 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
 
             def _import_thread():
                 imported, conflicts = gui.version_manager.import_versions(zip_files)
-                QMetaObject.invokeMethod(dlg, "accept", Qt.QueuedConnection)
-                result_msg = f"导入完成: 成功 {imported}/{len(zip_files)} 个"
+                result_msg = tr("sysmaint_io_import_done").format(ok=imported, total=len(zip_files))
                 if conflicts:
-                    result_msg += "\n\n提示:\n" + "\n".join(conflicts)
-                QMessageBox.information(gui, "导入结果", result_msg)
-                self.refresh_version_list()
+                    result_msg += f"\n\n{tr('sysmaint_notice_title')}:\n" + "\n".join(conflicts)
+
+                def _finish():
+                    dlg.accept()
+                    QMessageBox.information(gui, tr("sysmaint_io_import_title"), result_msg)
+                    self.refresh_version_list()
+
+                bridge.invoke.emit(_finish)
 
             threading.Thread(target=_import_thread, daemon=True).start()
 
@@ -483,12 +590,11 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
             gui.sys_gmx_versions = gui.version_manager.scan_versions(
                 filter_invalid=False, deduplicate=False
             )
-            ver_list.clear()
-            for name, meta in sorted(gui.sys_gmx_versions.items()):
-                item = QListWidgetItem(f"{name}  ({meta.size_mb:.0f} MB, {'有效' if meta.valid else '无效'})")
-                item.setData(0x100, name)
-                ver_list.addItem(item)
-            gui.add_log(f"版本列表已刷新: {len(gui.sys_gmx_versions)} 个版本", "info")
+            self._populate_version_check_list(ver_list)
+            gui.add_log(
+                tr("sysmaint_io_refreshed").format(count=len(gui.sys_gmx_versions)),
+                "info",
+            )
 
         export_btn.clicked.connect(_do_export)
         import_btn.clicked.connect(_do_import)
@@ -524,15 +630,19 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
                     gui.ver_combo.setCurrentIndex(idx)
         finally:
             gui.ver_combo.currentIndexChanged.connect(gui._on_version_changed)
-        gui.add_log(f"版本下拉列表已刷新: {len(gui.sys_gmx_versions)} 个版本", "info")
+        gui.add_log(
+            tr("sysmaint_combo_refreshed").format(count=len(gui.sys_gmx_versions)),
+            "info",
+        )
 
     def on_show_all_versions_changed(self, state: int) -> None:
         """显示所有版本开关切换回调。"""
         gui = self._gui
-        show_all = (state == 2)
-        gui.logger.info(f"版本显示模式切换: {'全部' if show_all else '仅有效'}")
+        show_all = state == Qt.Checked or (isinstance(state, int) and state == 2)
+        mode_text = tr("sysmaint_mode_all") if show_all else tr("sysmaint_mode_valid")
+        gui.logger.info(tr("sysmaint_mode_changed_log").format(mode=mode_text))
         gui.sys_gmx_versions = gui.version_manager.scan_versions(
-            filter_invalid=False, deduplicate=False
+            filter_invalid=not show_all, deduplicate=not show_all
         )
         gui.ver_combo.currentIndexChanged.disconnect(gui._on_version_changed)
         try:
@@ -549,14 +659,14 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
         finally:
             gui.ver_combo.currentIndexChanged.connect(gui._on_version_changed)
         gui.add_log(
-            f"版本列表已刷新: {'显示全部' if show_all else '仅有效版本'} ({len(gui.sys_gmx_versions)}个)",
+            tr("sysmaint_mode_refreshed").format(mode=mode_text, count=len(gui.sys_gmx_versions)),
             "info",
         )
 
     def _apply_version_hardware_profile(self, gpu_str: str) -> None:
         """根据选中版本 GPU 支持情况及宿主机硬件自动配置 GPU 开关与线程数。"""
         gui = self._gui
-        gpu_supported = bool(gpu_str) and gpu_str.lower() in ("cuda", "opencl", "yes", "enabled")
+        gpu_supported = _gromacs_gpu_supported(gpu_str)
         gpu_available = gui.sys_gpu_info["available"]
 
         if gpu_supported and gpu_available:
@@ -565,21 +675,21 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
             gui.cfg_gpu_id.setEnabled(True)
             recommended_nt = min(8, max(4, gui.sys_cpu_cores // 2))
             gui.cfg_nt.setValue(recommended_nt)
-            gui.add_log(f"  自动调整CPU线程数为: {recommended_nt} (GPU加速模式)", "info")
+            gui.add_log(tr("sysmaint_hw_gpu_nt").format(nt=recommended_nt), "info")
         elif gpu_supported and not gpu_available:
             gui.cfg_gpu.setEnabled(False)
             gui.cfg_gpu.setChecked(False)
             gui.cfg_gpu_id.setEnabled(False)
             recommended_nt = min(gui.sys_cpu_cores, 16)
             gui.cfg_nt.setValue(recommended_nt)
-            gui.add_log(f"  GPU不可用，自动调整CPU线程数为: {recommended_nt}", "info")
+            gui.add_log(tr("sysmaint_hw_nogpu_nt").format(nt=recommended_nt), "info")
         else:
             gui.cfg_gpu.setEnabled(False)
             gui.cfg_gpu.setChecked(False)
             gui.cfg_gpu_id.setEnabled(False)
             recommended_nt = min(gui.sys_cpu_cores, 24)
             gui.cfg_nt.setValue(recommended_nt)
-            gui.add_log(f"  当前版本不支持GPU加速，自动调整CPU线程数为: {recommended_nt}", "warning")
+            gui.add_log(tr("sysmaint_hw_cpuonly_nt").format(nt=recommended_nt), "warning")
 
     def on_version_changed(self, index: int) -> None:
         """GROMACS 版本切换回调。"""
@@ -589,59 +699,69 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
 
         version_name = gui.ver_combo.currentText()
         new_path = gui.ver_combo.itemData(index)
-        gui.add_log(f"正在切换版本: {version_name}...", "info")
+        gui.add_log(tr("sysmaint_switch_start").format(name=version_name) + "...", "info")
+        unknown = tr("sysinfo_unknown")
 
         if hasattr(gui, "version_manager") and gui.version_manager:
             ok = self.switch_gmx_version(version_name)
             if not ok:
-                gui.add_log(f"版本切换失败: {version_name}", "error")
+                gui.add_log(tr("sysmaint_switch_fail_log").format(msg=version_name), "error")
                 return
             meta = gui.version_manager._versions.get(version_name)
             if meta:
-                gui.add_log(f"GROMACS版本已切换为: {version_name}", "success")
+                gui.add_log(tr("sysmaint_switched_ok").format(name=version_name), "success")
                 if hasattr(gui, "ver_badge_btn"):
                     gui.ver_badge_btn.setText(gui._format_ver_badge_text())
                 gui.add_log(
-                    f"  版本号: {meta.version or '未知'}, GPU: {meta.gpu or '未知'}, "
-                    f"PLUMED: {meta.plumed or '未知'}, SIMD: {meta.simd or '未知'}",
+                    tr("sysmaint_ver_meta_line").format(
+                        ver=meta.version or unknown,
+                        gpu=meta.gpu or unknown,
+                        plumed=meta.plumed or unknown,
+                        simd=meta.simd or unknown,
+                    ),
                     "info",
                 )
                 if meta.plumed_status in ("broken_library", "missing_files"):
-                    gui.add_log(f"  ⚠ PLUMED状态异常: {meta.plumed_detail}", "warning")
+                    gui.add_log(tr("sysmaint_plumed_warn").format(detail=meta.plumed_detail), "warning")
                 self._apply_version_hardware_profile(meta.gpu)
         elif new_path and os.path.isfile(new_path):
             gui.gmx_path = new_path
             gui.gmx_version_label = version_name
-            gui.add_log(f"GROMACS版本已切换为: {gui.gmx_version_label}", "success")
+            gui.add_log(tr("sysmaint_switched_ok").format(name=gui.gmx_version_label), "success")
             ginfo = get_gromacs_version_info(gui.gmx_path)
             # 徽章优先显示真实版本号：复用同一次 gmx --version 结果，避免重复子进程
             gui.gmx_version_text = gui._normalize_gmx_version_text(ginfo.get("version"))
             if hasattr(gui, "ver_badge_btn"):
                 gui.ver_badge_btn.setText(gui._format_ver_badge_text())
             gui.add_log(
-                f"  版本号: {ginfo['version']}, GPU: {ginfo['gpu']}, PLUMED: {ginfo['plumed']}, SIMD: {ginfo['simd']}",
+                tr("sysmaint_ver_meta_line").format(
+                    ver=ginfo["version"],
+                    gpu=ginfo["gpu"],
+                    plumed=ginfo["plumed"],
+                    simd=ginfo["simd"],
+                ),
                 "info",
             )
             self._apply_version_hardware_profile(ginfo["gpu"])
 
             if "avx_512" in ginfo["simd"].lower() or "avx512" in ginfo["simd"].lower():
-                gui.add_log("  ✅ 当前版本使用AVX-512指令集，性能最优", "success")
+                gui.add_log(tr("sysmaint_simd_avx512"), "success")
             elif "avx2" in ginfo["simd"].lower():
-                gui.add_log("  当前版本使用AVX2指令集", "info")
+                gui.add_log(tr("sysmaint_simd_avx2"), "info")
 
             perf_recs = get_performance_recommendations(gui.sys_cpu_info, ginfo, gui.sys_gpu_info)
             high_recs = [r for r in perf_recs if r["level"] == "high"]
             if high_recs:
-                gui.add_log(f"  ⚠ 发现 {len(high_recs)} 个性能优化机会，详见系统信息", "warning")
+                gui.add_log(tr("sysmaint_perf_opp").format(count=len(high_recs)), "warning")
 
     def browse_gmx_exe(self) -> None:
         """手动浏览选择 gmx / gmx.exe 可执行文件。"""
         gui = self._gui
         file_path, _ = QFileDialog.getOpenFileName(
             gui,
-            "选择GROMACS的 gmx / gmx.exe 可执行文件",
+            tr("sysmaint_browse_title"),
             "",
-            "GROMACS 可执行文件 (gmx gmx.exe gmx_mpi gmx_mpi.exe);;所有文件 (*)",
+            tr("sysmaint_browse_filter"),
         )
         if not file_path:
             return
@@ -656,7 +776,7 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
             ginfo = get_gromacs_version_info(gui.gmx_path)
             # 目录名只能作为兜底标签；徽章实际显示以探测到的真实版本号为准
             parent_dir = os.path.basename(os.path.dirname(os.path.dirname(file_path)))
-            gui.gmx_version_label = parent_dir if parent_dir else "自定义GROMACS"
+            gui.gmx_version_label = parent_dir if parent_dir else tr("sysmaint_browse_custom")
             gui.gmx_version_text = gui._normalize_gmx_version_text(ginfo.get("version"))
             existing_idx = gui.ver_combo.findData(file_path)
             if existing_idx >= 0:
@@ -664,15 +784,17 @@ class SystemMaintenanceService(DiagnosticsCleanupMixin):
             else:
                 gui.ver_combo.addItem(gui.gmx_version_label, file_path)
                 gui.ver_combo.setCurrentIndex(gui.ver_combo.count() - 1)
-            gui.add_log(f"已手动选择GROMACS: {gui.gmx_version_label}", "success")
-            gui.add_log(f"  路径: {file_path}", "info")
+            gui.add_log(tr("sysmaint_browse_ok").format(label=gui.gmx_version_label), "success")
+            gui.add_log(tr("sysinfo_gmx_path").format(path=file_path), "info")
             if hasattr(gui, "ver_badge_btn"):
                 gui.ver_badge_btn.setText(gui._format_ver_badge_text())
             gui.add_log(
-                f"  版本号: {ginfo['version']}, GPU支持: {ginfo['gpu']}, PLUMED: {ginfo['plumed']}",
+                f"  {tr('ver_gmx_ver').format(val=ginfo['version'])}, "
+                f"{tr('ver_gmx_gpu').format(val=ginfo['gpu'])}, "
+                f"PLUMED: {ginfo['plumed']}",
                 "info",
             )
             if hasattr(gui, "global_config"):
                 gui.global_config["gmx_path"] = file_path
         else:
-            QMessageBox.warning(gui, "提示", "请选择有效的 gmx / gmx.exe 可执行文件")
+            QMessageBox.warning(gui, tr("sysmaint_notice_title"), tr("sysmaint_browse_invalid"))
