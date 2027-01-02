@@ -659,3 +659,21 @@ Append-only log of autonomous evolution rounds.
   - `repo_redlines_audit.py . --strict`: PASS (`ERRORS=0 | WARNS=0`)
 - **Pattern Learned**: 所有基于 `QThread` 驱动的实时监控窗口都必须绑定 `finished` 信号回落空闲态并加 `_on_start()` 重入护栏，同时在 UI 入口二次过滤 `NaN`/`inf`/非数值载荷，确保后台异常退出或发散轨迹都不会锁死控制栏。
 - **Next Milestone Candidate**: 审查 `source/gui/widgets/curve_widget.py` 与 `source/gui/services/config_state_service.py` 的渲染/异常边界，或扩展 `tests/scientific_validation/` 真实 GROMACS 2026.3 物理自检覆盖面。
+### Round 38 (2027-01-02) — CurveWidget 批量入队、滚动容量上限、Polyline 渲染优化与监控联动
+- **Diagnosis**: 审查 `source/gui/widgets/curve_widget.py`（174 行）与 `SimulationMonitorDialog._on_data_received()` 发现 3 处长程 MD 实时绘图性能与健壮性缺陷：
+  1. `CurveWidget.add_point()` 每次追加单点都全量扫描 `self._data` 重算 Y 轴范围并触发 `self.update()`，且 `self._data` 无上限；当 `SimulationMonitorDialog._on_data_received()` 批量喂入数千个 `.edr` 数据点时会退化为 $O(N^2)$ 扫描与数千次重绘，并在长程模拟中持续增长内存；
+  2. `add_point()` 未拦截 `bool` 类型（`float(True) == 1.0` 会被误绘入曲线）；
+  3. `paintEvent()` 在网格循环中重复分配 `QFont` 且逐段调用 `painter.drawLine()` 绘制曲线，高点数下 Python 循环开销偏大。
+- **Changes**:
+  - `source/gui/widgets/curve_widget.py`: 新增 `_parse_finite_point()` 显式拒绝 `bool`/非有限值；新增 `DEFAULT_MAX_POINTS = 5000` 与 `_trim_to_capacity()` 滚动窗口裁剪；新增 `add_points(points)` 批量入队接口（单次裁剪、单次范围扫描、单次 `update()`）；`paintEvent()` 将 `QFont` 提升出循环并改用单次 `painter.drawPolyline(points)` 绘制折线。
+  - `source/gui/dialogs/simulation_monitor.py`: `_on_data_received()` 改用每条曲线聚合批量 `(t, y)` 后调用 `curve.add_points(batch)`，将整批 `.edr` 刷新收敛为每条曲线 1 次重绘。
+  - `tests/unit/test_curve_widget_and_script_tab.py`: 新增 2 项无头单测（并在原有测试补充 `bool` 拒绝断言），覆盖 `add_points()` 批量过滤/滚动窗口上限/单次 `update()`/Polyline 渲染，以及 `SimulationMonitorDialog` 批量刷新仅触发 1 次曲线重绘。
+- **Gate Results**:
+  - `ruff check source tests`: PASS (`All checks passed!`)
+  - `pytest tests/unit/test_curve_widget_and_script_tab.py tests/unit/test_simulation_monitor.py -v`: PASS (`10 passed in 2.11s`)
+  - `pytest tests/unit -q` (offscreen): PASS (`403 passed in 438.64s`, 0 failed, 0 warnings)
+  - `source/gromacs_gui_v4.py --smoke-test` (offscreen): PASS (`SMOKE_TEST_OK version=4.4.9 qt=PySide6 tabs=7`)
+  - `pytest tests/scientific_validation -v` (real GROMACS 2026.3): PASS (`7 passed in 3.98s`)
+  - `repo_redlines_audit.py . --strict`: PASS (`ERRORS=0 | WARNS=0`)
+- **Pattern Learned**: 实时轨迹/能量监控曲线控件必须同时具备有界滚动容量（`max_points`）与批量入队接口（`add_points`），并用单次 `drawPolyline` 替代 Python 逐段 `drawLine`，才能避免长程 MD 监控时的 $O(N^2)$ 卡顿与内存累积。
+- **Next Milestone Candidate**: 审查 `source/gui/services/config_state_service.py` 与 `source/gui/services/gromacs_service.py` 的残余异常边界/国际化细节，或扩展 `tests/scientific_validation/` 真实 GROMACS 2026.3 物理自检覆盖面。

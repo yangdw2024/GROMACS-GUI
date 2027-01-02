@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Headless unit tests for CurveWidget and ScriptTab Round 28 hardening."""
+"""Headless unit tests for CurveWidget and ScriptTab hardening."""
 
 import json
 import math
@@ -17,6 +17,7 @@ SRC = ROOT / "source"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from gui.dialogs.simulation_monitor import SimulationMonitorDialog  # noqa: E402
 from gui.i18n import get_language, set_language, tr  # noqa: E402
 from gui.qt_compat import QApplication, QDialog, QImage  # noqa: E402
 from gui.tabs.script_tab import ScriptTab  # noqa: E402
@@ -32,11 +33,13 @@ def test_curve_widget_rejects_non_finite_and_renders_large_constant_values(qapp)
     widget = CurveWidget(y_label="Temperature (K)")
     widget.resize(400, 240)
 
-    # Reject NaN, inf, and non-numeric inputs without poisoning state
+    # Reject NaN, inf, bool, and non-numeric inputs without poisoning state
     assert widget.add_point(0.0, float("nan")) is False
     assert widget.add_point(float("inf"), 300.0) is False
     assert widget.add_point(1.0, float("-inf")) is False
     assert widget.add_point("bad", 300.0) is False
+    assert widget.add_point(True, 300.0) is False
+    assert widget.add_point(1.0, False) is False
     assert widget.get_last_value() is None
 
     # Huge equal values where val + 1.0 == val must not trigger ZeroDivisionError
@@ -55,6 +58,41 @@ def test_curve_widget_rejects_non_finite_and_renders_large_constant_values(qapp)
     widget.clear()
     assert widget.get_last_value() is None
     widget.render(img)
+
+
+def test_curve_widget_batch_ingestion_rolling_cap_and_single_repaint(qapp):
+    widget = CurveWidget(y_label="Temperature (K)", max_points=50)
+    widget.resize(360, 200)
+
+    batch = [(float(i), 300.0 + i * 0.1) for i in range(80)]
+    batch.extend([(81.0, float("nan")), (True, 310.0), ("bad",), (82.0, "oops")])
+
+    with patch.object(widget, "update", wraps=widget.update) as mock_update:
+        added = widget.add_points(batch)
+
+    assert added == 80
+    assert len(widget._data) == 50
+    assert widget._data[0][0] == pytest.approx(30.0)
+    assert widget.get_last_value() == pytest.approx(307.9)
+    assert mock_update.call_count == 1
+
+    # Polyline paint path renders cleanly
+    img = QImage(360, 200, QImage.Format_ARGB32)
+    widget.render(img)
+
+
+def test_simulation_monitor_uses_batch_curve_updates(qapp, tmp_path):
+    dlg = SimulationMonitorDialog(work_dir=str(tmp_path), gmx_exe="")
+    try:
+        times = [float(i) for i in range(100)]
+        temps = [300.0 + 0.05 * i for i in range(100)]
+        with patch.object(dlg.curve_temp, "update", wraps=dlg.curve_temp.update) as mock_upd:
+            dlg._on_data_received({"time": times, "Temperature": temps})
+        assert mock_upd.call_count == 1
+        assert len(dlg.curve_temp._data) == 100
+        assert dlg.curve_temp.get_last_value() == pytest.approx(304.95)
+    finally:
+        dlg.close()
 
 
 def test_script_tab_english_apply_custom_template_and_reload_order(qapp, tmp_path):

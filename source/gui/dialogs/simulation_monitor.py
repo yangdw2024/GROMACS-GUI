@@ -252,21 +252,26 @@ class SimulationMonitorDialog(QDialog):
             ("Potential", self.curve_pot),
             ("Total Energy", self.curve_total),
         )
-        series_values = [
-            (data.get(key, []), curve)
-            for key, curve in series_map
-            if isinstance(data.get(key, []), (list, tuple))
+        valid_times = [
+            (i, t_val)
+            for i, raw_t in enumerate(times)
+            if (t_val := _as_finite_float(raw_t)) is not None
         ]
+        if not valid_times:
+            return
 
-        for i, raw_t in enumerate(times):
-            t_val = _as_finite_float(raw_t)
-            if t_val is None:
+        for key, curve in series_map:
+            vals = data.get(key, [])
+            if not isinstance(vals, (list, tuple)) or not vals:
                 continue
-            for vals, curve in series_values:
+            batch = []
+            for i, t_val in valid_times:
                 if i < len(vals):
                     y_val = _as_finite_float(vals[i])
                     if y_val is not None:
-                        curve.add_point(t_val, y_val)
+                        batch.append((t_val, y_val))
+            if batch:
+                curve.add_points(batch)
 
         last_temp = self.curve_temp.get_last_value()
         last_press = self.curve_press.get_last_value()
