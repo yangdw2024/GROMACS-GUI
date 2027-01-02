@@ -5,6 +5,7 @@
 """
 
 from datetime import datetime
+import math
 import os
 
 from gui.qt_compat import Qt
@@ -23,6 +24,17 @@ from gui.widgets.curve_widget import CurveWidget
 
 from gui.i18n import tr
 from gui.workers.data_extractor import DataExtractorThread
+
+
+def _as_finite_float(value):
+    """Return a finite float or None for non-numeric / NaN / inf / bool values."""
+    if isinstance(value, bool):
+        return None
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return None
+    return parsed if math.isfinite(parsed) else None
 
 
 # =============================================================================
@@ -147,6 +159,20 @@ class SimulationMonitorDialog(QDialog):
         btn_layout.addWidget(self.btn_close)
         main_layout.addLayout(btn_layout)
 
+    def _set_monitoring_active(self, active: bool) -> None:
+        self.btn_start.setEnabled(not active)
+        self.btn_stop.setEnabled(active)
+        self.btn_browse.setEnabled(not active)
+        self.interval_spin.setEnabled(not active)
+
+    def _stop_extract_thread(self) -> None:
+        if self._extract_thread and self._extract_thread.isRunning():
+            self._extract_thread.stop()
+            self._extract_thread.wait(3000)
+
+    def _on_thread_finished(self) -> None:
+        self._set_monitoring_active(False)
+
     def _browse_edr(self):
         start_dir = self._work_dir if self._work_dir else os.getcwd()
         filepath, _ = QFileDialog.getOpenFileName(
@@ -159,11 +185,16 @@ class SimulationMonitorDialog(QDialog):
             self.load_edr(filepath)
 
     def load_edr(self, filepath):
-        self._edr_path = filepath
-        self.edr_edit.setText(filepath)
-        self._append_log(tr("mon_log_loaded").format(path=filepath))
+        clean_path = str(filepath or "").strip()
+        if not clean_path:
+            return
+        self._edr_path = clean_path
+        self.edr_edit.setText(clean_path)
+        self._append_log(tr("mon_log_loaded").format(path=clean_path))
 
     def _on_start(self):
+        if self._extract_thread and self._extract_thread.isRunning():
+            return
         if not self._edr_path:
             QMessageBox.warning(self, tr("mon_warn_title"), tr("mon_warn_no_edr"))
             return
@@ -178,6 +209,7 @@ class SimulationMonitorDialog(QDialog):
             self._extract_thread.data_signal.connect(self._on_data_received)
             self._extract_thread.error_signal.connect(self._on_error)
             self._extract_thread.log_signal.connect(self._append_log)
+            self._extract_thread.finished.connect(self._on_thread_finished)
 
         self._extract_thread.set_gmx_exe(self._gmx_exe)
         self._extract_thread.set_edr_path(self._edr_path, self._work_dir)
@@ -185,22 +217,13 @@ class SimulationMonitorDialog(QDialog):
         self._extract_thread.reset()
         self._extract_thread.start()
 
-        self.btn_start.setEnabled(False)
-        self.btn_stop.setEnabled(True)
-        self.btn_browse.setEnabled(False)
-        self.interval_spin.setEnabled(False)
+        self._set_monitoring_active(True)
         gmx_name = os.path.basename(self._gmx_exe) if self._gmx_exe else tr("mon_gmx_unset")
         self._append_log(tr("mon_log_started").format(gmx=gmx_name))
 
     def _on_stop(self):
-        if self._extract_thread:
-            self._extract_thread.stop()
-            self._extract_thread.wait(3000)
-
-        self.btn_start.setEnabled(True)
-        self.btn_stop.setEnabled(False)
-        self.btn_browse.setEnabled(True)
-        self.interval_spin.setEnabled(True)
+        self._stop_extract_thread()
+        self._set_monitoring_active(False)
         self._append_log(tr("mon_log_stopped"))
 
     def _on_clear(self):
@@ -217,24 +240,33 @@ class SimulationMonitorDialog(QDialog):
         self._append_log(tr("mon_log_cleared"))
 
     def _on_data_received(self, data):
+        if not isinstance(data, dict):
+            return
         times = data.get("time", [])
-        if not times:
+        if not isinstance(times, (list, tuple)) or not times:
             return
 
-        temp_vals = data.get("Temperature", [])
-        press_vals = data.get("Pressure", [])
-        pot_vals = data.get("Potential", [])
-        total_vals = data.get("Total Energy", [])
+        series_map = (
+            ("Temperature", self.curve_temp),
+            ("Pressure", self.curve_press),
+            ("Potential", self.curve_pot),
+            ("Total Energy", self.curve_total),
+        )
+        series_values = [
+            (data.get(key, []), curve)
+            for key, curve in series_map
+            if isinstance(data.get(key, []), (list, tuple))
+        ]
 
-        for i, t in enumerate(times):
-            if i < len(temp_vals):
-                self.curve_temp.add_point(t, temp_vals[i])
-            if i < len(press_vals):
-                self.curve_press.add_point(t, press_vals[i])
-            if i < len(pot_vals):
-                self.curve_pot.add_point(t, pot_vals[i])
-            if i < len(total_vals):
-                self.curve_total.add_point(t, total_vals[i])
+        for i, raw_t in enumerate(times):
+            t_val = _as_finite_float(raw_t)
+            if t_val is None:
+                continue
+            for vals, curve in series_values:
+                if i < len(vals):
+                    y_val = _as_finite_float(vals[i])
+                    if y_val is not None:
+                        curve.add_point(t_val, y_val)
 
         last_temp = self.curve_temp.get_last_value()
         last_press = self.curve_press.get_last_value()
@@ -260,13 +292,9 @@ class SimulationMonitorDialog(QDialog):
         scrollbar.setValue(scrollbar.maximum())
 
     def reject(self):
-        if self._extract_thread and self._extract_thread.isRunning():
-            self._extract_thread.stop()
-            self._extract_thread.wait(3000)
+        self._stop_extract_thread()
         super().reject()
 
     def closeEvent(self, event):
-        if self._extract_thread and self._extract_thread.isRunning():
-            self._extract_thread.stop()
-            self._extract_thread.wait(3000)
+        self._stop_extract_thread()
         super().closeEvent(event)

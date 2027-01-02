@@ -5,7 +5,7 @@
 import re
 import sys
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -150,3 +150,69 @@ def test_simulation_monitor_chinese_mode_parity(qapp, tmp_path):
             dlg.close()
     finally:
         set_language(prev_lang)
+
+
+def test_simulation_monitor_filters_non_finite_and_malformed_data(qapp, tmp_path):
+    prev_lang = get_language()
+    try:
+        set_language("en")
+        dlg = SimulationMonitorDialog(work_dir=str(tmp_path), gmx_exe="")
+        try:
+            # Non-dict or malformed payloads must be safely ignored
+            dlg._on_data_received(None)
+            dlg._on_data_received("bad-payload")
+            dlg._on_data_received({"time": "not-a-list"})
+
+            dlg._on_data_received(
+                {
+                    "time": [0.0, float("nan"), 1.0, float("inf")],
+                    "Temperature": [299.5, 350.0, float("nan"), 400.0],
+                    "Pressure": [1.0, 2.0, float("inf"), 3.0],
+                    "Potential": [-500.0, -600.0, "bad", -700.0],
+                    "Total Energy": [-400.0, -450.0, True, -500.0],
+                }
+            )
+            assert dlg.curve_temp.get_last_value() == pytest.approx(299.5)
+            assert dlg.curve_press.get_last_value() == pytest.approx(1.0)
+            assert dlg.curve_pot.get_last_value() == pytest.approx(-500.0)
+            assert dlg.curve_total.get_last_value() == pytest.approx(-400.0)
+            assert dlg.lbl_temp.text() == "Temperature: 299.500 K"
+        finally:
+            dlg.close()
+    finally:
+        set_language(prev_lang)
+
+
+def test_simulation_monitor_thread_lifecycle_and_load_edr_guards(qapp, tmp_path):
+    dlg = SimulationMonitorDialog(work_dir=str(tmp_path), gmx_exe="")
+    try:
+        # Whitespace/empty load_edr should be ignored without clobbering existing path
+        edr_file = tmp_path / "prod.edr"
+        edr_file.write_bytes(b"")
+        dlg.load_edr(f"  {edr_file}  ")
+        assert dlg._edr_path == str(edr_file)
+        dlg.load_edr("   ")
+        assert dlg._edr_path == str(edr_file)
+
+        # Re-entrant _on_start while thread is running must be a no-op
+        fake_thread = MagicMock()
+        fake_thread.isRunning.return_value = True
+        dlg._extract_thread = fake_thread
+        dlg._set_monitoring_active(True)
+        dlg._on_start()
+        fake_thread.start.assert_not_called()
+
+        # Worker finished signal restores idle UI controls
+        dlg._on_thread_finished()
+        assert dlg.btn_start.isEnabled() is True
+        assert dlg.btn_stop.isEnabled() is False
+        assert dlg.btn_browse.isEnabled() is True
+        assert dlg.interval_spin.isEnabled() is True
+
+        # closeEvent stops running thread cleanly
+        dlg.close()
+        fake_thread.stop.assert_called_once()
+        fake_thread.wait.assert_called_once_with(3000)
+    finally:
+        dlg._extract_thread = None
+        dlg.close()

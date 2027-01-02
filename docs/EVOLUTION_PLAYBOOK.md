@@ -642,3 +642,20 @@ Append-only log of autonomous evolution rounds.
   - `repo_redlines_audit.py . --strict`: PASS (`ERRORS=0 | WARNS=0`)
 - **Pattern Learned**: 所有修改 UI 静默重入标志位（如 `_updating = True`）的解析与同步方法必须使用 `try/finally` 复位，并对 GROMACS `.mdp` 键名（`-`/`_` 与大小写）及科学计数法整数做显式归一化，避免真实用户文件触发静默丢参或状态锁死。
 - **Next Milestone Candidate**: 审查 `source/gui/dialogs/simulation_monitor.py` 与 `source/gui/services/config_state_service.py` 的残余异常边界/国际化细节，或扩展 `tests/scientific_validation/` 真实 GROMACS 2026.3 物理自检覆盖面。
+### Round 37 (2027-01-02) — SimulationMonitorDialog 实时数据非有限值过滤与监控线程生命周期加固
+- **Diagnosis**: 审查 `source/gui/dialogs/simulation_monitor.py`（273 行）发现 3 处实时监控稳定性与生命周期边界缺陷：
+  1. `_on_data_received()` 未校验载荷类型及数值有限性，若收到非 `dict`/非序列载荷或爆炸模拟产生的 `NaN`/`inf`/布尔/非数值点，会污染 `CurveWidget` 绘图并在实时标签中显示 `nan`；
+  2. `_on_start()` 缺少线程已运行时的重入保护，且 `DataExtractorThread.finished` 信号未绑定 UI 状态恢复回调，若后台提取线程自然退出或异常终止，`btn_start`/`btn_browse`/`interval_spin` 会永久保持禁用；
+  3. `load_edr()` 未裁剪空白并拦截空路径，`reject()`/`closeEvent()`/`_on_stop()` 的线程停止与按钮状态切换逻辑存在重复。
+- **Changes**:
+  - `source/gui/dialogs/simulation_monitor.py`: 新增 `_as_finite_float()` 过滤非有限/布尔/非数值数据并加固 `_on_data_received()`；新增 `_set_monitoring_active()`、`_stop_extract_thread()` 与 `_on_thread_finished()` 并绑定 `finished` 信号，`_on_start()` 增加重入保护；`load_edr()` 规范化路径并忽略空白输入。
+  - `tests/unit/test_simulation_monitor.py`: 新增 2 项无头单测（共 5 项），覆盖非 `dict`/`NaN`/`inf`/字符串/布尔载荷过滤与实时标签保持有效值，以及 `load_edr()` 空白防护、`_on_start()` 重入拦截、`finished` 信号恢复按钮状态与 `closeEvent()` 安全停线程。
+- **Gate Results**:
+  - `ruff check source tests`: PASS (`All checks passed!`)
+  - `pytest tests/unit/test_simulation_monitor.py -v`: PASS (`5 passed in 1.21s`)
+  - `pytest tests/unit -q` (offscreen): PASS (`401 passed in 334.61s`, 0 failed, 0 warnings)
+  - `source/gromacs_gui_v4.py --smoke-test` (offscreen): PASS (`SMOKE_TEST_OK version=4.4.9 qt=PySide6 tabs=7`)
+  - `pytest tests/scientific_validation -v` (real GROMACS 2026.3): PASS (`7 passed in 4.10s`)
+  - `repo_redlines_audit.py . --strict`: PASS (`ERRORS=0 | WARNS=0`)
+- **Pattern Learned**: 所有基于 `QThread` 驱动的实时监控窗口都必须绑定 `finished` 信号回落空闲态并加 `_on_start()` 重入护栏，同时在 UI 入口二次过滤 `NaN`/`inf`/非数值载荷，确保后台异常退出或发散轨迹都不会锁死控制栏。
+- **Next Milestone Candidate**: 审查 `source/gui/widgets/curve_widget.py` 与 `source/gui/services/config_state_service.py` 的渲染/异常边界，或扩展 `tests/scientific_validation/` 真实 GROMACS 2026.3 物理自检覆盖面。
