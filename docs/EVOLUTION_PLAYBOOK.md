@@ -558,3 +558,24 @@ Append-only log of autonomous evolution rounds.
   - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
 - **Pattern Learned**: Restoring widget visibility via `not checked and widget.isVisible()` is a classic state-machine trap because hiding the widget during `checked=True` wipes out its prior state; always recompute visibility from the canonical model state (`_on_box_type_changed`) on uncheck.
 - **Next Candidate (Round 33)**: Audit `source/gui/main_window.py` and remaining `source/gui/services/` / `source/gui/widgets/` runtime logs and error handlers for hardcoded Chinese strings, edge-case path/config handling, and English-mode i18n parity, or expand `tests/scientific_validation/` real GROMACS 2026.3 coverage for SA/analysis pipelines (Priority 2 / Priority 4).
+
+### Round 33 (2027-01-02) — TaskCoordinator 预检/状态机/路径与日志国际化加固
+- **Diagnosis**: 审查 `source/gui/services/task_coordinator.py` 发现 5 处运行时与体验缺陷：
+  1. `global_pre_check()` 未判断 `cfg_mem_limit.isChecked()` 与 `sys_memory_gb > 0`，即使用户关闭内存限制或内存探测异常也会误拦截任务；
+  2. `set_running_state()` 遗漏 `mmpbsa_tab.set_running_state(running)` 同步，且 `set_running_state()` / `run_command()` 直接下标访问 `gui.sys_gpu_info["available"]` 在空字典或 `None` 时存在 `KeyError`/`TypeError` 风险；
+  3. `on_finished()` 后置物理自检仅读取 `gui.path_edit.text().strip()` 而非优先取 `worker.work_dir`（导致自定义目录任务如 Demo 02 漏检），且结束后未重置 `_telemetry_tailer`/`_active_step_name`，启动异常时未停止 `_heartbeat_timer`；
+  4. `show_error_diagnosis()` 在 `_recent_errors` 非空但诊断引擎未匹配到规则时静默无弹窗；
+  5. 心跳、预检、状态栏、任务启停、`[Physics Check]` 与 `grompp` 警告提示等 35 处中文日志/弹窗文案硬编码，未接入 `i18n.tr()`。
+- **Changes**:
+  - `source/gui/i18n.py`: 新增 `# 35. TaskCoordinator runtime status, pre-checks, lifecycle & error logs`（35 对中英文 `tc_*` 键）。
+  - `source/gui/services/task_coordinator.py`: 仅在启用 `cfg_mem_limit` 且 `sys_mem > 0` 时校验内存上限；安全读取 `sys_gpu_info` 并同步 `mmpbsa_tab.set_running_state()`；`on_finished()` 优先使用 `worker.work_dir` 执行物理日志自检并彻底清理 `_telemetry_tailer`/`_active_step_name`，启动异常时停止 `_heartbeat_timer`；无匹配诊断规则时回退至无错提示框；全面替换硬编码文案为 `tr("tc_*")`。
+  - `tests/unit/test_task_coordinator.py`: 新增 4 项无头单元测试，覆盖 `global_pre_check()` 内存开关边界、`set_running_state()` 跨 Tab 与 `sys_gpu_info=None` 防护、`on_finished()` 优先 `worker.work_dir` 物理自检与状态复位，以及 `show_error_diagnosis()` 未匹配规则回退提示与英文化输出。
+- **Gate Results**:
+  - `ruff check source tests`: PASS (`All checks passed!`)
+  - `pytest tests/unit/test_task_coordinator.py -v`: PASS (`4 passed in 0.62s`)
+  - `pytest tests/unit -q` (offscreen): PASS (`387 passed in 364.59s`, 0 failed, 0 warnings)
+  - `source/gromacs_gui_v4.py --smoke-test` (offscreen): PASS (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`)
+  - `pytest tests/scientific_validation -v` (real GROMACS 2026.3): PASS (`7 passed in 3.20s`)
+  - `repo_redlines_audit.py . --strict`: PASS (`ERRORS=0 | WARNS=0`)
+- **Pattern Learned**: 核心调度协调器（`TaskCoordinator`）的预检开关、跨标签页运行态同步与自定义工作目录路径传递必须与具体 Tab 状态一致，且所有错误诊断分支都应保证有明确的 UI 反馈，避免“点击按钮却静默无响应”。
+- **Next Milestone Candidate**: 审查 `source/gui/main_window.py` 剩余运行时日志/弹窗国际化与关键入口健壮性防护，或扩展 `tests/scientific_validation/` 真实 GROMACS 2026.3 物理自检覆盖面。

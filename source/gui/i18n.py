@@ -2209,6 +2209,151 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "zh": "运行退火步骤时发生错误: {err}",
         "en": "Error running annealing step: {err}",
     },
+    # 35. TaskCoordinator runtime status, pre-checks, lifecycle & error logs
+    "tc_stage_running": {
+        "zh": "运行中",
+        "en": "Running",
+    },
+    "tc_heartbeat_msg": {
+        "zh": "[{stage}] 步骤 {idx}/{total} · 已运行 {elapsed}s",
+        "en": "[{stage}] Step {idx}/{total} · Elapsed {elapsed}s",
+    },
+    "tc_pre_gmx_missing": {
+        "zh": "GROMACS可执行文件不存在: {path}",
+        "en": "GROMACS executable not found: {path}",
+    },
+    "tc_pre_gmx_small": {
+        "zh": "GROMACS可执行文件异常（文件过小）: {path}",
+        "en": "Invalid GROMACS executable (file too small): {path}",
+    },
+    "tc_pre_wd_unwritable": {
+        "zh": "工作目录无写入权限: {wd}",
+        "en": "Working directory is not writable: {wd}",
+    },
+    "tc_pre_wd_missing": {
+        "zh": "工作目录不存在: {wd}",
+        "en": "Working directory does not exist: {wd}",
+    },
+    "tc_pre_mem_low": {
+        "zh": "内存限制值异常: {mem} GB（最小0.5 GB）",
+        "en": "Invalid memory limit: {mem} GB (minimum 0.5 GB)",
+    },
+    "tc_pre_mem_high": {
+        "zh": "内存限制({mem} GB)超过系统物理内存({sys_mem} GB)",
+        "en": "Memory limit ({mem} GB) exceeds system RAM ({sys_mem} GB)",
+    },
+    "tc_pre_nt_low": {
+        "zh": "线程数异常: {nt}（最小1）",
+        "en": "Invalid thread count: {nt} (minimum 1)",
+    },
+    "tc_pre_ver_invalid": {
+        "zh": "当前版本无效: {ver} - {detail}",
+        "en": "Current version is invalid: {ver} - {detail}",
+    },
+    "tc_pre_unknown_reason": {
+        "zh": "未知原因",
+        "en": "unknown reason",
+    },
+    "tc_pre_target_gmx_small": {
+        "zh": "目标版本可执行文件异常: {path}",
+        "en": "Target version executable is invalid: {path}",
+    },
+    "tc_startup_hint": {
+        "zh": "[启动提示] 检测到 {count} 个待配置项（不影响程序启动）",
+        "en": "[Startup Notice] Detected {count} configuration item(s) to review (startup unaffected).",
+    },
+    "tc_pre_dialog_header": {
+        "zh": "预检发现以下问题，操作已拦截：\n\n",
+        "en": "Pre-run check found the following issue(s); action blocked:\n\n",
+    },
+    "tc_pre_dialog_footer": {
+        "zh": "\n请修正后再试。",
+        "en": "\nPlease resolve these issues and try again.",
+    },
+    "tc_pre_blocked_log": {
+        "zh": "[预检拦截] {check_type}: {count}个问题",
+        "en": "[Pre-Check Blocked] {check_type}: {count} issue(s)",
+    },
+    "tc_pre_dialog_title": {
+        "zh": "前置预检拦截",
+        "en": "Pre-Run Check Blocked",
+    },
+    "tc_status_running": {
+        "zh": "运行中...",
+        "en": "Running...",
+    },
+    "tc_status_ready": {
+        "zh": "就绪",
+        "en": "Ready",
+    },
+    "tc_warn_already_running": {
+        "zh": "已有任务在运行，请先停止",
+        "en": "A task is already running; please stop it first.",
+    },
+    "tc_log_start_step": {
+        "zh": "开始执行: {step}",
+        "en": "Starting: {step}",
+    },
+    "tc_log_workdir": {
+        "zh": "工作目录: {wd}",
+        "en": "Working directory: {wd}",
+    },
+    "tc_log_cpu_compat": {
+        "zh": "无GPU检测：已启用CPU兼容模式 (GMX_DISABLE_GPU_DETECTION=1)",
+        "en": "No GPU detected: enabled CPU compatibility mode (GMX_DISABLE_GPU_DETECTION=1).",
+    },
+    "tc_default_task_name": {
+        "zh": "任务",
+        "en": "Task",
+    },
+    "tc_err_start_cmd": {
+        "zh": "启动命令执行时发生错误: {err}",
+        "en": "Error launching command: {err}",
+    },
+    "tc_step_done": {
+        "zh": "[步骤完成] {step}",
+        "en": "[Step Done] {step}",
+    },
+    "tc_step_failed": {
+        "zh": "[步骤失败] {step}",
+        "en": "[Step Failed] {step}",
+    },
+    "tc_task_success": {
+        "zh": "任务成功完成!",
+        "en": "Task completed successfully!",
+    },
+    "tc_phys_check": {
+        "zh": "[物理一致性检查] {msg}",
+        "en": "[Physics Check] {msg}",
+    },
+    "tc_task_stopped": {
+        "zh": "任务已被用户主动停止，现场工作文件与检查点已保留。",
+        "en": "Task stopped by user; working files and checkpoints have been preserved.",
+    },
+    "tc_task_unknown": {
+        "zh": "任务状态无法确认（未获取到有效退出码），请检查输出与日志。",
+        "en": "Task outcome could not be confirmed (missing exit code); check output and logs.",
+    },
+    "tc_task_failed": {
+        "zh": "任务执行失败!",
+        "en": "Task failed!",
+    },
+    "tc_grompp_warn_banner": {
+        "zh": "【grompp 编译警告原文（已被 -maxwarn 安全策略拦截）】",
+        "en": "[grompp Compiler Warnings (blocked by -maxwarn safety policy)]",
+    },
+    "tc_grompp_warn_tip": {
+        "zh": "建议优先检查并修正拓扑/MDP 参数；若确有必要放行，请在「告警放行(-maxwarn)」设置阈值并填写确认理由。",
+        "en": "Inspect and fix topology/MDP parameters first; if an override is truly required, set -maxwarn and provide a justification.",
+    },
+    "tc_stopping": {
+        "zh": "正在停止当前任务...",
+        "en": "Stopping current task...",
+    },
+    "tc_no_running_task": {
+        "zh": "当前没有运行中的任务",
+        "en": "No task is currently running.",
+    },
 }
 
 

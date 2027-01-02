@@ -43,10 +43,10 @@ class TaskCoordinator:
             self._heartbeat_timer.stop()
             return
         elapsed = max(0, int(time.monotonic() - self._task_started_at))
-        stage = self._active_step_name or "运行中"
+        stage = self._active_step_name or tr("tc_stage_running")
         idx = getattr(gui.worker, "current_cmd_index", 0) + 1
         total = max(1, len(getattr(gui.worker, "cmd_list", []) or []))
-        msg = f"[{stage}] 步骤 {idx}/{total} · 已运行 {elapsed}s"
+        msg = tr("tc_heartbeat_msg").format(stage=stage, idx=idx, total=total, elapsed=elapsed)
         if self._telemetry_tailer is not None:
             self._telemetry_tailer.poll_new_samples()
             if self._telemetry_tailer.latest is not None:
@@ -68,9 +68,9 @@ class TaskCoordinator:
             else:
                 gmx_path = gui.gmx_path
                 if not gmx_path or not os.path.isfile(gmx_path):
-                    issues.append(f"GROMACS可执行文件不存在: {gmx_path}")
+                    issues.append(tr("tc_pre_gmx_missing").format(path=gmx_path))
                 elif os.path.getsize(gmx_path) < 1024:
-                    issues.append(f"GROMACS可执行文件异常（文件过小）: {gmx_path}")
+                    issues.append(tr("tc_pre_gmx_small").format(path=gmx_path))
 
             if check_type == "run":
                 work_dir = gui._get_work_dir()
@@ -81,46 +81,48 @@ class TaskCoordinator:
                             f.write("test")
                         os.remove(test_file)
                     except (PermissionError, OSError):
-                        issues.append(f"工作目录无写入权限: {work_dir}")
+                        issues.append(tr("tc_pre_wd_unwritable").format(wd=work_dir))
                 elif work_dir:
-                    issues.append(f"工作目录不存在: {work_dir}")
+                    issues.append(tr("tc_pre_wd_missing").format(wd=work_dir))
 
         if check_type == "run":
-            mem_limit = gui.cfg_mem_value.value()
-            if mem_limit < 0.5:
-                issues.append(f"内存限制值异常: {mem_limit} GB（最小0.5 GB）")
-            if mem_limit > float(gui.sys_memory_gb):
-                issues.append(f"内存限制({mem_limit} GB)超过系统物理内存({gui.sys_memory_gb} GB)")
+            mem_limit_enabled = (not hasattr(gui, "cfg_mem_limit")) or gui.cfg_mem_limit.isChecked()
+            if mem_limit_enabled:
+                mem_limit = gui.cfg_mem_value.value()
+                if mem_limit < 0.5:
+                    issues.append(tr("tc_pre_mem_low").format(mem=mem_limit))
+                sys_mem = float(getattr(gui, "sys_memory_gb", 0) or 0)
+                if sys_mem > 0 and mem_limit > sys_mem:
+                    issues.append(tr("tc_pre_mem_high").format(mem=mem_limit, sys_mem=gui.sys_memory_gb))
 
             nt = gui.cfg_nt.value()
             if nt < 1:
-                issues.append(f"线程数异常: {nt}（最小1）")
+                issues.append(tr("tc_pre_nt_low").format(nt=nt))
 
             version_name = gui.ver_combo.currentText()
             if version_name in gui.sys_gmx_versions:
                 meta = gui.sys_gmx_versions[version_name]
                 if not meta.valid:
-                    issues.append(
-                        f"当前版本无效: {version_name} - {getattr(meta, 'validity_detail', '未知原因')}"
-                    )
+                    detail = getattr(meta, "validity_detail", "") or tr("tc_pre_unknown_reason")
+                    issues.append(tr("tc_pre_ver_invalid").format(ver=version_name, detail=detail))
 
         if check_type == "version":
             gmx_path = gui.gmx_path
             if gmx_path and os.path.isfile(gmx_path) and os.path.getsize(gmx_path) < 1024:
-                issues.append(f"目标版本可执行文件异常: {gmx_path}")
+                issues.append(tr("tc_pre_target_gmx_small").format(path=gmx_path))
 
         if issues:
             if check_type == "startup":
-                gui.add_log(f"[启动提示] 检测到 {len(issues)} 个待配置项（不影响程序启动）", "warning")
+                gui.add_log(tr("tc_startup_hint").format(count=len(issues)), "warning")
                 for issue in issues:
                     gui.add_log(f"  - {issue}", "warning")
                 return True
-            msg = "预检发现以下问题，操作已拦截：\n\n"
+            msg = tr("tc_pre_dialog_header")
             for i, issue in enumerate(issues, 1):
                 msg += f"{i}. {issue}\n"
-            msg += "\n请修正后再试。"
-            gui.add_log(f"[预检拦截] {check_type}: {len(issues)}个问题", "error")
-            QMessageBox.warning(gui, "前置预检拦截", msg)
+            msg += tr("tc_pre_dialog_footer")
+            gui.add_log(tr("tc_pre_blocked_log").format(check_type=check_type, count=len(issues)), "error")
+            QMessageBox.warning(gui, tr("tc_pre_dialog_title"), msg)
             return False
 
         return True
@@ -162,7 +164,7 @@ class TaskCoordinator:
         gui.cfg_nt.setEnabled(not running)
         gui.cfg_mem_limit.setEnabled(not running)
         gui.cfg_mem_value.setEnabled(not running and gui.cfg_mem_limit.isChecked())
-        gui.cfg_gpu.setEnabled(not running and bool(gui.sys_gpu_info["available"]))
+        gui.cfg_gpu.setEnabled(not running and bool((gui.sys_gpu_info or {}).get("available", False)))
         gui.cfg_gpu_auto.setEnabled(not running)
         for widgets in gui.md_step_btns.values():
             widgets["run_btn"].setEnabled(not running)
@@ -181,6 +183,8 @@ class TaskCoordinator:
         if hasattr(gui, "struc_tab"):
             gui.struc_tab.set_running_state(running)
         gui.mmpbsa_run_btn.setEnabled(not running)
+        if hasattr(gui, "mmpbsa_tab"):
+            gui.mmpbsa_tab.set_running_state(running)
         gui.umb_run_btn.setEnabled(not running)
         gui.wham_run_btn.setEnabled(not running)
         gui.meta_run_btn.setEnabled(not running)
@@ -190,7 +194,7 @@ class TaskCoordinator:
             gui.advanced_tab.set_running_state(running)
         if hasattr(gui, "analysis_tab"):
             gui.analysis_tab.set_running_state(running)
-        gui.statusBar().showMessage("运行中..." if running else "就绪")
+        gui.statusBar().showMessage(tr("tc_status_running") if running else tr("tc_status_ready"))
 
     def run_command(self, cmd, work_dir, step_name="", stdin_input=None) -> None:
         """执行外部命令列表。"""
@@ -200,13 +204,13 @@ class TaskCoordinator:
 
         try:
             if gui.worker and gui.worker.isRunning():
-                gui.add_log("已有任务在运行，请先停止", "warning")
+                gui.add_log(tr("tc_warn_already_running"), "warning")
                 return
 
             gui.add_log(f"{'='*60}", "cmd")
             if step_name:
-                gui.add_log(f"开始执行: {step_name}", "cmd")
-            gui.add_log(f"工作目录: {work_dir}", "cmd")
+                gui.add_log(tr("tc_log_start_step").format(step=step_name), "cmd")
+            gui.add_log(tr("tc_log_workdir").format(wd=work_dir), "cmd")
             gui.add_log(f"{'='*60}", "cmd")
 
             gui._recent_errors.clear()
@@ -225,11 +229,11 @@ class TaskCoordinator:
                 mem_limit_gb = gui.cfg_mem_value.value()
 
             env = None
-            if not gui.sys_gpu_info["available"]:
+            if not (gui.sys_gpu_info or {}).get("available", False):
                 env = os.environ.copy()
                 env["GMX_DISABLE_GPU_DETECTION"] = "1"
                 env["CUDA_VISIBLE_DEVICES"] = ""
-                gui.add_log("无GPU检测：已启用CPU兼容模式 (GMX_DISABLE_GPU_DETECTION=1)", "info")
+                gui.add_log(tr("tc_log_cpu_compat"), "info")
 
             gui.worker = GromacsWorker(
                 cmd, work_dir, step_name=step_name, env=env,
@@ -240,7 +244,7 @@ class TaskCoordinator:
             gui.worker.finished_signal.connect(gui.on_finished)
             gui.worker.step_finished_signal.connect(gui.on_step_finished)
             self._task_started_at = time.monotonic()
-            self._active_step_name = step_name or "任务"
+            self._active_step_name = step_name or tr("tc_default_task_name")
             self._telemetry_tailer = (
                 TelemetryStreamTailer(os.path.join(work_dir, "outputs", "telemetry.jsonl"))
                 if work_dir
@@ -252,21 +256,26 @@ class TaskCoordinator:
                 gui.viewport_dock.watcher.start_watching(work_dir)
             gui.worker.start()
         except Exception as e:
-            gui.add_log(f"启动命令执行时发生错误: {str(e)}", "error")
+            self._heartbeat_timer.stop()
+            self._telemetry_tailer = None
+            self._active_step_name = ""
+            gui.add_log(tr("tc_err_start_cmd").format(err=str(e)), "error")
             gui._set_running_state(False)
 
     def on_step_finished(self, step_name: str, success: bool) -> None:
         gui = self._gui
         if success:
-            gui.add_log(f"[步骤完成] {step_name}", "success")
+            gui.add_log(tr("tc_step_done").format(step=step_name), "success")
             if hasattr(gui, 'viewport_dock') and gui.viewport_dock.isVisible():
                 gui.viewport_dock.refresh_from_workdir()
         else:
-            gui.add_log(f"[步骤失败] {step_name}", "error")
+            gui.add_log(tr("tc_step_failed").format(step=step_name), "error")
 
     def on_finished(self, success: bool) -> None:
         gui = self._gui
         self._heartbeat_timer.stop()
+        self._telemetry_tailer = None
+        self._active_step_name = ""
         if hasattr(gui, 'viewport_dock'):
             gui.viewport_dock.watcher.stop_watching()
             if gui.viewport_dock.isVisible():
@@ -274,24 +283,26 @@ class TaskCoordinator:
         gui.add_log(f"{'='*60}", "cmd")
         outcome = getattr(gui.worker, "outcome_status", "success" if success else "failed")
         if success and outcome == "success":
-            gui.add_log("任务成功完成!", "success")
+            gui.add_log(tr("tc_task_success"), "success")
             try:
-                wd = gui.path_edit.text().strip() if hasattr(gui, "path_edit") else ""
+                worker_wd = getattr(gui.worker, "work_dir", "") or ""
+                fallback_wd = gui.path_edit.text().strip() if hasattr(gui, "path_edit") else ""
+                wd = worker_wd or fallback_wd
                 if wd and os.path.isdir(wd) and "mdrun" in getattr(gui, "_current_command", ""):
                     logs = sorted(glob.glob(os.path.join(wd, "*.log")), key=os.path.getmtime, reverse=True)
                     if logs:
                         vres = validate_md_log(logs[0])
                         for issue in vres.issues:
                             lvl = "error" if issue.severity == "BLOCKED" else "warning"
-                            gui.add_log(f"[物理一致性检查] {issue.message}", lvl)
+                            gui.add_log(tr("tc_phys_check").format(msg=issue.message), lvl)
             except Exception:
                 pass
         elif outcome == "stopped":
-            gui.add_log("任务已被用户主动停止，现场工作文件与检查点已保留。", "warning")
+            gui.add_log(tr("tc_task_stopped"), "warning")
         elif outcome == "unknown":
-            gui.add_log("任务状态无法确认（未获取到有效退出码），请检查输出与日志。", "error")
+            gui.add_log(tr("tc_task_unknown"), "error")
         else:
-            gui.add_log("任务执行失败!", "error")
+            gui.add_log(tr("tc_task_failed"), "error")
             try:
                 cmd_text = getattr(gui, "_current_command", "") or ""
                 last_cmd = getattr(gui.worker, "last_cmd", "") or ""
@@ -301,13 +312,10 @@ class TaskCoordinator:
                     if captured_warnings:
                         gui._last_grompp_warnings = captured_warnings
                         gui.add_log("=" * 60, "warning")
-                        gui.add_log("【grompp 编译警告原文（已被 -maxwarn 安全策略拦截）】", "warning")
+                        gui.add_log(tr("tc_grompp_warn_banner"), "warning")
                         for w_txt in captured_warnings:
                             gui.add_log(w_txt, "warning")
-                        gui.add_log(
-                            "建议优先检查并修正拓扑/MDP 参数；若确有必要放行，请在「告警放行(-maxwarn)」设置阈值并填写确认理由。",
-                            "warning",
-                        )
+                        gui.add_log(tr("tc_grompp_warn_tip"), "warning")
                         gui.add_log("=" * 60, "warning")
             except Exception:
                 pass
@@ -371,7 +379,7 @@ class TaskCoordinator:
             if gui._recent_errors:
                 all_error_text = "\n".join(gui._recent_errors)
                 gui._last_diagnoses = gui._error_diagnoser.diagnose(all_error_text, gui._current_command)
-            else:
+            if not gui._last_diagnoses:
                 QMessageBox.information(
                     gui, tr("diag_no_errors_title"), tr("diag_no_errors_msg")
                 )
@@ -381,7 +389,7 @@ class TaskCoordinator:
     def stop_run(self) -> None:
         gui = self._gui
         if gui.worker and gui.worker.isRunning():
-            gui.add_log("正在停止当前任务...", "warning")
+            gui.add_log(tr("tc_stopping"), "warning")
             gui.worker.stop()
         else:
-            gui.add_log("当前没有运行中的任务", "info")
+            gui.add_log(tr("tc_no_running_task"), "info")
