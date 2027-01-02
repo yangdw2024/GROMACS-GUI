@@ -4,6 +4,7 @@
 数据提取线程（DataExtractorThread）
 """
 
+import math
 import os
 import re
 import subprocess
@@ -143,6 +144,11 @@ class DataExtractorThread(QThread):
         except Exception as e:
             raise Exception(tr("mon_ext_failed").format(err=str(e)))
         finally:
+            if process is not None and process.poll() is None:
+                try:
+                    kill_process_tree(process)
+                except Exception:
+                    pass
             if os.path.isfile(xvg_path):
                 try:
                     os.remove(xvg_path)
@@ -190,10 +196,12 @@ class DataExtractorThread(QThread):
 
             try:
                 t = float(parts[0])
-                if t <= self._last_time:
+                if not math.isfinite(t) or t <= self._last_time:
                     continue
 
                 row_vals = [(key, float(parts[col_idx + 1])) for col_idx, key in col_pairs]
+                if not all(math.isfinite(val) for _, val in row_vals):
+                    continue
                 result["time"].append(t)
                 for key, val in row_vals:
                     result[key].append(val)

@@ -2367,6 +2367,47 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "zh": "[双引擎] 已切换至 GROMACS (gmx)",
         "en": "[Dual-Engine] Switched to GROMACS (gmx)",
     },
+    # 37. GromacsWorker execution & lifecycle logs
+    "worker_empty_cmd_list": {
+        "zh": "[ERROR] 未提供任何可执行命令",
+        "en": "[ERROR] No executable commands were provided.",
+    },
+    "worker_empty_cmd": {
+        "zh": "[ERROR] 命令为空，无法启动进程",
+        "en": "[ERROR] Empty command; cannot launch process.",
+    },
+    "worker_mem_limit_win": {
+        "zh": "内存限制已启用: {gb} GB",
+        "en": "Memory limit enabled: {gb} GB",
+    },
+    "worker_mem_limit_posix": {
+        "zh": "POSIX 内存限制已启用 (RLIMIT_AS): {gb} GB",
+        "en": "POSIX memory limit enabled (RLIMIT_AS): {gb} GB",
+    },
+    "worker_stdin_warn": {
+        "zh": "[WARN] 写入stdin失败: {err}",
+        "en": "[WARN] Failed to write stdin: {err}",
+    },
+    "worker_stopped": {
+        "zh": "[STOPPED] 任务已被用户停止，现场文件已保留",
+        "en": "[STOPPED] Task stopped by user; working files preserved.",
+    },
+    "worker_rc_unknown": {
+        "zh": "[ERROR] 无法确认进程退出状态 (returncode=None)",
+        "en": "[ERROR] Unable to confirm process exit status (returncode=None)",
+    },
+    "worker_ok": {
+        "zh": "[OK] 命令执行成功 (returncode=0)",
+        "en": "[OK] Command succeeded (returncode=0)",
+    },
+    "worker_failed": {
+        "zh": "[ERROR] 命令执行失败 (returncode={rc})",
+        "en": "[ERROR] Command failed (returncode={rc})",
+    },
+    "worker_exception": {
+        "zh": "[ERROR] 执行异常: {err}",
+        "en": "[ERROR] Execution exception: {err}",
+    },
 }
 
 

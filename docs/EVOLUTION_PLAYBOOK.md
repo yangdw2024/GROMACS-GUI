@@ -601,3 +601,26 @@ Append-only log of autonomous evolution rounds.
   - `repo_redlines_audit.py . --strict`: PASS (`ERRORS=0 | WARNS=0`)
 - **Pattern Learned**: 跨服务共享缓存（如 `MainWindow._recent_errors` 被 `EventBus`、`add_log()` 与 `TaskCoordinator` 三方读写）必须强制单一类型契约（纯 `str`）与有界容量，否则任意异常事件都会在后续诊断阶段引发二次崩溃。
 - **Next Milestone Candidate**: 审查 `source/gui/services/config_state_service.py` 与 `source/gui/dialogs/simulation_monitor.py` 的残余异常边界/国际化细节，或扩展 `tests/scientific_validation/` 真实 GROMACS 2026.3 物理自检覆盖面。
+
+### Round 35 (2027-01-02) — GromacsWorker & DataExtractorThread 生命周期/边界/管道防泄漏加固与日志国际化
+- **Diagnosis**: 审查 `source/gui/workers/gromacs_worker.py` 与 `source/gui/workers/data_extractor.py` 发现 6 处底层执行稳定性与国际化缺陷：
+  1. `GromacsWorker.run()` 遇到空 `cmd_list` 会直接跳过循环并将 `outcome_status` 误判为 `"success"`；`_run_single()` 遇到空命令字符串或空列表会触发 `subprocess.Popen([])` 异常；
+  2. `_create_job_with_mem_limit()` 未校验 `mem_limit_gb` 的有限性与正数下限（`NaN`/`inf`/`<= 0` 在 Windows 下会异常或写入 0 字节限制）；
+  3. `_run_single()` 结束后未关闭 `proc.stdout` 且未清空 `self.process`，多步流水线存在文件句柄泄漏与 `stop()` 并发竞态风险；
+  4. `_emit_line()` 超过 2000 行后每行执行 `list.pop(0)`（$O(N)$ 拷贝），重负载 MD 日志吞吐下存在不必要开销；
+  5. `GromacsWorker` 的 8 处运行日志（内存限制、stdin 警告、停止、退出码、成功/失败/异常）全部硬编码中文，未接入 `i18n.tr()`；
+  6. `DataExtractorThread._parse_xvg()` 未过滤非有限数值（`NaN`/`inf`），爆炸模拟的 `.xvg` 点会污染 `CurveWidget`，且 `_extract_data()` 异常路径未确保清理仍在运行的子进程。
+- **Changes**:
+  - `source/gui/i18n.py`: 新增 `# 37. GromacsWorker execution & lifecycle logs`（10 对中英文 `worker_*` 键）。
+  - `source/gui/workers/gromacs_worker.py`: 明确拦截空命令列表与空单条命令并返回 `outcome_status="failed"`；统一 `_validated_mem_limit_bytes()` 校验有限正数内存上限；在 `_run_single()` 的 `finally` 中安全关闭 `stdout` 并清空 `self.process`，在 `stop()` 中快照局部 `proc` 消除竞态；将 `output_lines` 裁剪改为均摊切片；全面替换硬编码中文日志为 `tr("worker_*")`。
+  - `source/gui/workers/data_extractor.py`: `_parse_xvg()` 过滤非有限时间与能量值；`_extract_data()` 的 `finally` 在子进程仍存活时调用 `kill_process_tree()` 兜底清理。
+  - `tests/unit/test_workers_hardening.py`: 新增 4 项无头单测，覆盖空命令失败、英文日志/进程句柄清理/日志缓存有界、非法内存限制与 `stop()` 竞态防护，以及 `DataExtractorThread._parse_xvg()` 对 `NaN`/`inf` 行的过滤。
+- **Gate Results**:
+  - `ruff check source tests`: PASS (`All checks passed!`)
+  - `pytest tests/unit/test_workers_hardening.py tests/unit/test_validation.py -v`: PASS (`12 passed in 1.14s`)
+  - `pytest tests/unit -q` (offscreen): PASS (`395 passed in 370.71s`, 0 failed, 0 warnings)
+  - `source/gromacs_gui_v4.py --smoke-test` (offscreen): PASS (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`)
+  - `pytest tests/scientific_validation -v` (real GROMACS 2026.3): PASS (`7 passed in 2.90s`)
+  - `repo_redlines_audit.py . --strict`: PASS (`ERRORS=0 | WARNS=0`)
+- **Pattern Learned**: 后台执行线程（`GromacsWorker` / `DataExtractorThread`）必须将空输入显式判为失败、在 `finally` 中统一回收管道与子进程句柄，并对外部数值流（`NaN`/`inf`）做有限性过滤，才能同时防止假成功、FD 泄漏与实时曲线崩溃。
+- **Next Milestone Candidate**: 审查 `source/gui/dialogs/mdp_editor.py` / `mdp_codec_mixin.py` 的残余校验/国际化边界，或扩展 `tests/scientific_validation/` 真实 GROMACS 2026.3 物理自检覆盖面。

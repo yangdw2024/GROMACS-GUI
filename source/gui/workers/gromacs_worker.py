@@ -4,11 +4,13 @@
 GROMACS 命令执行线程（GromacsWorker）
 """
 
+import math
 import shlex
 import subprocess
 import sys
 import time
 
+from gui.i18n import tr
 from gui.qt_compat import pyqtSignal, QThread
 
 from core.io_safety import kill_process_tree
@@ -45,7 +47,13 @@ class GromacsWorker(QThread):
 
     def run(self):
         self._started_at = time.monotonic()
-        total = max(1, len(self.cmd_list))
+        if not self.cmd_list:
+            self.outcome_status = "failed"
+            self.log_signal.emit(tr("worker_empty_cmd_list"), "error")
+            self._close_job()
+            self.finished_signal.emit(False)
+            return
+        total = len(self.cmd_list)
         overall_success = True
         for idx, cmd in enumerate(self.cmd_list):
             if not self._is_running:
@@ -71,14 +79,26 @@ class GromacsWorker(QThread):
         self._close_job()
         self.finished_signal.emit(overall_success)
 
+    def _validated_mem_limit_bytes(self):
+        if self.mem_limit_gb is None:
+            return None
+        try:
+            gb = float(self.mem_limit_gb)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(gb) or gb <= 0:
+            return None
+        limit_bytes = int(gb * (1024 ** 3))
+        return limit_bytes if limit_bytes > 0 else None
+
     def _build_posix_mem_limit_preexec(self):
-        if sys.platform.startswith("win") or self.mem_limit_gb is None:
+        if sys.platform.startswith("win"):
+            return None
+        limit_bytes = self._validated_mem_limit_bytes()
+        if limit_bytes is None:
             return None
         try:
             import resource
-            limit_bytes = int(float(self.mem_limit_gb) * (1024 ** 3))
-            if limit_bytes <= 0:
-                return None
 
             def _apply_rlimit():
                 try:
@@ -93,7 +113,10 @@ class GromacsWorker(QThread):
             return None
 
     def _create_job_with_mem_limit(self):
-        if not sys.platform.startswith("win") or self.mem_limit_gb is None:
+        if not sys.platform.startswith("win"):
+            return None
+        mem_bytes = self._validated_mem_limit_bytes()
+        if mem_bytes is None:
             return None
         try:
             import ctypes
@@ -141,7 +164,7 @@ class GromacsWorker(QThread):
             if not job_handle:
                 return None
 
-            mem_bytes = int(self.mem_limit_gb * 1024 * 1024 * 1024)
+            # mem_bytes already validated above
             info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
             info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY
             info.ProcessMemoryLimit = mem_bytes
@@ -187,11 +210,16 @@ class GromacsWorker(QThread):
 
     def _run_single(self, cmd):
         if isinstance(cmd, list):
-            cmd_str = " ".join(str(x) for x in cmd)
-            cmd = [str(x) for x in cmd]
+            cmd = [str(x) for x in cmd if str(x)]
+            cmd_str = " ".join(cmd)
         else:
-            cmd_str = str(cmd)
-            cmd = shlex.split(cmd_str, posix=(not sys.platform.startswith("win")))
+            cmd_str = str(cmd or "").strip()
+            cmd = shlex.split(cmd_str, posix=(not sys.platform.startswith("win"))) if cmd_str else []
+
+        if not cmd:
+            self.outcome_status = "failed"
+            self.log_signal.emit(tr("worker_empty_cmd"), "error")
+            return False
 
         self.last_cmd = cmd_str
         self.log_signal.emit(f"[CMD] {cmd_str}", "info")
@@ -199,7 +227,7 @@ class GromacsWorker(QThread):
         if self._job_handle is None and self.mem_limit_gb is not None and sys.platform.startswith("win"):
             self._job_handle = self._create_job_with_mem_limit()
             if self._job_handle:
-                self.log_signal.emit(f"内存限制已启用: {self.mem_limit_gb} GB", "info")
+                self.log_signal.emit(tr("worker_mem_limit_win").format(gb=self.mem_limit_gb), "info")
 
         # 修复：根据是否提供stdin_input决定stdin参数
         # - 提供了stdin_input：使用PIPE并在启动后写入
@@ -231,7 +259,7 @@ class GromacsWorker(QThread):
             else:
                 posix_preexec = self._build_posix_mem_limit_preexec()
                 if posix_preexec is not None:
-                    self.log_signal.emit(f"POSIX 内存限制已启用 (RLIMIT_AS): {self.mem_limit_gb} GB", "info")
+                    self.log_signal.emit(tr("worker_mem_limit_posix").format(gb=self.mem_limit_gb), "info")
                 self.process = subprocess.Popen(
                     cmd,
                     cwd=self.work_dir,
@@ -254,7 +282,7 @@ class GromacsWorker(QThread):
                     self.process.stdin.write(self.stdin_input)
                     self.process.stdin.flush()
                 except Exception as e:
-                    self.log_signal.emit(f"[WARN] 写入stdin失败: {str(e)}", "warning")
+                    self.log_signal.emit(tr("worker_stdin_warn").format(err=str(e)), "warning")
                 finally:
                     try:
                         self.process.stdin.close()
@@ -277,32 +305,40 @@ class GromacsWorker(QThread):
 
             if not self._is_running or self.stopped_by_user:
                 self.outcome_status = "stopped"
-                self.log_signal.emit("[STOPPED] 任务已被用户停止，现场文件已保留", "warning")
+                self.log_signal.emit(tr("worker_stopped"), "warning")
                 return False
             if return_code is None:
                 self.outcome_status = "unknown"
-                self.log_signal.emit("[ERROR] 无法确认进程退出状态 (returncode=None)", "error")
+                self.log_signal.emit(tr("worker_rc_unknown"), "error")
                 return False
             if return_code == 0:
-                self.log_signal.emit("[OK] 命令执行成功 (returncode=0)", "success")
+                self.log_signal.emit(tr("worker_ok"), "success")
                 return True
             else:
                 self.outcome_status = "failed"
-                self.log_signal.emit(f"[ERROR] 命令执行失败 (returncode={return_code})", "error")
+                self.log_signal.emit(tr("worker_failed").format(rc=return_code), "error")
                 return False
 
         except Exception as e:
             self.outcome_status = "failed"
-            self.log_signal.emit(f"[ERROR] 执行异常: {str(e)}", "error")
+            self.log_signal.emit(tr("worker_exception").format(err=str(e)), "error")
             return False
+        finally:
+            proc = self.process
+            self.process = None
+            if proc is not None and getattr(proc, "stdout", None) is not None:
+                try:
+                    proc.stdout.close()
+                except Exception:
+                    pass
 
     def _emit_line(self, line):
         line = line.rstrip("\n\r")
         if not line:
             return
-        if len(self.output_lines) >= 2000:
-            self.output_lines.pop(0)
         self.output_lines.append(line)
+        if len(self.output_lines) > 2500:
+            del self.output_lines[:-2000]
         low = line.lower()
         if any(x in low for x in ["error", "fatal", "failed", "cannot", "unable", "segmentation"]):
             level = "error"
@@ -317,10 +353,11 @@ class GromacsWorker(QThread):
     def stop(self):
         self._is_running = False
         self.stopped_by_user = True
-        if self.process:
+        proc = self.process
+        if proc is not None:
             try:
                 # 优先尝试优雅终止，给GROMACS写入CPT检查点的时间
-                self.process.terminate()
-                self.process.wait(timeout=10)
+                proc.terminate()
+                proc.wait(timeout=10)
             except Exception:
-                kill_process_tree(self.process)
+                kill_process_tree(proc)
