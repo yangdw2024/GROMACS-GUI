@@ -4,6 +4,16 @@
 
 ---
 
+## [v4.4.9] - 2027-01-02
+
+Consolidates 38 commits (`+14,177 / -3,007` lines) of self-evolution hardening, modern GROMACS 2026+ parity, full EN/ZH i18n, and module decomposition since `v4.4.8`:
+
+- **Modern GROMACS 2026+ MDP Parity & Real `grompp` Regression**: Removed obsolete `nstcheckpoint` / `ns-type` keys, replaced deprecated `nstxtcout` → `nstxout-compressed` and `xtc-precision` → `compressed-x-precision`, corrected NVT/NPT `nsteps` scaling, defaulted `constraints = h-bonds` for 2 fs `dt`, canonicalized keys/combos with atomic writes in `MdpEditorDialog`, and verified all 7 full `mdp_builder` templates + all 9 editor presets under real GROMACS 2026 `grompp`.
+- **100% EN/ZH i18n Parity Across All 7 Tabs, Dialogs & Services**: Eliminated all 244 EN-mode Chinese leaks across Part 2–7 tabs via `i18n_bind.py`, and localized `MdpEditorDialog`, `SimulationMonitorDialog`, `CurveWidget`, `HelpDialog`, `CustomTemplateDialog`, `ErrorDiagnosisDialog`, `CapabilityNotice`, `ConfigStateService`, `SystemMaintenanceService`, `TaskCoordinator`, `WindowAssemblyMixin`, `DiagnosticsCleanupMixin`, and workers.
+- **Reliability, Atomic IO & Thread-Safety Hardening**: Hardened empty-cmd/memory/pipe lifecycles, NaN XVG filtering & legend-based column mapping (`DataExtractorThread`), corrupt JSON / out-of-range GPU IDs / atomic config saves (`ConfigStateService`), Qt thread safety & cross-platform file opener (`SystemMaintenanceService`), `AlertLevel.CRITICAL`, triclinic box visibility, `editconf` overwrite, custom PLUMED/ABF guards, and `deleteLater()` teardown to prevent O(N²) Qt CI timeouts.
+- **Zero-Warning Publication Plotting & OPV UX**: Normalized Unicode sub/superscripts to `dejavusans` mathtext for zero-warning Matplotlib output, added one-click Demo 02 (OPV) loader + reactive SA annealing status banner, and decomposed `MdTab` (`MdWorkflowPresetsMixin`, `<900` lines) and `viewport_dock.py` (`native_canvas.py`, `<700` lines).
+- **Repo Hygiene**: Removed remaining 11 hardcoded local paths from archive scripts/docs and migrated all 14 legacy unit tests to `qt_compat` (`0` bare `PyQt5` imports).
+
 ## [v4.4.8] - 2026-12-28
 
 - **Dual-Engine `MdEngineAdapter` (`GROMACS (gmx)` | `DynaMol (dynamol)`)**: Added `simulation/engine_adapter.py` with dynamic `DYNAMOL_BIN`/`PATH` probing, fail-closed executable validation (blocking workspace binaries), `dynamol.run_bundle.v1` manifest writer, and one-click GPU-resident in-situ solvent evaporation (`dynamol run --evap-z`) wired directly into `GromacsGUI` (`engine_backend_combo`) and `MdTab`.

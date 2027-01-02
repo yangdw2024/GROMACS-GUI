@@ -22,7 +22,7 @@ from typing import Optional, Sequence
 _PKG_DIR = Path(__file__).resolve().parent
 _SOURCE_ROOT = _PKG_DIR.parent
 _INTERNAL_SUBPKGS = frozenset({"core", "gui", "simulation", "plugins"})
-_FALLBACK_VERSION = "4.4.8"
+_FALLBACK_VERSION = "4.4.9"
 
 
 def _resolve_internal_root() -> str:

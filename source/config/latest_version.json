@@ -1,15 +1,15 @@
 {
-  "version": "4.4.8",
+  "version": "4.4.9",
   "channel": "stable",
-  "release_date": "2026-12-28",
+  "release_date": "2027-01-02",
   "changelog": [
+    "v4.4.9: GROMACS 2026+ MDP 全面现代对齐与真实 grompp 回归、全模块中英文 i18n 零泄漏、一键 Demo 02 OPV 加载器与 SA 响应式横幅、模块解耦及 20+ 项可靠性/原子写/线程安全修复",
     "v4.4.8: 新增 GROMACS (gmx) | DynaMol (dynamol) 双引擎适配器 MdEngineAdapter（原位 GPU 蒸发 + dynamol.run_bundle.v1 + telemetry.jsonl 实时遥测心跳）与 ecofig.style.v1 顶刊出图契约（okabe_ito / classic_br / acs_bold / nature_clean / transparent_pub / cn_thesis）",
     "v4.4.7: 新增可选 chemfiles/mdtraj C 扩展 .xtc 加速探测、3D 视口 3 万原子自动 LOD 保护与 MolNova GPU 引导、双 5 分钟零门槛端到端 Demo 数据包、JOSS 论文骨架及完整 PyPI/网站元数据对齐",
     "v4.4.6: 全量 31 个 GUI 模块接入 PySide6 (LGPL-3.0)/PyQt5 双栈、纯 Python 零误差 .xtc 轨迹解码与时间轴、有机分子/MolForge 体系一键导入、OpenSSH 超算推拉闭环及非遮蔽命名空间",
-    "v4.4.5: 新增可复现 HPC 作业包导出器（Slurm / PBS / POSIX Shell + 前置物理校验 + SHA-256 清单 + molnova.scene.v1 联合打包）",
-    "v4.4.4: 新增外挂式实时同步 3D 视口插件（内置交互 3D + MolNova GPU SSAO 预览/600 DPI 出图 + NDX 分组高亮 + OPV SA Z轴切割面双向调节 + 鉴权 WebSocket IPC）"
+    "v4.4.5: 新增可复现 HPC 作业包导出器（Slurm / PBS / POSIX Shell + 前置物理校验 + SHA-256 清单 + molnova.scene.v1 联合打包）"
   ],
   "release_notes": [
-    "v4.4.7: 新增可选 chemfiles/mdtraj .xtc C 扩展加速探测、3D 视口大体系自动 LOD 保护、2 个 5 分钟端到端 Demo 数据包、JOSS 论文初稿，并补全 PyPI URL/分类器与 GitHub Pages/README 全链路 v4.4.7 对齐"
+    "v4.4.9: 汇总 38 项提交（+14k/-3k 行）：现代 GROMACS 2026+ MDP 键对齐与真实 grompp 验证、全 7 大模块与弹窗 100% 中英文 i18n 零泄漏、一键 Demo 02 OPV 加载器与 SA 状态横幅、零警告 Unicode 出版级绘图、MdTab/ViewportDock 模块拆解与全量线程安全/原子写加固"
   ]
 }
