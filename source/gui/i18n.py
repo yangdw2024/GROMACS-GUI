@@ -1637,6 +1637,77 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     },
     "script_step_name": {"zh": "自定义脚本", "en": "Custom Script"},
     "script_log_running": {"zh": "运行 {stype}", "en": "Running {stype}"},
+    # 31. MmpbsaTab & TrajectoryTab logs/warnings
+    "traj_err_no_workdir": {
+        "zh": "错误: 工作目录未设置",
+        "en": "Error: Working directory is not set.",
+    },
+    "traj_warn_title": {"zh": "警告", "en": "Warning"},
+    "traj_warn_missing_xtc": {
+        "zh": "轨迹文件不存在: {path}",
+        "en": "Trajectory file does not exist: {path}",
+    },
+    "traj_warn_missing_tpr": {
+        "zh": "TPR文件不存在: {path}",
+        "en": "TPR file does not exist: {path}",
+    },
+    "traj_log_prep_start": {
+        "zh": "开始轨迹预处理流水线: {xtc} → {output}",
+        "en": "Starting trajectory preprocessing pipeline: {xtc} → {output}",
+    },
+    "traj_log_exec": {"zh": "执行: {cmd}", "en": "Executing: {cmd}"},
+    "traj_log_step_done": {"zh": "  ✓ {step} 完成", "en": "  ✓ {step} completed"},
+    "traj_log_unknown_err": {"zh": "未知错误", "en": "Unknown error"},
+    "traj_log_step_fail": {
+        "zh": "  ✗ {step} 失败: {err}",
+        "en": "  ✗ {step} failed: {err}",
+    },
+    "traj_log_step_exc": {
+        "zh": "  ✗ {step} 异常: {err}",
+        "en": "  ✗ {step} exception: {err}",
+    },
+    "traj_log_prep_done": {
+        "zh": "预处理完成: {output}",
+        "en": "Preprocessing completed: {output}",
+    },
+    "traj_err_unknown_tool": {
+        "zh": "未知轨迹工具: {key}",
+        "en": "Unknown trajectory tool: {key}",
+    },
+    "mmpbsa_warn_no_ndx": {
+        "zh": "未在 {path} 找到有效的索引组，请确认文件路径。",
+        "en": "No valid index groups found in {path}; please check the file path.",
+    },
+    "mmpbsa_log_ndx_done": {
+        "zh": "NDX 索引组扫描完成 ({count} 组): {summary}",
+        "en": "NDX index group scan completed ({count} groups): {summary}",
+    },
+    "mmpbsa_err_no_workdir": {
+        "zh": "错误: 工作目录未设置",
+        "en": "Error: Working directory is not set.",
+    },
+    "mmpbsa_err_missing_groups": {
+        "zh": "错误: 请明确填写受体与配体索引组编号。",
+        "en": "Error: Please specify both receptor and ligand index groups.",
+    },
+    "mmpbsa_grp_rec": {"zh": "受体组", "en": "Receptor group"},
+    "mmpbsa_grp_lig": {"zh": "配体组", "en": "Ligand group"},
+    "mmpbsa_err_invalid_group": {
+        "zh": "错误: {label} '{val}' 不存在于 {ndx} 中（可用组号: 0~{max_idx}）。",
+        "en": "Error: {label} '{val}' does not exist in {ndx} (available indices: 0~{max_idx}).",
+    },
+    "mmpbsa_err_sampling": {
+        "zh": "采样参数错误: {err}",
+        "en": "Sampling parameter error: {err}",
+    },
+    "mmpbsa_err_io": {
+        "zh": "写入 MMPBSA 配置文件失败: {err}",
+        "en": "Failed to write MMPBSA configuration file: {err}",
+    },
+    "mmpbsa_log_frames": {
+        "zh": "帧参数换算: startframe={start_f}, endframe={end_f}, interval={interval_f} (traj_dt={traj_dt} ps/frame), -cg {rec_grp} {lig_grp}",
+        "en": "Frame conversion: startframe={start_f}, endframe={end_f}, interval={interval_f} (traj_dt={traj_dt} ps/frame), -cg {rec_grp} {lig_grp}",
+    },
 }
 
 

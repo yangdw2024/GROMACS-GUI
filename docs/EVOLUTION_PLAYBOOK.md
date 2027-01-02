@@ -466,3 +466,24 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
 - **Next Candidate (Round 29)**: Audit `source/gui/tabs/mmpbsa_tab.py` and `source/gui/tabs/trajectory_tab.py` for hardcoded Chinese log/error prompts, English-mode parameter/group parsing parity, and headless unit test coverage (Priority 2).
+### Round 29 (2027-01-01): Fix TrajectoryTab Premature Temp-File Deletion & Cross-Language Config Recovery + Harden & Localize TrajectoryTab and MmpbsaTab
+- **Baseline**: `master` @ `a2656a5` (`ahead 23` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0/2` background slots active.
+- **Target (Priority 2 — Trajectory Preprocessing Pipeline Correctness, Config Resilience & Zero-Omission zh/en Parity)**: Fix a critical multi-step trajectory preprocessing bug and config/I/O/i18n defects in `source/gui/tabs/trajectory_tab.py` and `source/gui/tabs/mmpbsa_tab.py`, and add dedicated headless unit tests.
+- **Real Defects Uncovered & Fixed**:
+  - **Premature `_prep_*` temp-file deletion in `TrajectoryTab.run_preprocessing_pipeline()`**: Previously deleted `_prep_*` immediately at the end of loop iteration `i` before step `i+1` had read it as input; now collects all `_prep_*` outputs and cleans them up in a `finally:` block after the entire pipeline completes or aborts.
+  - **Cross-language `TrajectoryTab.set_config()` silent loss & corrupt-number crash**: `prep_pbc` and `prep_fit` previously matched only full localized labels via `findText()`, dropping settings when loading a config saved in the other language; added `_select_combo_by_text_or_token()` falling back to the leading GROMACS token (`mol`/`nojump`/`rot+trans`), plus finite `_safe_float()` guards for `prep_b`/`prep_e`/`prep_dt` and `os.path.isabs()` input-path handling.
+  - **Unhandled `OSError` & corrupt-config crashes in `MmpbsaTab`**: Wrapped `mmpbsa.in` and `mmpbsa_plot_spec.json` writes in `try ... except OSError` emitting localized error logs instead of crashing, and added `_safe_float()` / `_safe_int()` guards in `MmpbsaTab.set_config()`.
+  - **100% hardcoded Chinese warnings/logs in both tabs**: Added 22 paired zh/en keys (`traj_*` / `mmpbsa_*`) in `source/gui/i18n.py` and wired all warnings, error messages, NDX scan logs, and frame-conversion logs to `tr(...)`.
+- **Changes (4 code/test files + playbook)**:
+  - `source/gui/i18n.py`: added `# 31. MmpbsaTab & TrajectoryTab logs/warnings` (22 paired zh/en keys).
+  - `source/gui/tabs/trajectory_tab.py`: deferred `_prep_*` cleanup to `finally:`, added `_safe_float()` & `_select_combo_by_text_or_token()`, normalized `isabs` checks, and localized all warnings/logs.
+  - `source/gui/tabs/mmpbsa_tab.py`: added `OSError` write guard, `_safe_float()`/`_safe_int()` config guards, and localized all NDX/group/sampling/frame logs.
+  - `tests/unit/test_mmpbsa_and_trajectory_hardening.py`: added 4 headless unit tests covering multi-step `_prep_*` retention + `finally:` cleanup on success and midway failure, cross-language `set_config()` token recovery + corrupt numeric resilience, and `MmpbsaTab` English-mode i18n + `OSError` write guard + corrupt config resilience.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted tests (`pytest tests/unit/test_mmpbsa_and_trajectory_hardening.py tests/unit/test_mmpbsa_tab.py tests/unit/test_trajectory_tab.py -v`): **PASS** (`16 passed in 11.01s`).
+  - Real GROMACS 2026.3 scientific validation (`pytest tests/scientific_validation -v`): **PASS** (`7 passed in 3.04s`, `0` failed).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`374 passed in 321.57s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
+- **Next Candidate (Round 30)**: Audit `source/gui/tabs/structure_tab.py` and `source/gui/tabs/advanced_tab.py` for hardcoded Chinese warnings/logs, config/path resilience, and English-mode i18n parity with dedicated headless unit tests (Priority 2).

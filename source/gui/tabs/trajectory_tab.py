@@ -11,6 +11,7 @@ Part 4: 轨迹预处理与轨迹工具独立页面组件
    下拉项首 token（mol / rot+trans 等）参与命令拼装，翻译不改变生成的 GROMACS 命令
 """
 
+import math
 import os
 import subprocess
 from typing import Optional, Callable
@@ -30,6 +31,32 @@ from gui.i18n import tr
 from gui.i18n_bind import (
     bind_items, bind_placeholder, bind_suffix, bind_text, bind_tooltip, retranslate_tree,
 )
+
+def _safe_float(val) -> Optional[float]:
+    if isinstance(val, bool) or val is None:
+        return None
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return None
+    return num if math.isfinite(num) else None
+
+
+def _select_combo_by_text_or_token(combo: QComboBox, raw_val) -> None:
+    text = str(raw_val).strip()
+    if not text:
+        return
+    idx = combo.findText(text)
+    if idx >= 0:
+        combo.setCurrentIndex(idx)
+        return
+    token = text.split()[0].lower()
+    for i in range(combo.count()):
+        item_text = combo.itemText(i).strip()
+        if item_text and item_text.split()[0].lower() == token:
+            combo.setCurrentIndex(i)
+            return
+
 
 class TrajectoryTab(QWidget):
     """Part 4: 轨迹处理与预处理流水线独立页面组件
@@ -256,7 +283,7 @@ class TrajectoryTab(QWidget):
         """一键执行轨迹预处理五步法"""
         wd = self._get_work_dir()
         if not wd:
-            self.log_requested.emit("错误: 工作目录未设置", "error")
+            self.log_requested.emit(tr("traj_err_no_workdir"), "error")
             return
 
         gmx = self._get_gmx_path()
@@ -264,12 +291,22 @@ class TrajectoryTab(QWidget):
         tpr = self.traj_tpr.text().strip() or "md.tpr"
         ndx = self.traj_index.text().strip()
 
-        # 检查输入文件
-        if not os.path.exists(os.path.join(wd, xtc)):
-            QMessageBox.warning(self, "警告", f"轨迹文件不存在: {xtc}")
+        # 检查输入文件（兼容绝对路径与相对路径）
+        xtc_path = xtc if os.path.isabs(xtc) else os.path.join(wd, xtc)
+        tpr_path = tpr if os.path.isabs(tpr) else os.path.join(wd, tpr)
+        if not os.path.exists(xtc_path):
+            QMessageBox.warning(
+                self,
+                tr("traj_warn_title"),
+                tr("traj_warn_missing_xtc").format(path=xtc),
+            )
             return
-        if not os.path.exists(os.path.join(wd, tpr)):
-            QMessageBox.warning(self, "警告", f"TPR文件不存在: {tpr}")
+        if not os.path.exists(tpr_path):
+            QMessageBox.warning(
+                self,
+                tr("traj_warn_title"),
+                tr("traj_warn_missing_tpr").format(path=tpr),
+            )
             return
 
         params = {
@@ -284,58 +321,85 @@ class TrajectoryTab(QWidget):
         }
         commands = build_preprocessing_commands(gmx, params)
 
-        self.log_requested.emit(f"开始轨迹预处理流水线: {xtc} → {params['output']}", "info")
-        for i, (cmd, step_name, echo_prefix, out_file) in enumerate(commands, 1):
-            self.log_requested.emit(f"[{i}/{len(commands)}] {step_name}", "info")
-            if echo_prefix:
-                # 安全解析 "echo 0 0 | " 形式为 stdin 文本，禁止 shell=True
-                cleaned = echo_prefix.strip().rstrip("|").strip()
-                if cleaned.lower().startswith("echo "):
-                    cleaned = cleaned[5:].strip()
-                stdin_text = "\n".join(cleaned.split()) + "\n" if cleaned else None
-                self.log_requested.emit(f"执行: {' '.join(str(x) for x in cmd)}", "cmd")
-                try:
-                    startupinfo = None
-                    if os.name == "nt":
-                        startupinfo = subprocess.STARTUPINFO()
-                        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-                    result = subprocess.run(
-                        [str(x) for x in cmd],
-                        input=stdin_text,
-                        shell=False,
-                        cwd=wd,
-                        capture_output=True,
-                        text=True,
-                        encoding="utf-8",
-                        errors="replace",
-                        timeout=3600,
-                        startupinfo=startupinfo,
+        self.log_requested.emit(
+            tr("traj_log_prep_start").format(xtc=xtc, output=params["output"]),
+            "info",
+        )
+        temp_files = []
+        try:
+            for i, (cmd, step_name, echo_prefix, out_file) in enumerate(commands, 1):
+                self.log_requested.emit(f"[{i}/{len(commands)}] {step_name}", "info")
+                if out_file.startswith("_prep_"):
+                    temp_files.append(os.path.join(wd, out_file))
+                if echo_prefix:
+                    # 安全解析 "echo 0 0 | " 形式为 stdin 文本，禁止 shell=True
+                    cleaned = echo_prefix.strip().rstrip("|").strip()
+                    if cleaned.lower().startswith("echo "):
+                        cleaned = cleaned[5:].strip()
+                    stdin_text = "\n".join(cleaned.split()) + "\n" if cleaned else None
+                    self.log_requested.emit(
+                        tr("traj_log_exec").format(cmd=" ".join(str(x) for x in cmd)),
+                        "cmd",
                     )
-                    if result.returncode == 0:
-                        self.log_requested.emit(f"  ✓ {step_name} 完成", "success")
-                    else:
-                        err = result.stderr[:500] if result.stderr else "未知错误"
-                        self.log_requested.emit(f"  ✗ {step_name} 失败: {err}", "error")
+                    try:
+                        startupinfo = None
+                        if os.name == "nt":
+                            startupinfo = subprocess.STARTUPINFO()
+                            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                        result = subprocess.run(
+                            [str(x) for x in cmd],
+                            input=stdin_text,
+                            shell=False,
+                            cwd=wd,
+                            capture_output=True,
+                            text=True,
+                            encoding="utf-8",
+                            errors="replace",
+                            timeout=3600,
+                            startupinfo=startupinfo,
+                        )
+                        if result.returncode == 0:
+                            self.log_requested.emit(
+                                tr("traj_log_step_done").format(step=step_name),
+                                "success",
+                            )
+                        else:
+                            err = (
+                                result.stderr[:500]
+                                if result.stderr
+                                else tr("traj_log_unknown_err")
+                            )
+                            self.log_requested.emit(
+                                tr("traj_log_step_fail").format(step=step_name, err=err),
+                                "error",
+                            )
+                            return
+                    except Exception as e:
+                        self.log_requested.emit(
+                            tr("traj_log_step_exc").format(step=step_name, err=str(e)),
+                            "error",
+                        )
                         return
-                except Exception as e:
-                    self.log_requested.emit(f"  ✗ {step_name} 异常: {str(e)}", "error")
-                    return
-            else:
-                self.run_requested.emit([cmd], wd, step_name)
+                else:
+                    self.run_requested.emit([cmd], wd, step_name)
+        finally:
+            # 仅在整条流水线结束或中止后统一清理 _prep_* 中间文件，避免误删下一步输入
+            for tmp_path in temp_files:
+                if os.path.exists(tmp_path):
+                    try:
+                        os.remove(tmp_path)
+                    except OSError:
+                        pass
 
-            # 清理中间文件
-            if out_file.startswith("_prep_") and os.path.exists(os.path.join(wd, out_file)):
-                try:
-                    os.remove(os.path.join(wd, out_file))
-                except Exception:
-                    pass
-
-        self.log_requested.emit(f"预处理完成: {params['output']}", "success")
+        self.log_requested.emit(
+            tr("traj_log_prep_done").format(output=params["output"]),
+            "success",
+        )
 
     def run_trajectory_tool(self, key: str):
         wd = self._get_work_dir()
         if not wd:
-            self.log_requested.emit("错误: 工作目录未设置", "error")
+            self.log_requested.emit(tr("traj_err_no_workdir"), "error")
             return
 
         gmx = self._get_gmx_path()
@@ -346,7 +410,10 @@ class TrajectoryTab(QWidget):
             "ndx": self.traj_index.text().strip(),
         }
         if key not in self.traj_widgets:
-            self.log_requested.emit(f"未知轨迹工具: {key}", "error")
+            self.log_requested.emit(
+                tr("traj_err_unknown_tool").format(key=key),
+                "error",
+            )
             return
 
         w = self.traj_widgets[key]
@@ -354,7 +421,10 @@ class TrajectoryTab(QWidget):
 
         result = build_trajectory_tool_command(key, gmx, files, opt)
         if result is None:
-            self.log_requested.emit(f"未知轨迹工具: {key}", "error")
+            self.log_requested.emit(
+                tr("traj_err_unknown_tool").format(key=key),
+                "error",
+            )
             return
         cmd, step_name = result
         self.run_requested.emit([cmd], wd, step_name)
@@ -397,23 +467,25 @@ class TrajectoryTab(QWidget):
         if "traj_index" in data:
             self.traj_index.setText(str(data["traj_index"]))
         if "prep_pbc" in data:
-            idx = self.prep_pbc.findText(str(data["prep_pbc"]))
-            if idx >= 0:
-                self.prep_pbc.setCurrentIndex(idx)
+            _select_combo_by_text_or_token(self.prep_pbc, data["prep_pbc"])
         if "prep_center" in data:
             self.prep_center.setText(str(data["prep_center"]))
         if "prep_fit" in data:
-            idx = self.prep_fit.findText(str(data["prep_fit"]))
-            if idx >= 0:
-                self.prep_fit.setCurrentIndex(idx)
+            _select_combo_by_text_or_token(self.prep_fit, data["prep_fit"])
         if "prep_fit_ref" in data:
             self.prep_fit_ref.setText(str(data["prep_fit_ref"]))
         if "prep_b" in data:
-            self.prep_b.setValue(float(data["prep_b"]))
+            val = _safe_float(data["prep_b"])
+            if val is not None:
+                self.prep_b.setValue(val)
         if "prep_e" in data:
-            self.prep_e.setValue(float(data["prep_e"]))
+            val = _safe_float(data["prep_e"])
+            if val is not None:
+                self.prep_e.setValue(val)
         if "prep_dt" in data:
-            self.prep_dt.setValue(float(data["prep_dt"]))
+            val = _safe_float(data["prep_dt"])
+            if val is not None:
+                self.prep_dt.setValue(val)
         if "prep_output" in data:
             self.prep_output.setText(str(data["prep_output"]))
         if "tools" in data and isinstance(data["tools"], dict):

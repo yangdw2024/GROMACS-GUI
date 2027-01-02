@@ -10,6 +10,7 @@ Part 6: MMPBSA 结合自由能计算独立页面组件 (已完整治理 Issue #5
 """
 
 import json
+import math
 import os
 from typing import Optional, Callable
 
@@ -26,7 +27,27 @@ from simulation.analysis import (
     detect_gmx_mmpbsa_runner,
     parse_ndx_groups,
 )
+from gui.i18n import tr
 from gui.i18n_bind import bind_suffix, bind_text, bind_tooltip, retranslate_tree
+
+
+def _safe_float(val) -> Optional[float]:
+    if isinstance(val, bool) or val is None:
+        return None
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return None
+    return num if math.isfinite(num) else None
+
+
+def _safe_int(val) -> Optional[int]:
+    if isinstance(val, bool) or val is None:
+        return None
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return None
 
 
 class MmpbsaTab(QWidget):
@@ -206,10 +227,16 @@ class MmpbsaTab(QWidget):
         ndx_path = ndx_name if os.path.isabs(ndx_name) else os.path.join(wd, ndx_name)
         groups = parse_ndx_groups(ndx_path)
         if not groups:
-            self.log_requested.emit(f"未在 {ndx_path} 找到有效的索引组，请确认文件路径。", "warning")
+            self.log_requested.emit(
+                tr("mmpbsa_warn_no_ndx").format(path=ndx_path),
+                "warning",
+            )
             return []
         summary = ", ".join(f"{idx}:{name}" for idx, name in groups)
-        self.log_requested.emit(f"NDX 索引组扫描完成 ({len(groups)} 组): {summary}", "info")
+        self.log_requested.emit(
+            tr("mmpbsa_log_ndx_done").format(count=len(groups), summary=summary),
+            "info",
+        )
         return groups
 
     def run_mmpbsa(self):
@@ -233,7 +260,7 @@ class MmpbsaTab(QWidget):
         rec_grp = self.mmpbsa_rec_group.text().strip()
         lig_grp = self.mmpbsa_lig_group.text().strip()
         if not rec_grp or not lig_grp:
-            self.log_requested.emit("错误: 请明确填写受体与配体索引组编号。", "error")
+            self.log_requested.emit(tr("mmpbsa_err_missing_groups"), "error")
             return
 
         # 若 NDX 存在且用户输入为数字，校验证实索引组号有效
@@ -242,11 +269,19 @@ class MmpbsaTab(QWidget):
             groups = parse_ndx_groups(ndx_path)
             valid_ids = {str(idx) for idx, _ in groups}
             valid_names = {name for _, name in groups}
-            for label, val in [("受体组", rec_grp), ("配体组", lig_grp)]:
+            for label, val in [
+                (tr("mmpbsa_grp_rec"), rec_grp),
+                (tr("mmpbsa_grp_lig"), lig_grp),
+            ]:
                 if val not in valid_ids and val not in valid_names:
                     self.log_requested.emit(
-                        f"错误: {label} '{val}' 不存在于 {files['ndx']} 中（可用组号: 0~{max(0, len(groups)-1)}）。",
-                        "error"
+                        tr("mmpbsa_err_invalid_group").format(
+                            label=label,
+                            val=val,
+                            ndx=files["ndx"],
+                            max_idx=max(0, len(groups) - 1),
+                        ),
+                        "error",
                     )
                     return
 
@@ -259,7 +294,10 @@ class MmpbsaTab(QWidget):
                 self.mmpbsa_traj_dt.value()
             )
         except ValueError as exc:
-            self.log_requested.emit(f"采样参数错误: {exc}", "error")
+            self.log_requested.emit(
+                tr("mmpbsa_err_sampling").format(err=exc),
+                "error",
+            )
             return
 
         mmpbsa_in_content = build_mmpbsa_input_file({
@@ -268,17 +306,24 @@ class MmpbsaTab(QWidget):
             "interval": interval_f,
         })
         mmpbsa_in_path = os.path.join(wd, "mmpbsa.in")
-        with open(mmpbsa_in_path, "w", encoding="utf-8") as f:
-            f.write(mmpbsa_in_content)
-
-        # 保存绘图导出偏好设置，供后处理读取
         plot_spec_path = os.path.join(wd, "mmpbsa_plot_spec.json")
-        with open(plot_spec_path, "w", encoding="utf-8") as f:
-            json.dump({
-                "format": self.mmpbsa_fmt.currentText(),
-                "width_inch": self.mmpbsa_width.value(),
-                "height_inch": self.mmpbsa_height.value(),
-            }, f, indent=2)
+        try:
+            with open(mmpbsa_in_path, "w", encoding="utf-8") as f:
+                f.write(mmpbsa_in_content)
+
+            # 保存绘图导出偏好设置，供后处理读取
+            with open(plot_spec_path, "w", encoding="utf-8") as f:
+                json.dump({
+                    "format": self.mmpbsa_fmt.currentText(),
+                    "width_inch": self.mmpbsa_width.value(),
+                    "height_inch": self.mmpbsa_height.value(),
+                }, f, indent=2)
+        except OSError as exc:
+            self.log_requested.emit(
+                tr("mmpbsa_err_io").format(err=exc),
+                "error",
+            )
+            return
 
         options = {
             "input_file": "mmpbsa.in",
@@ -292,9 +337,15 @@ class MmpbsaTab(QWidget):
         self.log_requested.emit("=" * 60, "cmd")
         self.log_requested.emit(f"{step_name} | {env_msg}", "cmd")
         self.log_requested.emit(
-            f"帧参数换算: startframe={start_f}, endframe={end_f or 'END'}, interval={interval_f} "
-            f"(traj_dt={self.mmpbsa_traj_dt.value()} ps/frame), -cg {rec_grp} {lig_grp}",
-            "info"
+            tr("mmpbsa_log_frames").format(
+                start_f=start_f,
+                end_f=end_f or "END",
+                interval_f=interval_f,
+                traj_dt=self.mmpbsa_traj_dt.value(),
+                rec_grp=rec_grp,
+                lig_grp=lig_grp,
+            ),
+            "info",
         )
         self.log_requested.emit("=" * 60, "cmd")
 
@@ -336,24 +387,26 @@ class MmpbsaTab(QWidget):
             self.mmpbsa_rec_group.setText(str(data["rec_group"]))
         if "lig_group" in data:
             self.mmpbsa_lig_group.setText(str(data["lig_group"]))
-        if "start" in data:
-            self.mmpbsa_start.setValue(float(data["start"]))
-        if "end" in data:
-            self.mmpbsa_end.setValue(float(data["end"]))
-        if "interval" in data:
-            self.mmpbsa_interval.setValue(float(data["interval"]))
-        if "traj_dt" in data:
-            self.mmpbsa_traj_dt.setValue(float(data["traj_dt"]))
+        for key, spin in [
+            ("start", self.mmpbsa_start),
+            ("end", self.mmpbsa_end),
+            ("interval", self.mmpbsa_interval),
+            ("traj_dt", self.mmpbsa_traj_dt),
+            ("width", self.mmpbsa_width),
+            ("height", self.mmpbsa_height),
+        ]:
+            if key in data:
+                val = _safe_float(data[key])
+                if val is not None:
+                    spin.setValue(val)
         if "nt" in data:
-            self.mmpbsa_nt.setValue(int(data["nt"]))
+            val = _safe_int(data["nt"])
+            if val is not None:
+                self.mmpbsa_nt.setValue(val)
         if "fmt" in data:
             idx = self.mmpbsa_fmt.findText(str(data["fmt"]))
             if idx >= 0:
                 self.mmpbsa_fmt.setCurrentIndex(idx)
-        if "width" in data:
-            self.mmpbsa_width.setValue(float(data["width"]))
-        if "height" in data:
-            self.mmpbsa_height.setValue(float(data["height"]))
 
     def retranslate_ui(self, lang: str):
         """刷新本页全部可见文案（横幅 / 分组 / 字段标签 / tooltip / 单位后缀 / 按钮）。"""
