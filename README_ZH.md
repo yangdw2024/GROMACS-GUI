@@ -80,19 +80,45 @@ gromacs-gui-hpc-bundle --work-dir ./demo02_work --output demo02_opv_sa.zip --job
 
 ---
 
-## 界面实测与出版级图表
+## 实机录屏与全功能截图
 
 <p align="center">
-  <img src="./docs/images/ui_workbench_en.png" width="32%" alt="GROMACS-GUI 现代化深色工作台" />
-  <img src="./docs/images/ui_analysis_light.png" width="32%" alt="GROMACS-GUI 结果分析浅色界面" />
-  <img src="./docs/images/ui_theme_ivory.png" width="32%" alt="GROMACS-GUI 象牙论文纸主题" />
+  <img src="./docs/assets/demo_walkthrough.gif" width="900" alt="GROMACS-GUI v4.4.9 实机演示录屏：工作流预设、旋转 3D SA Z 轴切割面、多 ITP 导入、PLUMED、多主题与 ecofig.style.v1 出图" />
+  <br/>
+  <sub>18 秒原生 Windows PySide6 v4.4.9 实机录屏 · <a href="./docs/assets/demo_walkthrough.mp4">观看高清 MP4（591 KB）</a></sub>
 </p>
 
-内置 `ecofig.style.v1` 出版级绘图引擎直接从真实 `.xvg` 数据生成**零警告**双面板矢量图（内置 `okabe_ito`、`classic_br`、OPV、Nature、Adv. Mater.、JACS、Science 配色，支持 600 DPI PNG + 矢量 SVG/PDF + CSV/LaTeX/JSON 导出）：
+<table align="center">
+  <tr>
+    <td align="center" width="33%"><img src="./docs/images/ui_workbench_en.png" alt="Part 1 MD 模拟与工作流预设" /><br/><sub><b>Part 1 · MD 模拟与预设</b><br/>OPV 薄膜 · 溶液 · 蛋白 · 内置 Demo 02</sub></td>
+    <td align="center" width="33%"><img src="./docs/images/ui_viewport_3d.png" alt="实时 3D 视口与 SA Z 轴切割面" /><br/><sub><b>实时 3D 视口 · SA 切割面</b><br/>零依赖 .xtc · ≥3 万原子 LOD · MolNova</sub></td>
+    <td align="center" width="33%"><img src="./docs/images/ui_structure_itp.png" alt="Part 2 结构准备与多 ITP 导入器" /><br/><sub><b>Part 2 · 多 .itp 自动合并</b><br/>抽提去重 [ atomtypes ] · MolForge 包</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="./docs/images/ui_advanced_plumed.png" alt="Part 3 增强采样伞形采样 WHAM PLUMED" /><br/><sub><b>Part 3 · 增强采样</b><br/>伞形采样 · WHAM · PLUMED · ABF</sub></td>
+    <td align="center" width="33%"><img src="./docs/images/ui_analysis_light.png" alt="Part 5 结果分析浅色主题" /><br/><sub><b>Part 5 · 结果分析（浅色）</b><br/>RMSD · RDF · 能量 · 中英无缝切换</sub></td>
+    <td align="center" width="33%"><img src="./docs/images/ui_mmpbsa_emerald.png" alt="Part 6 MM/PBSA 翡翠主题" /><br/><sub><b>Part 6 · MM/PBSA（翡翠）</b><br/>动态 .ndx 读组 · 科学适用提示</sub></td>
+  </tr>
+</table>
 
 <p align="center">
-  <img src="./docs/assets/demo_ecofig_preview.svg" width="900" alt="基于 Demo 01 与 Demo 02 真实数据生成的 ecofig.style.v1 出版级双面板图" />
+  <img src="./docs/images/ui_theme_ivory.png" width="49%" alt="象牙论文纸主题（中文界面）" />
+  <img src="./docs/assets/demo_ecofig_preview.svg" width="49%" alt="基于 Demo 01 与 Demo 02 真实数据生成的 ecofig.style.v1 出版级双面板图" />
 </p>
+
+---
+
+## 开箱即用科研生态
+
+`GROMACS-GUI` 既可独立开箱即用，也可通过轻量级纯 JSON 契约无缝串联整个有机光电与计算化学开源工具链（零强耦合、零捆绑 GPL 二进制）：
+
+| 阶段 | 协同工具 | 互通契约 | 开箱即用自动化体验 |
+| :--- | :--- | :--- | :--- |
+| **1. 建模与力场导入** | [`MolForge`](https://github.com/yangdw2024/MolForge) · Sobtop · ACPYPE | `dynamol.run_bundle.v1` / `.itp + .gro` | 一键导入并自动抽提去重 `[ atomtypes ]`、检测 LJ 冲突与净电荷 |
+| **2. 量化参数供给** | [`CalChem`](https://github.com/yangdw2024/CalChem) | `opv.qc_couplings.v1` / RESP `.itp` | 将精准电荷与二聚体耦合直接衔接至下游 MD 与传输计算 |
+| **3. 双引擎 MD 调度** | **`GROMACS-GUI v4.4.9`** | `MdEngineAdapter` + `telemetry.jsonl` | 一键切换 `GROMACS (gmx)` / `DynaMol (CUDA)`，默认 `-maxwarn 0` 与 SHA-256 清单 |
+| **4. GPU 出版级 3D** | [`MolNova`](https://github.com/yangdw2024/MolNova) | `molnova.scene.v1` | 大体系薄膜（5 万–30 万+ 原子）可从 3D 视口一键移交 GPU 渲染 |
+| **5. 顶刊 2D 图表** | [`WaveCraft`](https://github.com/yangdw2024/WaveCraft) | `ecofig.style.v1` | 零警告导出 600 DPI PNG + 矢量 SVG/PDF + Origin CSV / LaTeX 表格 |
 
 ---
 

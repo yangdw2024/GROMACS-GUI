@@ -316,7 +316,7 @@
       </div>
     </section>
 
-    <!-- Visual Showcase & Real ecofig Chart -->
+    <!-- Visual Showcase, Walkthrough Video & Real ecofig Chart -->
     <section id="showcase">
       <div class="wrap">
         <div class="section-head">
@@ -324,14 +324,39 @@
           <h2 class="sec-title" data-i18n="s_title"></h2>
           <p class="sec-sub" data-i18n="s_sub"></p>
         </div>
-        <div class="media-box" style="margin-bottom:20px;">
-          <img src="./assets/demo_ecofig_preview.svg" alt="ecofig.style.v1 two-panel figure from Demo 01 and Demo 02" style="background:#ffffff;" />
-          <div class="media-cap" data-i18n="fig_cap"></div>
+        <div class="media-box" style="margin-bottom:22px;">
+          <video controls autoplay loop muted playsinline poster="./images/ui_workbench_en.png" style="width:100%;display:block;background:#071019;">
+            <source src="./assets/demo_walkthrough.mp4" type="video/mp4" />
+          </video>
+          <div class="media-cap" data-i18n="vid_cap"></div>
+        </div>
+        <div class="grid-3" style="margin-bottom:22px;">
+          <div class="media-box"><img src="./images/ui_workbench_en.png" alt="Part 1 MD Simulation" /><div class="media-cap">Part 1 · MD &amp; Workflow Presets</div></div>
+          <div class="media-box"><img src="./images/ui_viewport_3d.png" alt="Live 3D Viewport with SA Z-Cutting Plane" /><div class="media-cap">Live 3D Viewport · SA Z-Plane</div></div>
+          <div class="media-box"><img src="./images/ui_structure_itp.png" alt="Part 2 Multi-ITP Importer" /><div class="media-cap">Part 2 · Multi-.itp Importer</div></div>
+          <div class="media-box"><img src="./images/ui_advanced_plumed.png" alt="Part 3 Enhanced Sampling" /><div class="media-cap">Part 3 · Umbrella / WHAM / PLUMED</div></div>
+          <div class="media-box"><img src="./images/ui_analysis_light.png" alt="Part 5 Analysis Light Theme" /><div class="media-cap">Part 5 · Analysis (Light Theme)</div></div>
+          <div class="media-box"><img src="./images/ui_mmpbsa_emerald.png" alt="Part 6 MM/PBSA Emerald Theme" /><div class="media-cap">Part 6 · MM/PBSA (Emerald)</div></div>
+        </div>
+        <div class="grid-2">
+          <div class="media-box"><img src="./images/ui_theme_ivory.png" alt="Ivory Paper Theme (Chinese)" /><div class="media-cap">Ivory Paper Theme · 100% ZH/EN i18n</div></div>
+          <div class="media-box"><img src="./assets/demo_ecofig_preview.svg" alt="ecofig.style.v1 two-panel figure from Demo 01 and Demo 02" style="background:#ffffff;padding:8px;" /><div class="media-cap" data-i18n="fig_cap"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Out-of-the-Box Ecosystem -->
+    <section id="ecosystem" style="padding-top:16px;">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker" data-i18n="eco_kicker"></span>
+          <h2 class="sec-title" data-i18n="eco_title"></h2>
+          <p class="sec-sub" data-i18n="eco_sub"></p>
         </div>
         <div class="grid-3">
-          <div class="media-box"><img src="./images/ui_workbench_en.png" alt="Dark Workbench" /><div class="media-cap">Modern Dark · EN</div></div>
-          <div class="media-box"><img src="./images/ui_analysis_light.png" alt="Light Analysis" /><div class="media-cap">Scientific Light · Analysis</div></div>
-          <div class="media-box"><img src="./images/ui_theme_ivory.png" alt="Ivory Paper Theme" /><div class="media-cap">Ivory Paper Theme</div></div>
+          <article class="card"><span class="card-num">UPSTREAM</span><h3>MolForge &amp; CalChem</h3><p data-i18n="eco_up"></p></article>
+          <article class="card"><span class="card-num">ORCHESTRATION</span><h3>GROMACS · DynaMol</h3><p data-i18n="eco_mid"></p></article>
+          <article class="card"><span class="card-num">PUBLICATION</span><h3>MolNova &amp; WaveCraft</h3><p data-i18n="eco_dn"></p></article>
         </div>
       </div>
     </section>
@@ -455,8 +480,13 @@
         c4_t: "HPC 打包与 OpenSSH", c4_d: "一键生成 submit.slurm / submit.pbs / run_local.sh、SHA256SUMS.txt 与防路径穿越校验。",
         c5_t: "ecofig.style.v1 出图", c5_d: "内置 okabe_ito / acs_bold / nature_clean 预设，零警告 Unicode 数学排版，同步导出 600 DPI PNG + SVG/PDF。",
         c6_t: "gmx_MMPBSA 辅助", c6_d: "实验性自由能界面：时间(ps)→1-based 帧换算与动态 .ndx 读组（有机共混需自行核对介电常数与半径）。",
-        s_kicker: "VISUALS & FIGURES", s_title: "真实界面与出版级图表", s_sub: "下方双面板图直接由 Demo 01/02 真实数据经 ecofig.style.v1 引擎零警告导出。",
-        fig_cap: "demo_ecofig_preview.svg · okabe_ito + acs_bold · Zero Matplotlib glyph warnings",
+        s_kicker: "VISUALS & WALKTHROUGH", s_title: "实机录屏与全功能截图", s_sub: "18 秒实机演示（含旋转 3D SA 切割面）与 8 张最新 v4.4.9 原生窗口截图。",
+        vid_cap: "demo_walkthrough.mp4 · 18s 原生 Windows PySide6 v4.4.9 实机录屏（591 KB）",
+        fig_cap: "demo_ecofig_preview.svg · okabe_ito + acs_bold · Zero Matplotlib warnings",
+        eco_kicker: "OUT-OF-THE-BOX ECOSYSTEM", eco_title: "开箱即用科研生态", eco_sub: "既可独立运行，也可通过纯 JSON 契约零摩擦串联整套开源计算化学工具链。",
+        eco_up: "一键导入 MolForge (dynamol.run_bundle.v1) / Sobtop / ACPYPE 目录，自动抽提去重 [ atomtypes ] 并衔接 CalChem 电荷参数。",
+        eco_mid: "统一 MdEngineAdapter 支持 GROMACS (gmx) 与 DynaMol (CUDA 原位蒸发) 自由切换，实时消费 telemetry.jsonl 心跳。",
+        eco_dn: "一键写出 molnova.scene.v1 移交 MolNova 做 30 万原子 GPU 渲染，按 WaveCraft ecofig.style.v1 导出 600 DPI 矢量图。",
         v_kicker: "VERIFICATION", v_title: "实测验证基线", v_sub: "单元测试通过 ≠ 物理收敛；以下为仓库可复现自动化与真实 GROMACS 2026 回归记录。",
         vt_h1: "维度", vt_h2: "命令 / 模块", vt_h3: "实测结果",
         dl_title: "选择适合你的获取方式", dl_win: "解压即用，内置 PySide6 LGPL-3.0 运行时（不含 gmx）。",
@@ -484,8 +514,13 @@
         c4_t: "HPC & OpenSSH Sync", c4_d: "Compiles submit.slurm / submit.pbs / run_local.sh, SHA256SUMS.txt, and path-traversal guards.",
         c5_t: "ecofig.style.v1 Plots", c5_d: "okabe_ito / acs_bold / nature_clean presets, zero-warning Unicode mathtext, 600 DPI PNG + SVG/PDF + CSV/LaTeX.",
         c6_t: "gmx_MMPBSA Helper", c6_d: "Experimental end-state free-energy UI: ps-to-frame conversion & dynamic .ndx parsing (verify radii/dielectrics).",
-        s_kicker: "VISUALS & FIGURES", s_title: "Workbench UI & Publication Figures", s_sub: "The two-panel chart below is generated live from Demo 01/02 data via ecofig.style.v1 with zero warnings.",
-        fig_cap: "demo_ecofig_preview.svg · okabe_ito + acs_bold · Zero Matplotlib glyph warnings",
+        s_kicker: "VISUALS & WALKTHROUGH", s_title: "Live Walkthrough & Feature Gallery", s_sub: "18-second native v4.4.9 walkthrough (with rotating 3D SA Z-plane) and 8 real screenshots.",
+        vid_cap: "demo_walkthrough.mp4 · 18s native Windows PySide6 v4.4.9 recording (591 KB)",
+        fig_cap: "demo_ecofig_preview.svg · okabe_ito + acs_bold · Zero Matplotlib warnings",
+        eco_kicker: "OUT-OF-THE-BOX ECOSYSTEM", eco_title: "Out-of-the-Box Scientific Ecosystem", eco_sub: "Works standalone or chains cleanly across open-source computational chemistry tools via lightweight JSON contracts.",
+        eco_up: "One-click import of MolForge (dynamol.run_bundle.v1) / Sobtop / ACPYPE folders with [ atomtypes ] hoisting and CalChem charge handoff.",
+        eco_mid: "Unified MdEngineAdapter switches cleanly between GROMACS (gmx) and DynaMol (CUDA in-situ evaporation) with live telemetry.jsonl heartbeats.",
+        eco_dn: "Export molnova.scene.v1 to MolNova for 300k+ atom GPU rendering and WaveCraft ecofig.style.v1 for zero-warning 600 DPI vector figures.",
         v_kicker: "VERIFICATION", v_title: "Verified Quality Baseline", v_sub: "Unit tests ≠ thermodynamic convergence; recorded checks from CI and real GROMACS 2026 parity.",
         vt_h1: "Layer", vt_h2: "Command / Module", vt_h3: "Verified Result",
         dl_title: "Choose Your Install Channel", dl_win: "Portable zip bundling PySide6 LGPL-3.0 runtime (no bundled gmx).",

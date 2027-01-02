@@ -80,19 +80,45 @@ gromacs-gui-hpc-bundle --work-dir ./demo02_work --output demo02_opv_sa.zip --job
 
 ---
 
-## Workbench Preview & Publication Figures
+## Workbench Demo & Feature Gallery
 
 <p align="center">
-  <img src="./docs/images/ui_workbench_en.png" width="32%" alt="GROMACS-GUI Modern Dark Workbench (English)" />
-  <img src="./docs/images/ui_analysis_light.png" width="32%" alt="GROMACS-GUI Analysis Workbench (Light Theme)" />
-  <img src="./docs/images/ui_theme_ivory.png" width="32%" alt="GROMACS-GUI Ivory Paper Theme" />
+  <img src="./docs/assets/demo_walkthrough.gif" width="900" alt="GROMACS-GUI v4.4.9 Live Walkthrough: Workflow Modes, Rotating 3D SA Z-Cutting Plane, Multi-.itp Importer, PLUMED, Themes, and ecofig.style.v1 Plotting" />
+  <br/>
+  <sub>18-second live walkthrough (Windows native PySide6 v4.4.9) · <a href="./docs/assets/demo_walkthrough.mp4">Watch crisp HD MP4 (591 KB)</a></sub>
 </p>
 
-Built-in `ecofig.style.v1` plotting engine outputs **zero-warning** publication figures directly from GROMACS `.xvg` datasets (`okabe_ito` / `classic_br` / OPV / Nature / Adv. Mater. / JACS / Science palettes, paired axis inversion, 600 DPI PNG + vector SVG/PDF + CSV/LaTeX/JSON):
+<table align="center">
+  <tr>
+    <td align="center" width="33%"><img src="./docs/images/ui_workbench_en.png" alt="Part 1 MD Simulation & Workflow Modes" /><br/><sub><b>Part 1 · MD &amp; Workflow Presets</b><br/>OPV Film · Solution · Protein · Demo 02</sub></td>
+    <td align="center" width="33%"><img src="./docs/images/ui_viewport_3d.png" alt="Live 3D Viewport with SA Z-Cutting Plane" /><br/><sub><b>Live 3D Viewport · SA Z-Plane</b><br/>Zero-dep .xtc · Auto-LOD ≥ 30k · MolNova</sub></td>
+    <td align="center" width="33%"><img src="./docs/images/ui_structure_itp.png" alt="Part 2 Structure Prep & Organic Multi-ITP Importer" /><br/><sub><b>Part 2 · Multi-.itp Importer</b><br/>Auto-hoist [ atomtypes ] · MolForge bundle</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="./docs/images/ui_advanced_plumed.png" alt="Part 3 Enhanced Sampling Umbrella WHAM PLUMED" /><br/><sub><b>Part 3 · Enhanced Sampling</b><br/>Umbrella · WHAM · PLUMED METAD · ABF</sub></td>
+    <td align="center" width="33%"><img src="./docs/images/ui_analysis_light.png" alt="Part 5 Analysis Scientific Light Theme" /><br/><sub><b>Part 5 · Analysis (Light Theme)</b><br/>RMSD · RDF · Energy · 100% EN/ZH i18n</sub></td>
+    <td align="center" width="33%"><img src="./docs/images/ui_mmpbsa_emerald.png" alt="Part 6 MM/PBSA Emerald Theme" /><br/><sub><b>Part 6 · MM/PBSA (Emerald)</b><br/>Dynamic .ndx · Experimental safety banner</sub></td>
+  </tr>
+</table>
 
 <p align="center">
-  <img src="./docs/assets/demo_ecofig_preview.svg" width="900" alt="Real ecofig.style.v1 Two-Panel Figure Generated from Demo 01 SPC Water RMSD and Demo 02 OPV Fragment RDF" />
+  <img src="./docs/images/ui_theme_ivory.png" width="49%" alt="Ivory Paper Theme (Chinese UI)" />
+  <img src="./docs/assets/demo_ecofig_preview.svg" width="49%" alt="Real ecofig.style.v1 Two-Panel Figure Generated from Demo 01 and Demo 02" />
 </p>
+
+---
+
+## Out-of-the-Box Scientific Ecosystem
+
+`GROMACS-GUI` works standalone out of the box **and** plugs cleanly into the open-source OPV / computational chemistry toolchain through lightweight JSON contracts (no monorepo lock-in, no bundled GPL engines):
+
+| Stage | Companion Tool | Zero-Friction Contract | What Happens Automatically |
+| :--- | :--- | :--- | :--- |
+| **1. Build & Parameterize** | [`MolForge`](https://github.com/yangdw2024/MolForge) · Sobtop · ACPYPE | `dynamol.run_bundle.v1` / `.itp + .gro` | One-click import with `[ atomtypes ]` hoisting, LJ conflict detection & charge audit |
+| **2. Quantum Couplings** | [`CalChem`](https://github.com/yangdw2024/CalChem) | `opv.qc_couplings.v1` / RESP `.itp` | Feed verified charges & dimer couplings into downstream MD & transport workflows |
+| **3. MD Orchestration** | **`GROMACS-GUI v4.4.9`** | `MdEngineAdapter` + `telemetry.jsonl` | Switch cleanly between `GROMACS (gmx)` & `DynaMol (CUDA)` with `-maxwarn 0` + SHA-256 manifests |
+| **4. GPU 3D Ray-Tracing** | [`MolNova`](https://github.com/yangdw2024/MolNova) | `molnova.scene.v1` | Hand off large (50k–300k+ atom) films directly from the Live 3D Viewport dock |
+| **5. Publication Figures** | [`WaveCraft`](https://github.com/yangdw2024/WaveCraft) | `ecofig.style.v1` | Export zero-warning 600 DPI PNG + vector SVG/PDF + Origin CSV / LaTeX tables |
 
 ---
 
