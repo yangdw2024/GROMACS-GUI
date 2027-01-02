@@ -516,8 +516,9 @@ class MdStepCardsMixin:
         self.lbl_box_size.setVisible(not is_box_mode)
         self.md_box_size.setVisible(not is_box_mode)
 
-        self.lbl_box_a.setVisible(is_single_val)
-        self.md_box_a.setVisible(is_single_val)
+        show_box_a = is_single_val or (is_triclinic and is_box_mode)
+        self.lbl_box_a.setVisible(show_box_a)
+        self.md_box_a.setVisible(show_box_a)
         if is_single_val:
             self.lbl_box_a.setText(tr("md_lbl_box_len"))
 
@@ -589,27 +590,24 @@ class MdStepCardsMixin:
         if hasattr(self, 'lbl_box_type'):
             self.lbl_box_type.setVisible(not checked)
         self.md_box_type.setVisible(not checked)
+        if hasattr(self, 'lbl_box_mode'):
+            self.lbl_box_mode.setVisible(not checked)
         self.md_box_size_mode.setVisible(not checked)
 
-        self.lbl_box_size.setVisible(not checked and (self.md_box_size_mode.currentData() != "box"))
-        self.md_box_size.setVisible(not checked and (self.md_box_size_mode.currentData() != "box"))
-
-        self.lbl_box_a.setVisible(not checked and self.lbl_box_a.isVisible())
-        self.md_box_a.setVisible(not checked and self.md_box_a.isVisible())
-
-        self.lbl_box_x.setVisible(not checked and self.lbl_box_x.isVisible())
-        self.md_box_x.setVisible(not checked and self.md_box_x.isVisible())
-        self.lbl_box_y.setVisible(not checked and self.lbl_box_y.isVisible())
-        self.md_box_y.setVisible(not checked and self.md_box_y.isVisible())
-        self.lbl_box_z.setVisible(not checked and self.lbl_box_z.isVisible())
-        self.md_box_z.setVisible(not checked and self.md_box_z.isVisible())
-
-        self.lbl_angle_alpha.setVisible(not checked and self.lbl_angle_alpha.isVisible())
-        self.md_angle_alpha.setVisible(not checked and self.md_angle_alpha.isVisible())
-        self.lbl_angle_beta.setVisible(not checked and self.lbl_angle_beta.isVisible())
-        self.md_angle_beta.setVisible(not checked and self.md_angle_beta.isVisible())
-        self.lbl_angle_gamma.setVisible(not checked and self.lbl_angle_gamma.isVisible())
-        self.md_angle_gamma.setVisible(not checked and self.md_angle_gamma.isVisible())
+        if checked:
+            for w in (
+                self.lbl_box_size, self.md_box_size,
+                self.lbl_box_a, self.md_box_a,
+                self.lbl_box_x, self.md_box_x,
+                self.lbl_box_y, self.md_box_y,
+                self.lbl_box_z, self.md_box_z,
+                self.lbl_angle_alpha, self.md_angle_alpha,
+                self.lbl_angle_beta, self.md_angle_beta,
+                self.lbl_angle_gamma, self.md_angle_gamma,
+            ):
+                w.setVisible(False)
+        else:
+            self._on_box_type_changed(self.md_box_type.currentText())
 
         self.md_princ.setVisible(not checked)
 

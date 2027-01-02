@@ -103,7 +103,9 @@ class MdTab(MdWorkflowPresetsMixin, MdStepCardsMixin, MdSaAnnealMixin, MdExecuti
             self, title or tr("fd_select_file"), wd, file_filter or tr("fd_all_files")
         )
         if fname:
-            if fname.startswith(wd + os.sep) or fname.startswith(wd + "/"):
+            norm_wd = os.path.normcase(os.path.abspath(wd))
+            norm_dir = os.path.normcase(os.path.dirname(os.path.abspath(fname)))
+            if norm_dir == norm_wd:
                 line_edit.setText(os.path.basename(fname))
             else:
                 line_edit.setText(fname)

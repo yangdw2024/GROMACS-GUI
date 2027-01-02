@@ -58,23 +58,16 @@ class MdExecutionMixin:
             if warnings_list:
                 warn_preview = "\n\n".join(warnings_list[:5])
                 if len(warnings_list) > 5:
-                    warn_preview += f"\n\n... (共检测到 {len(warnings_list)} 条警告)"
+                    warn_preview += "\n\n" + tr("md_maxwarn_more").format(count=len(warnings_list))
             else:
-                warn_preview = (
-                    "尚未捕获到上一次 grompp 警告原文（将允许最多 "
-                    f"{mw} 条非致命编译警告）。建议先以 -maxwarn 0 运行排查警告原因。"
-                )
-            prompt_msg = (
-                f"步骤 [{step_name}] 请求放行 grompp 警告 (-maxwarn {mw})。\n\n"
-                f"警告原文：\n{warn_preview}\n\n"
-                "请输入放行理由（将写入工作目录 simulation_manifest.json 模拟清单）："
-            )
-            reason, ok = QInputDialog.getText(self, "科研安全确认：grompp 告警放行", prompt_msg)
+                warn_preview = tr("md_maxwarn_no_prev").format(mw=mw)
+            prompt_msg = tr("md_maxwarn_prompt").format(step=step_name, mw=mw, preview=warn_preview)
+            reason, ok = QInputDialog.getText(self, tr("md_maxwarn_title"), prompt_msg)
             reason = (reason or "").strip()
 
         if not ok or not reason:
             self.log_requested.emit(
-                f"[科研安全拦截] 未提供有效的 -maxwarn={mw} 放行理由，已取消执行 {step_name}。",
+                tr("md_maxwarn_blocked").format(mw=mw, step=step_name),
                 "error",
             )
             return None
@@ -88,7 +81,7 @@ class MdExecutionMixin:
             command=command_hint,
         )
         self.log_requested.emit(
-            f"[科研安全审计] 已确认放行 -maxwarn={mw}，理由已记录至 {os.path.basename(manifest_path)}",
+            tr("md_maxwarn_recorded").format(mw=mw, manifest=os.path.basename(manifest_path)),
             "warning",
         )
         return mw
@@ -97,16 +90,16 @@ class MdExecutionMixin:
         try:
             wd = self._get_work_dir()
             if not wd:
-                self.log_requested.emit("错误: 工作目录未设置", "error")
+                self.log_requested.emit(tr("md_err_no_workdir"), "error")
                 return
 
             gmx = self._get_gmx_path()
             if not gmx or not os.path.isfile(gmx):
-                self.log_requested.emit(f"错误: GROMACS可执行文件不存在 - {gmx}", "error")
+                self.log_requested.emit(tr("md_err_no_gmx").format(gmx=gmx), "error")
                 return
 
             if step_key not in self.md_step_btns:
-                self.log_requested.emit(f"错误: 步骤不存在 - {step_key}", "error")
+                self.log_requested.emit(tr("md_err_step_missing").format(step=step_key), "error")
                 return
 
             mw = 0
@@ -165,21 +158,21 @@ class MdExecutionMixin:
             kind = result[0]
 
             if kind == "unknown":
-                self.log_requested.emit(f"未知步骤: {step_key}", "error")
+                self.log_requested.emit(tr("md_err_unknown_step").format(step=step_key), "error")
                 return
 
             if kind == "skip":
                 struct_file, top = result[1], result[2]
-                struct_path = os.path.join(wd, struct_file)
-                top_path = os.path.join(wd, top)
+                struct_path = struct_file if os.path.isabs(struct_file) else os.path.join(wd, struct_file)
+                top_path = top if os.path.isabs(top) else os.path.join(wd, top)
                 if not os.path.isfile(struct_path):
-                    self.log_requested.emit(f"错误: 结构文件不存在 - {struct_path}", "error")
+                    self.log_requested.emit(tr("md_err_struct_missing").format(path=struct_path), "error")
                     return
                 if not os.path.isfile(top_path):
-                    self.log_requested.emit(f"错误: TOP文件不存在 - {top_path}", "error")
+                    self.log_requested.emit(tr("md_err_top_missing").format(path=top_path), "error")
                     return
-                self.log_requested.emit(f"使用已有拓扑: STRUCT={struct_file}, TOP={top}", "info")
-                self.log_requested.emit("已跳过pdb2gmx，直接使用现有文件", "success")
+                self.log_requested.emit(tr("md_info_use_existing").format(struct=struct_file, top=top), "info")
+                self.log_requested.emit(tr("md_info_skip_pdb2gmx"), "success")
                 return
 
             if kind == "multi":
@@ -194,43 +187,44 @@ class MdExecutionMixin:
                 restart_msg = result[4]
                 deffnm = result[5]
                 if dup_warning:
-                    self.log_requested.emit(f"警告: {dup_warning}", "warning")
+                    self.log_requested.emit(tr("md_warn_prefix").format(msg=dup_warning), "warning")
                 if restart_msg == "found":
-                    self.log_requested.emit(f"检测到检查点文件，将断点续跑: {deffnm}.cpt", "info")
+                    self.log_requested.emit(tr("md_info_cpt_found").format(deffnm=deffnm), "info")
                 elif restart_msg == "not_found":
-                    self.log_requested.emit(f"警告: 未找到检查点文件 {deffnm}.cpt，将从头开始", "warning")
+                    self.log_requested.emit(tr("md_warn_cpt_missing").format(deffnm=deffnm), "warning")
 
             self.run_requested.emit([cmd], wd, step_name)
         except Exception as e:
-            self.log_requested.emit(f"运行步骤 {step_key} 时发生错误: {str(e)}", "error")
+            self.log_requested.emit(tr("md_err_run_step").format(step=step_key, err=str(e)), "error")
 
     def run_all_md(self):
         try:
             wd = self._get_work_dir()
             if not wd:
-                self.log_requested.emit("错误: 工作目录未设置", "error")
+                self.log_requested.emit(tr("md_err_no_workdir"), "error")
                 return
 
             gmx = self._get_gmx_path()
             if not gmx or not os.path.isfile(gmx):
-                self.log_requested.emit(f"错误: GROMACS可执行文件不存在 - {gmx}", "error")
+                self.log_requested.emit(tr("md_err_no_gmx").format(gmx=gmx), "error")
                 return
 
             use_existing = self.use_existing_top.isChecked()
             if use_existing:
                 first_struct = self.se_gro_edit.text().strip() or "input.gro"
                 top = self.se_top_edit.text().strip() or "topol.top"
-                struct_path = os.path.join(wd, first_struct)
-                top_path = os.path.join(wd, top)
+                struct_path = first_struct if os.path.isabs(first_struct) else os.path.join(wd, first_struct)
+                top_path = top if os.path.isabs(top) else os.path.join(wd, top)
                 if not os.path.isfile(struct_path):
-                    self.log_requested.emit(f"错误: 结构文件不存在 - {struct_path}", "error")
+                    self.log_requested.emit(tr("md_err_struct_missing").format(path=struct_path), "error")
                     return
                 if not os.path.isfile(top_path):
-                    self.log_requested.emit(f"错误: TOP文件不存在 - {top_path}", "error")
+                    self.log_requested.emit(tr("md_err_top_missing").format(path=top_path), "error")
                     return
-                self.log_requested.emit(f"使用已有拓扑: STRUCT={first_struct}, TOP={top}", "info")
+                self.log_requested.emit(tr("md_info_use_existing").format(struct=first_struct, top=top), "info")
 
-            mw = self._confirm_maxwarn_override(wd, "完整MD流程")
+            full_step_name = tr("md_step_full_pipeline")
+            mw = self._confirm_maxwarn_override(wd, full_step_name)
             if mw is None:
                 return
 
@@ -251,9 +245,9 @@ class MdExecutionMixin:
                 "maxwarn": mw,
             }
             commands = build_full_md_pipeline(gmx, state)
-            self.run_requested.emit(commands, wd, "完整MD流程")
+            self.run_requested.emit(commands, wd, full_step_name)
         except Exception as e:
-            self.log_requested.emit(f"运行完整MD流程时发生错误: {str(e)}", "error")
+            self.log_requested.emit(tr("md_err_run_all").format(err=str(e)), "error")
 
     def _get_full_mdp_template(self, mdp_type: str) -> str:
         dt = self.md_dt.value()
@@ -278,9 +272,9 @@ class MdExecutionMixin:
         try:
             with open(fpath, "w", encoding="utf-8") as f:
                 f.write(content)
-            self.log_requested.emit(f"已生成 MDP 模板: {fpath}", "success")
+            self.log_requested.emit(tr("md_mdp_generated").format(path=fpath), "success")
         except Exception as e:
-            self.log_requested.emit(f"生成 MDP 模板失败: {e}", "error")
+            self.log_requested.emit(tr("md_mdp_gen_failed").format(err=e), "error")
 
     def set_running_state(self, running: bool):
         for widgets in self.md_step_btns.values():

@@ -1932,6 +1932,283 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "zh": "绘图失败: {err}",
         "en": "Plotting failed: {err}",
     },
+    # 34. MdTab & md_panels logs/warnings
+    "md_err_no_workdir": {
+        "zh": "错误: 工作目录未设置",
+        "en": "Error: Working directory is not set.",
+    },
+    "md_err_no_gmx": {
+        "zh": "错误: GROMACS可执行文件不存在 - {gmx}",
+        "en": "Error: GROMACS executable not found - {gmx}",
+    },
+    "md_err_step_missing": {
+        "zh": "错误: 步骤不存在 - {step}",
+        "en": "Error: Unknown step - {step}",
+    },
+    "md_err_unknown_step": {
+        "zh": "未知步骤: {step}",
+        "en": "Unknown step: {step}",
+    },
+    "md_err_struct_missing": {
+        "zh": "错误: 结构文件不存在 - {path}",
+        "en": "Error: Structure file not found - {path}",
+    },
+    "md_err_top_missing": {
+        "zh": "错误: TOP文件不存在 - {path}",
+        "en": "Error: Topology file not found - {path}",
+    },
+    "md_info_use_existing": {
+        "zh": "使用已有拓扑: STRUCT={struct}, TOP={top}",
+        "en": "Using existing topology: STRUCT={struct}, TOP={top}",
+    },
+    "md_info_skip_pdb2gmx": {
+        "zh": "已跳过pdb2gmx，直接使用现有文件",
+        "en": "Skipped pdb2gmx; using existing structure and topology files.",
+    },
+    "md_warn_prefix": {
+        "zh": "警告: {msg}",
+        "en": "Warning: {msg}",
+    },
+    "md_info_cpt_found": {
+        "zh": "检测到检查点文件，将断点续跑: {deffnm}.cpt",
+        "en": "Checkpoint detected; resuming from {deffnm}.cpt",
+    },
+    "md_warn_cpt_missing": {
+        "zh": "警告: 未找到检查点文件 {deffnm}.cpt，将从头开始",
+        "en": "Warning: Checkpoint {deffnm}.cpt not found; starting from scratch.",
+    },
+    "md_err_run_step": {
+        "zh": "运行步骤 {step} 时发生错误: {err}",
+        "en": "Error running step {step}: {err}",
+    },
+    "md_err_run_all": {
+        "zh": "运行完整MD流程时发生错误: {err}",
+        "en": "Error running full MD pipeline: {err}",
+    },
+    "md_step_full_pipeline": {
+        "zh": "完整MD流程",
+        "en": "Full MD Pipeline",
+    },
+    "md_mdp_generated": {
+        "zh": "已生成 MDP 模板: {path}",
+        "en": "Generated MDP template: {path}",
+    },
+    "md_mdp_gen_failed": {
+        "zh": "生成 MDP 模板失败: {err}",
+        "en": "Failed to generate MDP template: {err}",
+    },
+    "md_maxwarn_more": {
+        "zh": "... (共检测到 {count} 条警告)",
+        "en": "... ({count} warnings detected in total)",
+    },
+    "md_maxwarn_no_prev": {
+        "zh": "尚未捕获到上一次 grompp 警告原文（将允许最多 {mw} 条非致命编译警告）。建议先以 -maxwarn 0 运行排查警告原因。",
+        "en": "No previous grompp warnings captured (up to {mw} non-fatal warnings will be allowed). Run with -maxwarn 0 first to inspect warnings.",
+    },
+    "md_maxwarn_prompt": {
+        "zh": "步骤 [{step}] 请求放行 grompp 警告 (-maxwarn {mw})。\n\n警告原文：\n{preview}\n\n请输入放行理由（将写入工作目录 simulation_manifest.json 模拟清单）：",
+        "en": "Step [{step}] requests allowing grompp warnings (-maxwarn {mw}).\n\nWarnings:\n{preview}\n\nEnter justification (recorded in simulation_manifest.json):",
+    },
+    "md_maxwarn_title": {
+        "zh": "科研安全确认：grompp 告警放行",
+        "en": "Scientific Safety Confirmation: grompp Warning Override",
+    },
+    "md_maxwarn_blocked": {
+        "zh": "[科研安全拦截] 未提供有效的 -maxwarn={mw} 放行理由，已取消执行 {step}。",
+        "en": "[Safety Guard] No valid justification provided for -maxwarn={mw}; cancelled {step}.",
+    },
+    "md_maxwarn_recorded": {
+        "zh": "[科研安全审计] 已确认放行 -maxwarn={mw}，理由已记录至 {manifest}",
+        "en": "[Safety Audit] Approved -maxwarn={mw}; justification recorded in {manifest}.",
+    },
+    "md_evap_err_dynamol_fields": {
+        "zh": "错误: DynaMol 原位蒸发模式需填写 GRO / TOP / MDP 与溶剂残基名",
+        "en": "Error: DynaMol in-situ evaporation requires GRO, TOP, MDP, and solvent residue name.",
+    },
+    "md_evap_err_file_missing": {
+        "zh": "错误: {label}文件不存在 - {path}",
+        "en": "Error: {label} file not found - {path}",
+    },
+    "md_evap_lbl_gro": {
+        "zh": "输入GRO",
+        "en": "Input GRO",
+    },
+    "md_evap_lbl_top": {
+        "zh": "拓扑TOP",
+        "en": "Topology TOP",
+    },
+    "md_evap_lbl_mdp": {
+        "zh": "MDP",
+        "en": "MDP",
+    },
+    "md_evap_err_dynamol_bin": {
+        "zh": "错误: {reason}（请配置 DYNAMOL_BIN 或切换回 GROMACS 引擎）",
+        "en": "Error: {reason} (configure DYNAMOL_BIN or switch back to the GROMACS engine).",
+    },
+    "md_evap_dynamol_started": {
+        "zh": "[DynaMol 原位蒸发] 已生成 {bundle}，单次 GPU 驻留蒸发启动",
+        "en": "[DynaMol In-Situ Evaporation] Generated {bundle}; starting single GPU-resident evaporation.",
+    },
+    "md_step_dynamol_evap": {
+        "zh": "DynaMol 原位溶剂蒸发",
+        "en": "DynaMol In-Situ Solvent Evaporation",
+    },
+    "md_evap_err_no_python": {
+        "zh": "错误: 无法找到Python解释器，请确保Python已添加到系统PATH",
+        "en": "Error: Python interpreter not found; ensure Python is on PATH.",
+    },
+    "md_evap_err_python_missing": {
+        "zh": "错误: 找不到Python解释器 - {path}",
+        "en": "Error: Python interpreter not found - {path}",
+    },
+    "md_evap_auto_loop": {
+        "zh": "自动检测到已存在第{max_loop}轮，将从第{start_loop}轮开始",
+        "en": "Detected existing loop {max_loop}; resuming from loop {start_loop}.",
+    },
+    "md_err_wd_not_exists": {
+        "zh": "错误: 工作目录不存在 - {wd}",
+        "en": "Error: Working directory does not exist - {wd}",
+    },
+    "md_err_wd_no_write": {
+        "zh": "错误: 工作目录没有写入权限 - {wd}",
+        "en": "Error: Working directory is not writable - {wd}",
+    },
+    "md_warn_wd_perm_tip": {
+        "zh": "建议: 1) 以管理员身份运行程序 2) 更换工作目录为用户文件夹 3) 检查目标目录权限设置",
+        "en": "Tip: 1) Run with appropriate permissions 2) Switch working directory to a user folder 3) Check directory permissions.",
+    },
+    "md_evap_err_no_gro": {
+        "zh": "错误: 请指定输入GRO文件",
+        "en": "Error: Please specify an input GRO file.",
+    },
+    "md_evap_err_no_top": {
+        "zh": "错误: 请指定拓扑TOP文件",
+        "en": "Error: Please specify a topology TOP file.",
+    },
+    "md_evap_err_no_mdp": {
+        "zh": "错误: 请指定MDP文件",
+        "en": "Error: Please specify an MDP file.",
+    },
+    "md_evap_err_no_resname": {
+        "zh": "错误: 请指定残基名",
+        "en": "Error: Please specify a residue name.",
+    },
+    "md_step_evap": {
+        "zh": "溶剂/添加剂蒸发",
+        "en": "Solvent/Additive Evaporation",
+    },
+    "md_evap_script_written": {
+        "zh": "已写出脚本: {path}",
+        "en": "Wrote helper script: {path}",
+    },
+    "md_evap_err_prev_gro": {
+        "zh": "错误: 断点续跑失败，未找到上一轮的GRO文件 - {path}",
+        "en": "Error: Resume failed; previous loop GRO file not found - {path}",
+    },
+    "md_evap_err_prev_top": {
+        "zh": "错误: 断点续跑失败，未找到可用拓扑文件",
+        "en": "Error: Resume failed; no usable topology file found.",
+    },
+    "md_evap_err_searched": {
+        "zh": "已查找: {paths}",
+        "en": "Searched: {paths}",
+    },
+    "md_evap_backup_done": {
+        "zh": "已备份原始文件: {gro}, {top}",
+        "en": "Backed up original files: {gro}, {top}",
+    },
+    "md_evap_resume_info": {
+        "zh": "断点续跑: 从第{start}轮开始，使用 {gro} 和 {top}",
+        "en": "Resuming from loop {start} using {gro} and {top}.",
+    },
+    "md_evap_start_batch": {
+        "zh": "开始蒸发溶剂: {resname}, 每轮删除{num}个, 从第{start}轮到第{end}轮",
+        "en": "Starting solvent evaporation: {resname}, deleting {num}/loop, loops {start}-{end}.",
+    },
+    "md_evap_loop_cpt": {
+        "zh": "第{idx}轮将从检查点文件续跑: {cpt}",
+        "en": "Loop {idx} will resume from checkpoint: {cpt}",
+    },
+    "md_evap_delete_all": {
+        "zh": "删除全部添加剂: {resname}",
+        "en": "Removing all additive molecules: {resname}",
+    },
+    "md_evap_naming": {
+        "zh": "文件命名: prefix={prefix}, deffnm={prefix}, current_gro={gro}, current_top={top}",
+        "en": "File naming: prefix={prefix}, deffnm={prefix}, current_gro={gro}, current_top={top}",
+    },
+    "md_evap_all_cmds": {
+        "zh": "一次性删除模式命令列表 ({count} 个):",
+        "en": "Single-pass removal command queue ({count} commands):",
+    },
+    "md_evap_total_cmds": {
+        "zh": "共 {count} 个命令待执行",
+        "en": "{count} commands queued for execution.",
+    },
+    "md_evap_err_run": {
+        "zh": "运行蒸发步骤时发生错误: {err}",
+        "en": "Error running evaporation step: {err}",
+    },
+    "md_anneal_curve_reset": {
+        "zh": "退火曲线已重置为默认值",
+        "en": "Annealing curve reset to defaults.",
+    },
+    "md_anneal_err_gro_missing": {
+        "zh": "错误: GRO文件不存在 - {path}",
+        "en": "Error: GRO file not found - {path}",
+    },
+    "md_anneal_err_nan": {
+        "zh": "错误: 第{row}行数据不是有效数字 (时间={t}, 温度={temp})",
+        "en": "Error: Row {row} contains an invalid number (time={t}, temp={temp}).",
+    },
+    "md_anneal_err_range": {
+        "zh": "错误: 第{row}行数据超出物理范围 (时间需 >= 0, 温度需 > 0 K: 时间={t}, 温度={temp})",
+        "en": "Error: Row {row} is out of physical range (time must be >= 0, temp > 0 K: time={t}, temp={temp}).",
+    },
+    "md_anneal_err_min_points": {
+        "zh": "错误: 退火曲线至少需要2个时间-温度点对",
+        "en": "Error: Annealing curve requires at least 2 time-temperature points.",
+    },
+    "md_anneal_err_mismatch": {
+        "zh": "错误: 时间点数与温度点数不一致",
+        "en": "Error: Number of time points and temperature points do not match.",
+    },
+    "md_anneal_err_non_inc": {
+        "zh": "错误: 时间点必须递增 (第{idx}个点 {cur} <= {prev})",
+        "en": "Error: Time points must strictly increase (point {idx}: {cur} <= {prev}).",
+    },
+    "md_anneal_err_total_time": {
+        "zh": "错误: 退火总时长必须大于 0 ps",
+        "en": "Error: Total annealing duration must be greater than 0 ps.",
+    },
+    "md_anneal_mdp_done": {
+        "zh": "退火MDP文件已生成: {path}",
+        "en": "Generated annealing MDP file: {path}",
+    },
+    "md_anneal_mode_info": {
+        "zh": "退火模式: {mode}, 点数: {npoints}",
+        "en": "Annealing mode: {mode}, points: {npoints}",
+    },
+    "md_anneal_times_info": {
+        "zh": "时间点: {times}",
+        "en": "Time points: {times}",
+    },
+    "md_anneal_temps_info": {
+        "zh": "温度点: {temps}",
+        "en": "Temperature points: {temps}",
+    },
+    "md_anneal_duration_info": {
+        "zh": "模拟时长: {total}ps ({nsteps} steps)",
+        "en": "Simulation duration: {total} ps ({nsteps} steps)",
+    },
+    "md_step_anneal": {
+        "zh": "退火模拟",
+        "en": "Annealing Simulation",
+    },
+    "md_anneal_err_run": {
+        "zh": "运行退火步骤时发生错误: {err}",
+        "en": "Error running annealing step: {err}",
+    },
 }
 
 
