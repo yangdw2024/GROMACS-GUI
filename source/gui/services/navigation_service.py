@@ -54,6 +54,17 @@ class NavigationService:
 
         return self._extract_version(getattr(gui, "gmx_path", "") or "")
 
+    @staticmethod
+    def _detect_simd_tag(label: str, meta=None) -> str:
+        """从版本标签与元数据提取紧凑 SIMD 指令集徽标（AVX512 / AVX2）。"""
+        meta_simd = str(getattr(meta, "simd", "") or "") if meta is not None else ""
+        haystack = f"{label} {meta_simd}".lower().replace("-", "_").replace(" ", "_")
+        if "avx512" in haystack or "avx_512" in haystack:
+            return "AVX512"
+        if "avx2" in haystack or "avx_2" in haystack:
+            return "AVX2"
+        return ""
+
     def format_ver_badge_text(self, compact: bool = False) -> str:
         """格式化顶部栏 GROMACS 内核版本徽标文本。"""
         label = (getattr(self._gui, "gmx_version_label", "") or "").strip()
@@ -62,19 +73,27 @@ class NavigationService:
             return "GMX -" if compact else tr("gmx_not_detected")
         if compact:
             return f"GMX {ver}"
-        simd = "AVX512" if "avx512" in label.lower() else ("AVX2" if "avx2" in label.lower() else "")
+        versions = getattr(self._gui, "sys_gmx_versions", None) or {}
+        meta = versions.get(label) if isinstance(versions, dict) else None
+        simd = self._detect_simd_tag(label, meta)
         return f"GMX {ver}" + (f" · {simd}" if simd else "")
 
     def format_gpu_badge_text(self, compact: bool = False) -> str:
         """格式化顶部栏 CPU/GPU 硬件徽标文本。"""
-        gpu_info = self._gui.sys_gpu_info
-        if gpu_info.get("available") and gpu_info.get("names"):
-            name = gpu_info["names"][0].replace("NVIDIA GeForce ", "").replace("NVIDIA ", "")
+        gpu_info = getattr(self._gui, "sys_gpu_info", None)
+        if not isinstance(gpu_info, dict):
+            gpu_info = {}
+        names = gpu_info.get("names") or []
+        if gpu_info.get("available") and names:
+            raw_name = str(names[0] or "").strip()
+            name = raw_name.replace("NVIDIA GeForce ", "").replace("NVIDIA ", "").strip()
             if compact:
-                short_gpu = name.replace("RTX ", "").split()[0]
+                parts = name.replace("RTX ", "").split()
+                short_gpu = parts[0] if parts else (name or "GPU")
                 return f"GPU: {short_gpu}"
-            return f"GPU: {name}"
-        return "CPU" if compact else tr("badge_cpu_cores").format(n=self._gui.sys_cpu_cores)
+            return f"GPU: {name or 'GPU'}"
+        cores = getattr(self._gui, "sys_cpu_cores", 1)
+        return "CPU" if compact else tr("badge_cpu_cores").format(n=cores)
 
     def toggle_sys_config_drawer(self) -> None:
         """展开或收起顶部系统配置抽屉。"""
@@ -107,7 +126,8 @@ class NavigationService:
             gui.gpu_badge_btn.adjustSize()
 
         show_direct_tools = not is_compact
-        for w in [gui.mdp_editor_btn, gui.monitor_btn, gui.save_config_btn, gui.load_config_btn]:
+        for attr in ("mdp_editor_btn", "monitor_btn", "save_config_btn", "load_config_btn"):
+            w = getattr(gui, attr, None)
             if w is not None:
                 w.setVisible(show_direct_tools)
 
@@ -221,19 +241,25 @@ class NavigationService:
             gui.center_right_splitter.setOrientation(Qt.Horizontal)
             w = max(900, gui.width())
             gui.center_right_splitter.setSizes([int(w * 0.65), int(w * 0.35)])
-            gui.layout_mode_btn.setText(tr("layout_to_modern"))
+            if hasattr(gui, "layout_mode_btn"):
+                gui.layout_mode_btn.setText(tr("layout_to_modern"))
+            if hasattr(gui, "layout_mode_action"):
+                gui.layout_mode_action.setText(tr("menu_layout_modern"))
             gui.statusBar().showMessage(tr("status_layout_classic"))
         else:
             gui.ui_layout_mode = "modern"
             gui.left_nav_rail.setVisible(True)
-            gui.sys_config_drawer.setVisible(gui._sys_drawer_expanded)
+            gui.sys_config_drawer.setVisible(getattr(gui, "_sys_drawer_expanded", False))
             gui.tab_widget.tabBar().setVisible(False)
             gui.center_right_splitter.setOrientation(Qt.Vertical)
             if getattr(gui, "console_expanded", True):
                 gui.center_right_splitter.setSizes([540, 220])
             else:
                 gui.center_right_splitter.setSizes([720, 38])
-            gui.layout_mode_btn.setText(tr("layout_to_classic"))
+            if hasattr(gui, "layout_mode_btn"):
+                gui.layout_mode_btn.setText(tr("layout_to_classic"))
+            if hasattr(gui, "layout_mode_action"):
+                gui.layout_mode_action.setText(tr("menu_layout_classic"))
             gui.statusBar().showMessage(tr("status_layout_modern"))
 
     def toggle_console_drawer(self) -> None:

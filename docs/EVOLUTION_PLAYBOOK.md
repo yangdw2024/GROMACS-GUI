@@ -422,3 +422,24 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
 - **Next Candidate (Round 27)**: Audit `source/gui/services/window_assembly_mixin.py` and `source/gui/services/navigation_service.py` for remaining hardcoded Chinese UI/tooltip strings, responsive badge edge cases, and headless unit test coverage (Priority 2).
+### Round 27 (2027-01-01): Harden NavigationService Badges/Layout Sync & Localize WindowAssemblyMixin HPC Export
+- **Baseline**: `master` @ `18a9929` (`ahead 21` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0/2` background slots active.
+- **Target (Priority 2 — Navigation/Layout Robustness & Zero-Omission zh/en Parity)**: Fix real badge/layout edge-case defects in `source/gui/services/navigation_service.py`, localize `export_hpc_bundle()` and clean up defensive guards/header ordering in `source/gui/services/window_assembly_mixin.py`, and add dedicated headless unit tests.
+- **Real Defects Uncovered & Fixed**:
+  - **Missed `AVX_512` SIMD badge detection**: `NavigationService.format_ver_badge_text()` previously checked only `"avx512"` / `"avx2"` in the label string, missing standard GROMACS `AVX_512` metadata in `meta.simd`; added `_detect_simd_tag(label, meta)` normalizing hyphens/underscores across both label and metadata.
+  - **Compact GPU badge `IndexError`**: `NavigationService.format_gpu_badge_text(compact=True)` called `name.replace("RTX ", "").split()[0]` without guarding empty splits or `sys_gpu_info is None`; added safe fallback to `name` or `"GPU"` and CPU core fallback.
+  - **Stale overflow-menu layout label**: `NavigationService.toggle_layout_mode()` updated `layout_mode_btn` but not `layout_mode_action` until the next `resizeEvent`; now syncs both immediately and guards optional attributes.
+  - **Hardcoded Chinese in `export_hpc_bundle()` & header/guard cleanup**: `WindowAssemblyMixin.export_hpc_bundle()` had hardcoded Chinese save dialog, success/blocked logs, and `QMessageBox` prompts, plus inline `__import__("pathlib")` and a misplaced `# -*- coding: utf-8 -*-` on line 5; localized via `i18n.py` (`hpc_bundle_*`), moved encoding header to line 1, and guarded `QApplication.instance()` in `apply_theme()` and `text is None` in `_on_workdir_text_changed()`.
+- **Changes (4 code/test files + playbook)**:
+  - `source/gui/i18n.py`: added paired zh/en `hpc_bundle_*` keys for save dialog, success log/popup, and blocked guard log/popup.
+  - `source/gui/services/navigation_service.py`: added `_detect_simd_tag()`, hardened `format_ver_badge_text()` / `format_gpu_badge_text()` / `adapt_responsive_topbar()`, and synced `layout_mode_action` inside `toggle_layout_mode()`.
+  - `source/gui/services/window_assembly_mixin.py`: moved encoding header to line 1, replaced `__import__("pathlib")` with `Path`, localized `export_hpc_bundle()`, and added `QApplication`/None guards.
+  - `tests/unit/test_navigation_and_window_assembly.py`: added 4 headless unit tests covering `AVX_512`/`AVX2` badge detection, prefix-only/blank GPU name safety, immediate `layout_mode_action` synchronization, and zh/en `export_hpc_bundle()` flows.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted tests (`pytest tests/unit/test_navigation_and_window_assembly.py -v`): **PASS** (`4 passed in 1.10s`).
+  - Real GROMACS 2026.3 scientific validation (`pytest tests/scientific_validation -v`): **PASS** (`7 passed in 3.29s`, `0` failed).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`367 passed in 337.22s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
+- **Next Candidate (Round 28)**: Audit `source/gui/widgets/curve_widget.py` (SA annealing temperature-curve widget) and `source/gui/tabs/script_tab.py` for remaining hardcoded Chinese UI/tooltip strings, edge-case input/render guards, and headless unit test coverage (Priority 2).

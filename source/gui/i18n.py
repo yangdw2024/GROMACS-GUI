@@ -1600,6 +1600,25 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "zh": "请选择有效的 gmx / gmx.exe 可执行文件",
         "en": "Please select a valid gmx / gmx.exe executable.",
     },
+    # 29. WindowAssemblyMixin / HPC Bundle Export
+    "hpc_bundle_save_title": {
+        "zh": "导出可复现 HPC 作业包",
+        "en": "Export Reproducible HPC Job Bundle",
+    },
+    "hpc_bundle_ok_log": {
+        "zh": "[HPC作业包] 导出成功 ({count} 个文件): {path}",
+        "en": "[HPC Bundle] Export succeeded ({count} files): {path}",
+    },
+    "hpc_bundle_ok_title": {"zh": "导出成功", "en": "Export Successful"},
+    "hpc_bundle_ok_msg": {
+        "zh": "可复现 HPC 作业包已生成:\n{path}",
+        "en": "Reproducible HPC job bundle created:\n{path}",
+    },
+    "hpc_bundle_blocked_log": {
+        "zh": "[HPC作业包] 导出被物理/安全护栏拦截: {err}",
+        "en": "[HPC Bundle] Export blocked by physics/safety guard: {err}",
+    },
+    "hpc_bundle_blocked_title": {"zh": "导出拦截", "en": "Export Blocked"},
 }
 
 

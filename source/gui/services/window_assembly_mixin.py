@@ -1,9 +1,12 @@
+# -*- coding: utf-8 -*-
+"""Tab instantiation, attribute alias wiring, and service delegation mixin for GromacsGUI."""
+
+from pathlib import Path
+
 from gui.qt_compat import QColor
 from gui.qt_compat import QApplication, QGroupBox, QLabel, QPushButton
 from gui.i18n import set_language as i18n_set_language, tr
 from gui.themes import build_palette, build_shell_stylesheet, get_theme_tokens, list_themes
-# -*- coding: utf-8 -*-
-"""Tab instantiation, attribute alias wiring, and service delegation mixin for GromacsGUI."""
 
 from gui.tabs.advanced_tab import AdvancedTab
 from gui.tabs.analysis_tab import AnalysisTab
@@ -528,13 +531,16 @@ class WindowAssemblyMixin:
         self.current_theme = resolved
         if tokens.get("is_dark", True):
             self._last_dark_theme = resolved
-            self.theme_btn.setText(tr("theme_to_light"))
+            if hasattr(self, "theme_btn"):
+                self.theme_btn.setText(tr("theme_to_light"))
         else:
             self._last_light_theme = resolved
-            self.theme_btn.setText(tr("theme_to_dark"))
+            if hasattr(self, "theme_btn"):
+                self.theme_btn.setText(tr("theme_to_dark"))
         app = QApplication.instance()
-        app.setPalette(build_palette(tokens))
-        app.setStyleSheet(build_shell_stylesheet(tokens))
+        if app is not None:
+            app.setPalette(build_palette(tokens))
+            app.setStyleSheet(build_shell_stylesheet(tokens))
         self._setup_log_colors(is_dark=bool(tokens.get("is_dark", True)))
         for t_key, act in getattr(self, "theme_actions", {}).items():
             act.setChecked(t_key == resolved)
@@ -609,7 +615,7 @@ class WindowAssemblyMixin:
             spin.blockSignals(False)
 
     def _on_workdir_text_changed(self, text: str):
-        if hasattr(self, "viewport_dock") and (not self.viewport_dock.isHidden()) and text.strip():
+        if hasattr(self, "viewport_dock") and (not self.viewport_dock.isHidden()) and (text or "").strip():
             self.viewport_dock.refresh_from_workdir()
 
     def toggle_viewport_dock(self, force_visible=None):
@@ -632,8 +638,10 @@ class WindowAssemblyMixin:
         wd = self._get_work_dir()
         if not wd:
             return
-        default_zip = str(__import__("pathlib").Path(wd) / "gmx_opv_hpc_bundle.zip")
-        out_zip, _ = QFileDialog.getSaveFileName(self, "导出可复现 HPC 作业包", default_zip, "ZIP Archive (*.zip)")
+        default_zip = str(Path(wd) / "gmx_opv_hpc_bundle.zip")
+        out_zip, _ = QFileDialog.getSaveFileName(
+            self, tr("hpc_bundle_save_title"), default_zip, "ZIP Archive (*.zip)"
+        )
         if not out_zip:
             return
         nt = self.cfg_nt.value() if hasattr(self, "cfg_nt") else 8
@@ -641,8 +649,17 @@ class WindowAssemblyMixin:
         cfg = HpcJobConfig(cpus_per_task=nt, gpus_per_node=gpus)
         res = compile_reproducible_hpc_bundle(work_dir=wd, output_zip=out_zip, job_config=cfg)
         if res.get("status") == "OK":
-            self.add_log(f"[HPC作业包] 导出成功 ({len(res.get('files', []))} 个文件): {res['bundle_zip']}", "success")
-            QMessageBox.information(self, "导出成功", f"可复现 HPC 作业包已生成:\n{res['bundle_zip']}")
+            bundle_zip = res["bundle_zip"]
+            self.add_log(
+                tr("hpc_bundle_ok_log").format(count=len(res.get("files", [])), path=bundle_zip),
+                "success",
+            )
+            QMessageBox.information(
+                self,
+                tr("hpc_bundle_ok_title"),
+                tr("hpc_bundle_ok_msg").format(path=bundle_zip),
+            )
         else:
-            self.add_log(f"[HPC作业包] 导出被物理/安全护栏拦截: {res.get('error')}", "error")
-            QMessageBox.warning(self, "导出拦截", str(res.get("error")))
+            err = str(res.get("error"))
+            self.add_log(tr("hpc_bundle_blocked_log").format(err=err), "error")
+            QMessageBox.warning(self, tr("hpc_bundle_blocked_title"), err)
