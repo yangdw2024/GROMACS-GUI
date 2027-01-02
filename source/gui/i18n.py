@@ -1708,6 +1708,63 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "zh": "帧参数换算: startframe={start_f}, endframe={end_f}, interval={interval_f} (traj_dt={traj_dt} ps/frame), -cg {rec_grp} {lig_grp}",
         "en": "Frame conversion: startframe={start_f}, endframe={end_f}, interval={interval_f} (traj_dt={traj_dt} ps/frame), -cg {rec_grp} {lig_grp}",
     },
+    # 32. StructureTab & AdvancedTab logs/warnings
+    "struc_err_no_workdir": {
+        "zh": "错误: 工作目录未设置",
+        "en": "Error: Working directory is not set.",
+    },
+    "struc_err_unknown_tool": {
+        "zh": "未知结构工具: {key}",
+        "en": "Unknown structure tool: {key}",
+    },
+    "struc_warn_no_bundle_title": {"zh": "未指定来源", "en": "No Source Specified"},
+    "struc_warn_no_bundle_msg": {
+        "zh": "请先选择需要导入的体系目录或 .zip 包。",
+        "en": "Please select a system directory or .zip bundle to import first.",
+    },
+    "struc_log_import_fail": {
+        "zh": "[体系导入失败] {err}",
+        "en": "[System Import Failed] {err}",
+    },
+    "struc_err_import_title": {"zh": "体系导入被阻断", "en": "System Import Blocked"},
+    "struc_err_import_msg": {
+        "zh": "导入失败: {err}",
+        "en": "Import failed: {err}",
+    },
+    "struc_log_import_done": {
+        "zh": "[体系导入完成] 模式={mode} | 结构={gro} ({atoms} 原子) | 拓扑={top} | 净电荷={charge:+.4f} e",
+        "en": "[System Import Completed] Mode={mode} | Structure={gro} ({atoms} atoms) | Topology={top} | Net charge={charge:+.4f} e",
+    },
+    "struc_log_import_warn": {
+        "zh": "[体系导入提示] {msg}",
+        "en": "[System Import Warning] {msg}",
+    },
+    "adv_err_no_workdir": {
+        "zh": "错误: 工作目录未设置",
+        "en": "Error: Working directory is not set.",
+    },
+    "adv_err_io": {
+        "zh": "写入高级模拟配置文件失败: {err}",
+        "en": "Failed to write advanced simulation input file: {err}",
+    },
+    "adv_log_umb_done": {
+        "zh": "已生成 {n} 个伞形采样 MDP 文件",
+        "en": "Generated {n} umbrella sampling MDP files",
+    },
+    "adv_step_wham": {"zh": "WHAM 自由能计算", "en": "WHAM Free Energy"},
+    "adv_log_plumed_meta_done": {
+        "zh": "已生成 PLUMED 输入文件: {path}",
+        "en": "Generated PLUMED input file: {path}",
+    },
+    "adv_step_meta": {"zh": "元动力学模拟", "en": "Metadynamics Simulation"},
+    "adv_err_abf_range": {
+        "zh": "ABF 参数错误: 最小值 ({min_val}) 必须严格小于最大值 ({max_val})。",
+        "en": "ABF parameter error: minimum ({min_val}) must be strictly less than maximum ({max_val}).",
+    },
+    "adv_log_plumed_abf_done": {
+        "zh": "已生成 ABF PLUMED 文件: {path}",
+        "en": "Generated ABF PLUMED file: {path}",
+    },
 }
 
 

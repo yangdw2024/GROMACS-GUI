@@ -10,6 +10,7 @@ Part 3: 高级模拟独立页面组件
 5. 命令与任务通过统一信号 run_requested 上抛至主窗口统一调度器
 """
 
+import math
 import os
 from typing import Optional, Callable, List
 
@@ -24,7 +25,27 @@ from simulation.mdp_builder import (
     build_plumed_metad,
     build_plumed_abf
 )
+from gui.i18n import tr
 from gui.i18n_bind import bind_text, retranslate_tree
+
+
+def _safe_float(val) -> Optional[float]:
+    if isinstance(val, bool) or val is None:
+        return None
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return None
+    return num if math.isfinite(num) else None
+
+
+def _safe_int(val) -> Optional[int]:
+    if isinstance(val, bool) or val is None:
+        return None
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return None
 
 
 class AdvancedTab(QWidget):
@@ -237,7 +258,7 @@ class AdvancedTab(QWidget):
     def generate_umbrella_mdp(self):
         wd = self._get_work_dir()
         if not wd:
-            self.log_requested.emit("错误: 工作目录未设置", "error")
+            self.log_requested.emit(tr("adv_err_no_workdir"), "error")
             return
 
         coord = self.umb_pull_coord.currentText()
@@ -248,33 +269,37 @@ class AdvancedTab(QWidget):
         end = self.umb_pull_end.value()
         nwindows = self.umb_pull_nwindows.value()
 
-        for fname, content in build_umbrella_mdp_files(
-            coord, group1, group2, force, start, end, nwindows
-        ):
-            fpath = os.path.join(wd, fname)
-            with open(fpath, "w", encoding="utf-8") as f:
-                f.write(content)
+        try:
+            for fname, content in build_umbrella_mdp_files(
+                coord, group1, group2, force, start, end, nwindows
+            ):
+                fpath = os.path.join(wd, fname)
+                with open(fpath, "w", encoding="utf-8") as f:
+                    f.write(content)
+        except OSError as exc:
+            self.log_requested.emit(tr("adv_err_io").format(err=exc), "error")
+            return
 
-        self.log_requested.emit(f"已生成 {nwindows} 个伞形采样 MDP 文件", "success")
+        self.log_requested.emit(tr("adv_log_umb_done").format(n=nwindows), "success")
 
     def run_wham(self):
         wd = self._get_work_dir()
         if not wd:
-            self.log_requested.emit("错误: 工作目录未设置", "error")
+            self.log_requested.emit(tr("adv_err_no_workdir"), "error")
             return
 
         gmx = self._get_gmx_path()
-        files = self.wham_files.text().strip()
+        files = self.wham_files.text().strip() or "pull*.xvg"
         temp = self.wham_temp.value()
         out = self.wham_out.text().strip() or "profile.xvg"
 
         cmd = [gmx, "wham", "-it", files, "-o", out, "-temp", str(temp), "-b", "0", "-e", "0"]
-        self.run_requested.emit([cmd], wd, "WHAM 自由能计算")
+        self.run_requested.emit([cmd], wd, tr("adv_step_wham"))
 
     def generate_plumed_meta(self):
         wd = self._get_work_dir()
         if not wd:
-            self.log_requested.emit("错误: 工作目录未设置", "error")
+            self.log_requested.emit(tr("adv_err_no_workdir"), "error")
             return
 
         biasfactor = self.meta_biasfactor.value()
@@ -284,37 +309,58 @@ class AdvancedTab(QWidget):
 
         content = build_plumed_metad(biasfactor, height, sigma)
         fpath = os.path.join(wd, fname)
-        with open(fpath, "w", encoding="utf-8") as f:
-            f.write(content)
-        self.log_requested.emit(f"已生成 PLUMED 输入文件: {fpath}", "success")
+        try:
+            with open(fpath, "w", encoding="utf-8") as f:
+                f.write(content)
+        except OSError as exc:
+            self.log_requested.emit(tr("adv_err_io").format(err=exc), "error")
+            return
+        self.log_requested.emit(
+            tr("adv_log_plumed_meta_done").format(path=fpath),
+            "success",
+        )
 
     def run_metadynamics(self):
         wd = self._get_work_dir()
         if not wd:
-            self.log_requested.emit("错误: 工作目录未设置", "error")
+            self.log_requested.emit(tr("adv_err_no_workdir"), "error")
             return
 
         gmx = self._get_gmx_path()
         extra = self._get_mdrun_extra()
-        cmd = [gmx, "mdrun", "-deffnm", "md_meta", "-plumed", "plumed.dat"] + extra
-        self.run_requested.emit([cmd], wd, "元动力学模拟")
+        plumed_file = self.meta_plumed.text().strip() or "plumed.dat"
+        cmd = [gmx, "mdrun", "-deffnm", "md_meta", "-plumed", plumed_file] + extra
+        self.run_requested.emit([cmd], wd, tr("adv_step_meta"))
 
     def generate_plumed_abf(self):
         wd = self._get_work_dir()
         if not wd:
-            self.log_requested.emit("错误: 工作目录未设置", "error")
+            self.log_requested.emit(tr("adv_err_no_workdir"), "error")
             return
 
         min_val = self.abf_min.value()
         max_val = self.abf_max.value()
+        if min_val >= max_val:
+            self.log_requested.emit(
+                tr("adv_err_abf_range").format(min_val=min_val, max_val=max_val),
+                "error",
+            )
+            return
         nbins = self.abf_nbins.value()
         fname = self.abf_plumed.text().strip() or "plumed_abf.dat"
 
         content = build_plumed_abf(min_val, max_val, nbins)
         fpath = os.path.join(wd, fname)
-        with open(fpath, "w", encoding="utf-8") as f:
-            f.write(content)
-        self.log_requested.emit(f"已生成 ABF PLUMED 文件: {fpath}", "success")
+        try:
+            with open(fpath, "w", encoding="utf-8") as f:
+                f.write(content)
+        except OSError as exc:
+            self.log_requested.emit(tr("adv_err_io").format(err=exc), "error")
+            return
+        self.log_requested.emit(
+            tr("adv_log_plumed_abf_done").format(path=fpath),
+            "success",
+        )
 
     def set_running_state(self, running: bool):
         self.umb_run_btn.setEnabled(not running)
@@ -364,43 +410,42 @@ class AdvancedTab(QWidget):
             self.umb_pull_group1.setText(str(data["umb_pull_group1"]))
         if "umb_pull_group2" in data:
             self.umb_pull_group2.setText(str(data["umb_pull_group2"]))
-        if "umb_pull_force" in data:
-            self.umb_pull_force.setValue(float(data["umb_pull_force"]))
-        if "umb_pull_start" in data:
-            self.umb_pull_start.setValue(float(data["umb_pull_start"]))
-        if "umb_pull_end" in data:
-            self.umb_pull_end.setValue(float(data["umb_pull_end"]))
-        if "umb_pull_nwindows" in data:
-            self.umb_pull_nwindows.setValue(int(data["umb_pull_nwindows"]))
-
         if "wham_files" in data:
             self.wham_files.setText(str(data["wham_files"]))
-        if "wham_temp" in data:
-            self.wham_temp.setValue(float(data["wham_temp"]))
         if "wham_out" in data:
             self.wham_out.setText(str(data["wham_out"]))
-
         if "meta_tpr" in data:
             self.meta_tpr.setText(str(data["meta_tpr"]))
         if "meta_plumed" in data:
             self.meta_plumed.setText(str(data["meta_plumed"]))
-        if "meta_biasfactor" in data:
-            self.meta_biasfactor.setValue(float(data["meta_biasfactor"]))
-        if "meta_height" in data:
-            self.meta_height.setValue(float(data["meta_height"]))
-        if "meta_sigma" in data:
-            self.meta_sigma.setValue(float(data["meta_sigma"]))
-
         if "abf_tpr" in data:
             self.abf_tpr.setText(str(data["abf_tpr"]))
         if "abf_plumed" in data:
             self.abf_plumed.setText(str(data["abf_plumed"]))
-        if "abf_min" in data:
-            self.abf_min.setValue(float(data["abf_min"]))
-        if "abf_max" in data:
-            self.abf_max.setValue(float(data["abf_max"]))
-        if "abf_nbins" in data:
-            self.abf_nbins.setValue(int(data["abf_nbins"]))
+
+        for key, spin in [
+            ("umb_pull_force", self.umb_pull_force),
+            ("umb_pull_start", self.umb_pull_start),
+            ("umb_pull_end", self.umb_pull_end),
+            ("wham_temp", self.wham_temp),
+            ("meta_biasfactor", self.meta_biasfactor),
+            ("meta_height", self.meta_height),
+            ("meta_sigma", self.meta_sigma),
+            ("abf_min", self.abf_min),
+            ("abf_max", self.abf_max),
+        ]:
+            if key in data:
+                val = _safe_float(data[key])
+                if val is not None:
+                    spin.setValue(val)
+        for key, spin in [
+            ("umb_pull_nwindows", self.umb_pull_nwindows),
+            ("abf_nbins", self.abf_nbins),
+        ]:
+            if key in data:
+                val = _safe_int(data[key])
+                if val is not None:
+                    spin.setValue(val)
 
     def retranslate_ui(self, lang: str):
         """刷新本页全部可见文案（说明 / 分组标题 / 字段标签 / 按钮）。"""

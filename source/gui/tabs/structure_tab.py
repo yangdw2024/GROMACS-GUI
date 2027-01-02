@@ -55,8 +55,10 @@ class StructureTab(QWidget):
         wd = self._get_work_dir() or os.getcwd()
         fname, _ = QFileDialog.getOpenFileName(self, tr(title_key), wd, tr(filter_key))
         if fname:
-            if fname.startswith(wd + os.sep) or fname.startswith(wd + "/"):
-                line_edit.setText(os.path.basename(fname))
+            abs_fname = os.path.abspath(fname)
+            abs_wd = os.path.abspath(wd)
+            if os.path.normcase(os.path.dirname(abs_fname)) == os.path.normcase(abs_wd):
+                line_edit.setText(os.path.basename(abs_fname))
             else:
                 line_edit.setText(fname)
 
@@ -257,7 +259,7 @@ class StructureTab(QWidget):
         convert_layout.setSpacing(8)
 
         convert_tools = [
-            ("editconf", "struc_tool_convert_title", "struc_tool_convert_desc", "output.gro", "#1976D2"),
+            ("editconf_convert", "struc_tool_convert_title", "struc_tool_convert_desc", "output.gro", "#1976D2"),
             ("gmx check", "struc_tool_check_title", "struc_tool_check_desc", "check_report.txt", "#1565C0"),
             ("gmx dump", "struc_tool_dump_title", "struc_tool_dump_desc", "dump_output.txt", "#0D47A1"),
         ]
@@ -301,7 +303,7 @@ class StructureTab(QWidget):
     def run_structure_tool(self, key: str):
         wd = self._get_work_dir()
         if not wd:
-            self.log_requested.emit("错误: 工作目录未设置", "error")
+            self.log_requested.emit(tr("struc_err_no_workdir"), "error")
             return
 
         gmx = self._get_gmx_path()
@@ -311,29 +313,38 @@ class StructureTab(QWidget):
             "ndx": self.struc_index.text().strip(),
         }
         if key not in self.struc_widgets:
-            self.log_requested.emit(f"未知结构工具: {key}", "error")
+            self.log_requested.emit(
+                tr("struc_err_unknown_tool").format(key=key),
+                "error",
+            )
             return
 
         w = self.struc_widgets[key]
         out = w["out"].text().strip()
         opt = w["opt"].text().strip()
 
-        # pdb2gmx 需要力场，make_ndx 可选 ndx 输入
+        # pdb2gmx 需要力场，make_ndx 可选 ndx 输入；editconf_convert 复用 editconf 构建器
         md_ff = self._get_md_ff()
         ndx_inp_val = w.get("ndx_struc", None)
         if ndx_inp_val is not None:
             ndx_inp_val = ndx_inp_val.text().strip()
 
+        tool_key = "editconf" if key == "editconf_convert" else key
         result = build_structure_tool_command(
-            key, gmx, files, out, opt, md_ff=md_ff, ndx_inp_val=ndx_inp_val
+            tool_key, gmx, files, out, opt, md_ff=md_ff, ndx_inp_val=ndx_inp_val
         )
         if result is None:
-            self.log_requested.emit(f"未知结构工具: {key}", "error")
+            self.log_requested.emit(
+                tr("struc_err_unknown_tool").format(key=key),
+                "error",
+            )
             return
         cmd, step_name = result
         self.run_requested.emit([cmd], wd, step_name)
 
     def set_running_state(self, running: bool):
+        if hasattr(self, "import_bundle_btn"):
+            self.import_bundle_btn.setEnabled(not running)
         for w in self.struc_widgets.values():
             w["run_btn"].setEnabled(not running)
 
@@ -392,21 +403,38 @@ class StructureTab(QWidget):
     def _run_import_bundle(self):
         src = self.bundle_src_edit.text().strip()
         if not src:
-            QMessageBox.warning(self, "未指定来源", "请先选择需要导入的体系目录或 .zip 包。")
+            QMessageBox.warning(
+                self,
+                tr("struc_warn_no_bundle_title"),
+                tr("struc_warn_no_bundle_msg"),
+            )
             return
         wd = self._get_work_dir() or os.getcwd()
         from simulation.system_importer import import_organic_or_molforge_system
 
         res = import_organic_or_molforge_system(src, wd)
         if res.status != "OK":
-            self.log_requested.emit(f"[体系导入失败] {res.error}", "error")
-            QMessageBox.critical(self, "体系导入被阻断", f"导入失败: {res.error}")
+            self.log_requested.emit(
+                tr("struc_log_import_fail").format(err=res.error),
+                "error",
+            )
+            QMessageBox.critical(
+                self,
+                tr("struc_err_import_title"),
+                tr("struc_err_import_msg").format(err=res.error),
+            )
             return
         self.struc_input.setText(res.gro_file)
-        msg = (
-            f"[体系导入完成] 模式={res.mode} | 结构={res.gro_file} ({res.total_atoms} 原子) | "
-            f"拓扑={res.top_file} | 净电荷={res.net_charge:+.4f} e"
+        msg = tr("struc_log_import_done").format(
+            mode=res.mode,
+            gro=res.gro_file,
+            atoms=res.total_atoms,
+            top=res.top_file,
+            charge=res.net_charge,
         )
         self.log_requested.emit(msg, "success")
         for w_msg in res.warnings:
-            self.log_requested.emit(f"[体系导入提示] {w_msg}", "warning")
+            self.log_requested.emit(
+                tr("struc_log_import_warn").format(msg=w_msg),
+                "warning",
+            )

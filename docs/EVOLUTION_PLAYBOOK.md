@@ -487,3 +487,25 @@ Append-only log of autonomous evolution rounds.
   - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
   - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
 - **Next Candidate (Round 30)**: Audit `source/gui/tabs/structure_tab.py` and `source/gui/tabs/advanced_tab.py` for hardcoded Chinese warnings/logs, config/path resilience, and English-mode i18n parity with dedicated headless unit tests (Priority 2).
+### Round 30 (2027-01-01): Fix StructureTab Duplicate editconf Overwrite & AdvancedTab Custom PLUMED/ABF Guards + Localize Both Tabs
+- **Baseline**: `master` @ `2c174a3` (`ahead 24` of `origin/master`), remote CI Run `53059697618` green (`success`, `6m0s`), `0/2` background slots active.
+- **Target (Priority 2 — Structure/Advanced Tab Correctness, Config/IO Resilience & Zero-Omission zh/en Parity)**: Fix real functional bugs in `source/gui/tabs/structure_tab.py` and `source/gui/tabs/advanced_tab.py`, add config/IO/range guards, localize all warnings/logs/step names via `i18n.py`, and add dedicated headless unit tests.
+- **Real Defects Uncovered & Fixed**:
+  - **Duplicate `"editconf"` widget key overwrite in `StructureTab`**: `convert_tools` previously reused `"editconf"`, silently overwriting `self.struc_widgets["editconf"]` from `prep_tools` so the first card's Run button read the second card's fields, lost config persistence, and stayed enabled during `set_running_state(True)`. Assigned distinct `"editconf_convert"` key mapped to `editconf` in `run_structure_tool()`, and included `import_bundle_btn` in `set_running_state()`.
+  - **Windows forward-slash path mismatch in `StructureTab._browse_file()`**: Normalized path comparison via `os.path.normcase(os.path.dirname(os.path.abspath(...)))` so files inside `wd` shorten cleanly to basename on Windows.
+  - **`AdvancedTab.run_metadynamics()` ignored custom `meta_plumed` filename**: Previously hardcoded `"-plumed", "plumed.dat"`; now reads `self.meta_plumed.text().strip() or "plumed.dat"`, and `run_wham()` falls back to `"pull*.xvg"` if cleared.
+  - **Missing ABF range guard, unhandled `OSError` writes & corrupt `set_config()` crashes in `AdvancedTab`**: Blocked `abf_min >= abf_max` before writing invalid PLUMED `GRID_MIN >= GRID_MAX` files, wrapped all umbrella/PLUMED file writes in `try ... except OSError`, and added finite `_safe_float()` / `_safe_int()` guards across all 11 numeric fields in `set_config()`.
+  - **100% hardcoded Chinese warnings/logs/step names in both tabs**: Added 17 paired zh/en keys (`struc_*` / `adv_*`) in `source/gui/i18n.py` and wired both tabs to `tr(...)`.
+- **Changes (4 code/test files + playbook)**:
+  - `source/gui/i18n.py`: added `# 32. StructureTab & AdvancedTab logs/warnings` (17 paired zh/en keys).
+  - `source/gui/tabs/structure_tab.py`: separated `editconf_convert` card key, synced `import_bundle_btn` in `set_running_state()`, normalized `_browse_file()` path check, and localized all logs/dialogs.
+  - `source/gui/tabs/advanced_tab.py`: honored custom `meta_plumed`, added `abf_min >= abf_max` guard, added `OSError` write guards & `_safe_float()`/`_safe_int()` config guards, and localized all logs/step names.
+  - `tests/unit/test_structure_and_advanced_hardening.py`: added 3 headless unit tests covering distinct `editconf`/`editconf_convert` dispatch & running-state locking, English-mode `StructureTab` i18n + path normalization, and `AdvancedTab` custom PLUMED passthrough + ABF range guard + `OSError` guard + corrupt config resilience.
+- **Independent Gates**:
+  - `ruff check source tests`: **PASS** (`All checks passed!`).
+  - Targeted tests (`pytest tests/unit/test_structure_and_advanced_hardening.py tests/unit/test_structure_tab.py tests/unit/test_advanced_tab.py -v`): **PASS** (`14 passed in 14.60s`).
+  - Real GROMACS 2026.3 scientific validation (`pytest tests/scientific_validation -v`): **PASS** (`7 passed in 3.21s`, `0` failed).
+  - Full unit suite (`QT_QPA_PLATFORM=offscreen pytest tests/unit -q`): **PASS** (`377 passed in 321.47s`, `0` failed, `0` warnings).
+  - Headless smoke test (`QT_QPA_PLATFORM=offscreen python source/gromacs_gui_v4.py --smoke-test`): **PASS** (`SMOKE_TEST_OK version=4.4.8 qt=PySide6 tabs=7`).
+  - Redlines audit (`repo_redlines_audit.py . --strict`): **PASS** (`ERRORS=0 | WARNS=0`, exit code `0`).
+- **Next Candidate (Round 31)**: Audit `source/gui/tabs/analysis_tab.py` and `source/gui/tabs/md_tab.py` for hardcoded Chinese warnings/logs, config/path resilience, and English-mode i18n parity with dedicated headless unit tests (Priority 2).
